@@ -71,14 +71,42 @@
   /* ---------------- 공통 섹션 ---------------- */
   main{padding:14px 14px 0}
   section{margin-bottom:14px}
-  .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:2px 3px 8px}
+  .sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 3px 8px}
   .sec-head h2{
-    margin:0;font-size:13.5px;font-weight:800;color:var(--navy);letter-spacing:-.01em;
+    margin:0;min-width:0;font-size:13.5px;font-weight:800;color:var(--navy);letter-spacing:-.01em;
     display:flex;align-items:center;gap:6px;
   }
-  .sec-head h2 .bar{width:3px;height:13px;border-radius:2px;background:var(--yellow-deep)}
-  .sec-head span{font-size:10.5px;font-weight:600;color:#93a3b8;white-space:nowrap}
+  .sec-head h2 .bar{width:3px;height:13px;border-radius:2px;background:var(--yellow-deep);flex:0 0 auto}
+  .sec-head h2 .num{
+    flex:0 0 auto;width:15px;height:15px;border-radius:5px;background:#e6eef8;color:#2f5a86;
+    font-size:9px;font-weight:900;letter-spacing:0;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .sec-head > span{font-size:10.5px;font-weight:600;color:#93a3b8;white-space:nowrap}
+  .sec-head h2 .sum{
+    font-size:10.5px;font-weight:700;color:#93a3b8;letter-spacing:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+  }
   .card{background:var(--card);border:1px solid #e8eef6;border-radius:var(--radius);box-shadow:0 1px 3px rgba(16,40,70,.05)}
+
+  /* ---------------- 접기 / 더보기 ---------------- */
+  .sec-head.is-fold{cursor:pointer;-webkit-user-select:none;user-select:none;padding:2px 3px;border-radius:10px}
+  .sec-head.is-fold:active{background:rgba(15,44,76,.05)}
+  .fold-btn{
+    flex:0 0 auto;appearance:none;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:#fff;border:1px solid #dbe4ef;border-radius:999px;
+    padding:5px 11px;min-height:24px;
+    font-size:10.5px;font-weight:800;color:#2f5a86;letter-spacing:-.01em;
+    box-shadow:0 1px 2px rgba(16,40,70,.05);
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  .fold-btn:active{background:#eef4fb;border-color:#c6d6e8}
+  .fold.is-open .fold-btn{background:#0f2c4c;border-color:#0f2c4c;color:#fff}
+  .fold-body{overflow:hidden;transition:max-height .28s ease,opacity .22s ease}
+  .fold.is-closed .fold-body{max-height:0;opacity:0}
+  .fold-in{padding-top:2px}
+  .fold.is-closed{margin-bottom:11px}
 
   /* ---------------- 1. 채널 바로가기 ---------------- */
   .shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -104,7 +132,7 @@
   .ic-quote{background:#e9f0fb;color:#2f6ba6}
   .ic-kakao{background:#fff8d8;color:#a88400}
 
-  /* ---------------- 2. 원터치 복사 ---------------- */
+  /* ---------------- 5. 원터치 복사 ---------------- */
   .copies{padding:5px 4px}
   .copy-row{display:flex;align-items:center;gap:11px;padding:12px}
   .copy-row + .copy-row{border-top:1px solid #eef2f8}
@@ -127,7 +155,7 @@
   .copy-btn:active{transform:scale(.95);background:var(--navy-3)}
   .copy-btn.done{background:var(--green);box-shadow:0 2px 6px rgba(31,157,99,.22)}
 
-  /* ---------------- 3. 진행 현황 ---------------- */
+  /* ---------------- 2. 진행 현황 ---------------- */
   .prog{padding:4px 14px 14px}
   .p-item{padding:13px 0 12px;border-bottom:1px solid #eef2f8}
   .p-item:last-child{border-bottom:0;padding-bottom:4px}
@@ -149,6 +177,25 @@
   .b-go{background:#fff8d8;color:#9a7400}
   .b-wait{background:#eef2f8;color:#6b7c93}
 
+  /* 완료 항목 닫기(✕) */
+  .p-item.is-hidden{display:none}
+  .p-close{
+    margin-left:auto;flex:0 0 auto;appearance:none;cursor:pointer;
+    width:22px;height:22px;border-radius:50%;padding:0;
+    background:#f4f7fb;border:1px solid #e3e9f2;color:#8fa0b5;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .15s,color .15s,border-color .15s,transform .1s;
+  }
+  .p-close svg.i{width:10px;height:10px;stroke-width:2.6}
+  .p-close:active{transform:scale(.92);background:#e8eef7;border-color:#cfdbe9;color:#5c7592}
+  .prog-undo{margin:10px 4px 0;font-size:10.5px;font-weight:600;color:#93a3b8;text-align:right}
+  .prog-undo b{color:#5c7592;font-weight:800}
+  .prog-undo button{
+    appearance:none;background:none;border:0;padding:0 0 0 5px;cursor:pointer;
+    font-family:inherit;font-size:10.5px;font-weight:800;color:#2f6ba6;
+    text-decoration:underline;text-underline-offset:2px;
+  }
+
   /* ---------------- 4. 예약 시간표 ---------------- */
   .sched{padding:4px 14px 12px}
   .s-row{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid #eef2f8}
@@ -163,7 +210,7 @@
   .s-when .sep{color:#c3d0e0;margin:0 4px}
   .s-when .note{font-weight:600;color:#93a3b8}
 
-  /* 확인 일정 */
+  /* 3. 확인 일정 */
   .checks{
     background:linear-gradient(150deg,#102f51,#1b4573);
     border-radius:var(--radius);padding:14px;color:#fff;
@@ -198,6 +245,7 @@
     .sc .nm{font-size:13px}
     .sc{padding:11px 10px 10px}
     .chk .d{min-width:48px;padding:5px 6px}
+    .sec-head h2{font-size:13px}
   }
 
   /* ---------------- 토스트 ---------------- */
@@ -235,6 +283,7 @@
   <symbol id="i-reel" viewBox="0 0 24 24"><rect x="3.3" y="4.4" width="17.4" height="15.2" rx="2.6"/><path d="M8.1 4.4v15.2M15.9 4.4v15.2M3.3 9.5h4.8M3.3 14.5h4.8M15.9 9.5h4.8M15.9 14.5h4.8"/></symbol>
   <symbol id="i-follow" viewBox="0 0 24 24"><circle cx="10" cy="8.6" r="3.4"/><path d="M3.8 19.5a6.4 6.4 0 0 1 10.4-4.7"/><path d="M17.4 14.6v5.2M14.8 17.2h5.2"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.6 4.6L19 7.4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></symbol>
   <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M4.4 10.6v2.8l11.2 5V5.6l-11.2 5Z"/><path d="M18.4 9.2a3.2 3.2 0 0 1 0 5.6"/><path d="M6.4 14.2v3.6c0 .9.7 1.6 1.6 1.6h1"/></symbol>
 </svg>
 
@@ -248,7 +297,7 @@
         <span class="shop">포천차유리 · 관리 화면</span>
       </div>
       <h1>포천차유리 <b>사장님</b><br>한눈에 보기</h1>
-      <div class="stamp"><i></i>2026-11-30 15:20 기준</div>
+      <div class="stamp"><i></i>2026-11-30 15:35 기준</div>
     </div>
   </header>
 
@@ -257,7 +306,7 @@
     <!-- ============ 1. 내 채널 바로가기 ============ -->
     <section>
       <div class="sec-head">
-        <h2><span class="bar"></span>내 채널 바로가기</h2>
+        <h2><span class="bar"></span><span class="num">1</span>내 채널 바로가기</h2>
         <span>눌러서 바로 열기</span>
       </div>
       <div class="shortcuts">
@@ -300,49 +349,15 @@
       </div>
     </section>
 
-    <!-- ============ 2. 자주 쓰는 정보 복사 ============ -->
+    <!-- ============ 2. 현재 진행 현황 ============ -->
     <section>
       <div class="sec-head">
-        <h2><span class="bar"></span>자주 쓰는 정보</h2>
-        <span>한 번에 복사</span>
-      </div>
-      <div class="card copies">
-        <div class="copy-row">
-          <span class="ci"><svg class="i"><use href="#i-phone"/></svg></span>
-          <div class="ct">
-            <div class="cl">안심번호</div>
-            <div class="cv">0507-1449-2844</div>
-          </div>
-          <button class="copy-btn" data-copy="0507-1449-2844" data-label="안심번호">복사</button>
-        </div>
-        <div class="copy-row">
-          <span class="ci"><svg class="i"><use href="#i-pin"/></svg></span>
-          <div class="ct">
-            <div class="cl">가게 주소</div>
-            <div class="cv">경기 포천시 일동면 화동로 1230</div>
-          </div>
-          <button class="copy-btn" data-copy="경기 포천시 일동면 화동로 1230" data-label="주소">복사</button>
-        </div>
-        <div class="copy-row">
-          <span class="ci"><svg class="i"><use href="#i-link"/></svg></span>
-          <div class="ct">
-            <div class="cl">견적 단축링크</div>
-            <div class="cv">https://is.gd/sJgJb1</div>
-          </div>
-          <button class="copy-btn" data-copy="https://is.gd/sJgJb1" data-label="단축링크">복사</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ 3. 현재 진행 현황 ============ -->
-    <section>
-      <div class="sec-head">
-        <h2><span class="bar"></span>현재 진행 현황</h2>
-        <span>5가지 항목</span>
+        <h2><span class="bar"></span><span class="num">2</span>현재 진행 현황</h2>
+        <span id="prog-count">5가지 항목</span>
       </div>
       <div class="card prog">
 
-        <div class="p-item">
+        <div class="p-item" data-id="blog-review" data-name="블로그 시공후기">
           <div class="p-top">
             <div class="p-name">블로그 시공후기<small>+ 당근 소식</small></div>
             <div class="p-num">2 <em>/ 17건</em><span class="pct">12%</span></div>
@@ -354,7 +369,7 @@
           </div>
         </div>
 
-        <div class="p-item">
+        <div class="p-item" data-id="blog-neighbor" data-name="블로그 이웃·맞이웃">
           <div class="p-top">
             <div class="p-name">블로그 이웃·맞이웃</div>
             <div class="p-num">1 <em>명 이웃</em><span class="pct">신청 3명</span></div>
@@ -365,7 +380,7 @@
           </div>
         </div>
 
-        <div class="p-item">
+        <div class="p-item" data-id="insta-reels" data-name="인스타 릴스 전환">
           <div class="p-top">
             <div class="p-name">인스타 릴스 전환</div>
             <div class="p-num">3 <em>/ 14건</em><span class="pct">21%</span></div>
@@ -377,7 +392,7 @@
           </div>
         </div>
 
-        <div class="p-item">
+        <div class="p-item" data-id="insta-follow" data-name="인스타 업체 팔로우">
           <div class="p-top">
             <div class="p-name">인스타 업체 팔로우</div>
             <div class="p-num">12 <em>/ 400곳</em><span class="pct">3%</span></div>
@@ -389,7 +404,7 @@
           </div>
         </div>
 
-        <div class="p-item">
+        <div class="p-item" data-id="insta-info" data-name="인스타 정보성 릴스" data-done="true">
           <div class="p-top">
             <div class="p-name">인스타 정보성 릴스</div>
             <div class="p-num">6 <em>/ 6편</em><span class="pct">100%</span></div>
@@ -402,87 +417,134 @@
         </div>
 
       </div>
+      <div class="prog-undo" id="prog-undo" hidden>숨긴 항목 <b>1</b>개<button type="button" id="prog-undo-btn">되돌리기</button></div>
     </section>
 
-    <!-- ============ 4. 예약 시간표 ============ -->
-    <section>
-      <div class="sec-head">
-        <h2><span class="bar"></span>예약 시간표</h2>
-        <span>자동으로 도는 일</span>
+    <!-- ============ 3. 다가오는 확인 (접기/더보기) ============ -->
+    <section class="fold is-closed" data-fold>
+      <div class="sec-head is-fold">
+        <h2><span class="bar"></span><span class="num">3</span>다가오는 확인<span class="sum">12/4 · 12/14 (2건)</span></h2>
+        <button class="fold-btn" type="button" aria-expanded="false" aria-controls="fold-checks">+ 더보기</button>
       </div>
-      <div class="card sched">
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-doc"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">블로그 시공후기 <span>· 당근 소식</span></div>
-            <div class="s-when">매일 <b>10:00</b><span class="sep">·</span><b>14:30</b><span class="sep">·</span><b>20:00</b></div>
+      <div class="fold-body" id="fold-checks">
+        <div class="fold-in">
+          <div class="checks">
+            <h3><svg class="i"><use href="#i-clock"/></svg>이 날짜에 확인</h3>
+            <div class="chk">
+              <div class="d"><span class="dd">12/4</span><span class="tm">(금) 10:00</span></div>
+              <div class="txt">
+                <div class="t1">스마트플레이스 대표 키워드</div>
+                <div class="t2">수정 검토 완료 예상</div>
+              </div>
+            </div>
+            <div class="chk">
+              <div class="d"><span class="dd">12/14</span><span class="tm">(월) 10:00</span></div>
+              <div class="txt">
+                <div class="t1">티맵 반영</div>
+                <div class="t2">앱에서 등록 상태 확인</div>
+              </div>
+            </div>
           </div>
         </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-users"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">블로그 이웃·공감 관리</div>
-            <div class="s-when">매일 <b>15:00</b></div>
-          </div>
-        </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-bulb"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">블로그 차량유리 관리 팁</div>
-            <div class="s-when">매주 수 <b>16:00</b> <span class="note">(12/2 시작 · 10편)</span></div>
-          </div>
-        </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-reel"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">인스타 릴스 전환</div>
-            <div class="s-when"><b>7시간마다</b></div>
-          </div>
-        </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-follow"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">인스타 팔로우·좋아요·맞팔</div>
-            <div class="s-when">매일 <b>11:30</b><span class="sep">·</span><b>17:30</b></div>
-          </div>
-        </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-chat"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">댓글·DM·당근 채팅 응대</div>
-            <div class="s-when">매시간 <span class="sep">·</span> 30분마다</div>
-          </div>
-        </div>
-
       </div>
     </section>
 
-    <!-- ============ 다가오는 확인 ============ -->
-    <section>
-      <div class="sec-head">
-        <h2><span class="bar"></span>다가오는 확인</h2>
-        <span>결과 확인할 날</span>
+    <!-- ============ 4. 예약 시간표 (접기/더보기) ============ -->
+    <section class="fold is-closed" data-fold>
+      <div class="sec-head is-fold">
+        <h2><span class="bar"></span><span class="num">4</span>예약 시간표<span class="sum">6개 자동 실행 중</span></h2>
+        <button class="fold-btn" type="button" aria-expanded="false" aria-controls="fold-sched">+ 더보기</button>
       </div>
-      <div class="checks">
-        <h3><svg class="i"><use href="#i-clock"/></svg>이 날짜에 확인</h3>
-        <div class="chk">
-          <div class="d"><span class="dd">12/4</span><span class="tm">(금) 10:00</span></div>
-          <div class="txt">
-            <div class="t1">스마트플레이스 대표 키워드</div>
-            <div class="t2">수정 검토 완료 예상</div>
+      <div class="fold-body" id="fold-sched">
+        <div class="fold-in">
+          <div class="card sched">
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-doc"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">블로그 시공후기 <span>· 당근 소식</span></div>
+                <div class="s-when">매일 <b>10:00</b><span class="sep">·</span><b>14:30</b><span class="sep">·</span><b>20:00</b></div>
+              </div>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-users"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">블로그 이웃·공감 관리</div>
+                <div class="s-when">매일 <b>15:00</b></div>
+              </div>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-bulb"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">블로그 차량유리 관리 팁</div>
+                <div class="s-when">매주 수 <b>16:00</b> <span class="note">(12/2 시작 · 10편)</span></div>
+              </div>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-reel"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">인스타 릴스 전환</div>
+                <div class="s-when"><b>7시간마다</b></div>
+              </div>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-follow"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">인스타 팔로우·좋아요·맞팔</div>
+                <div class="s-when">매일 <b>11:30</b><span class="sep">·</span><b>17:30</b></div>
+              </div>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-chat"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">댓글·DM·당근 채팅 응대</div>
+                <div class="s-when">매시간 <span class="sep">·</span> 30분마다</div>
+              </div>
+            </div>
+
           </div>
         </div>
-        <div class="chk">
-          <div class="d"><span class="dd">12/14</span><span class="tm">(월) 10:00</span></div>
-          <div class="txt">
-            <div class="t1">티맵 반영</div>
-            <div class="t2">앱에서 등록 상태 확인</div>
+      </div>
+    </section>
+
+    <!-- ============ 5. 자주 쓰는 정보 (접기/더보기) ============ -->
+    <section class="fold is-closed" data-fold>
+      <div class="sec-head is-fold">
+        <h2><span class="bar"></span><span class="num">5</span>자주 쓰는 정보<span class="sum">안심번호 · 주소 · 단축링크</span></h2>
+        <button class="fold-btn" type="button" aria-expanded="false" aria-controls="fold-info">+ 더보기</button>
+      </div>
+      <div class="fold-body" id="fold-info">
+        <div class="fold-in">
+          <div class="card copies">
+            <div class="copy-row">
+              <span class="ci"><svg class="i"><use href="#i-phone"/></svg></span>
+              <div class="ct">
+                <div class="cl">안심번호</div>
+                <div class="cv">0507-1449-2844</div>
+              </div>
+              <button class="copy-btn" data-copy="0507-1449-2844" data-label="안심번호">복사</button>
+            </div>
+            <div class="copy-row">
+              <span class="ci"><svg class="i"><use href="#i-pin"/></svg></span>
+              <div class="ct">
+                <div class="cl">가게 주소</div>
+                <div class="cv">경기 포천시 일동면 화동로 1230</div>
+              </div>
+              <button class="copy-btn" data-copy="경기 포천시 일동면 화동로 1230" data-label="주소">복사</button>
+            </div>
+            <div class="copy-row">
+              <span class="ci"><svg class="i"><use href="#i-link"/></svg></span>
+              <div class="ct">
+                <div class="cl">견적 단축링크</div>
+                <div class="cv">https://is.gd/sJgJb1</div>
+              </div>
+              <button class="copy-btn" data-copy="https://is.gd/sJgJb1" data-label="단축링크">복사</button>
+            </div>
           </div>
         </div>
       </div>
@@ -555,6 +617,133 @@
       if(legacyCopy(text)){ done(); } else { showToast('복사가 안 됐어요 · 길게 눌러 복사해 주세요'); }
     }
   });
+
+  /* ---------- 접기 / 더보기 ---------- */
+  var folds = Array.prototype.slice.call(document.querySelectorAll('[data-fold]'));
+
+  function foldOpen(fold){
+    var body = fold.querySelector('.fold-body');
+    var btn = fold.querySelector('.fold-btn');
+
+    if(fold.classList.contains('is-closed')){
+      fold.classList.remove('is-closed');
+      body.style.maxHeight = body.scrollHeight + 'px';
+      body.style.opacity = '1';
+      btn.textContent = '접기';
+      btn.setAttribute('aria-expanded','true');
+      window.setTimeout(function(){
+        if(!fold.classList.contains('is-closed')) body.style.maxHeight = 'none';
+      }, 320);
+    } else {
+      body.style.maxHeight = body.scrollHeight + 'px';
+      /* force reflow so the transition starts from the measured height */
+      void body.offsetHeight;
+      fold.classList.add('is-closed');
+      body.style.maxHeight = '0px';
+      body.style.opacity = '0';
+      btn.textContent = '+ 더보기';
+      btn.setAttribute('aria-expanded','false');
+    }
+  }
+
+  folds.forEach(function(fold){
+    var body = fold.querySelector('.fold-body');
+    var head = fold.querySelector('.sec-head');
+    body.style.maxHeight = '0px';
+    body.style.opacity = '0';
+
+    head.addEventListener('click', function(ev){
+      if(ev.target.closest && ev.target.closest('.fold-btn')) return; /* 버튼 자체 클릭은 아래에서 처리 */
+      foldOpen(fold);
+    });
+    fold.querySelector('.fold-btn').addEventListener('click', function(ev){
+      ev.stopPropagation();
+      foldOpen(fold);
+    });
+  });
+
+  /* 펼친 상태에서 화면 폭이 바뀌면 높이 다시 계산 */
+  window.addEventListener('resize', function(){
+    folds.forEach(function(fold){
+      var body = fold.querySelector('.fold-body');
+      if(!fold.classList.contains('is-closed')) body.style.maxHeight = 'none';
+    });
+  });
+
+  /* ---------- 완료된 진행현황 항목 숨기기 (기억됨) ---------- */
+  var HIDE_KEY = 'pocheonAdminHiddenProgress';
+  var progCard = document.querySelector('.prog');
+  var countEl = document.getElementById('prog-count');
+  var undoEl = document.getElementById('prog-undo');
+  var undoBtn = document.getElementById('prog-undo-btn');
+
+  function readHidden(){
+    try{
+      var raw = window.localStorage.getItem(HIDE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Object.prototype.toString.call(arr) === '[object Array]' ? arr : [];
+    }catch(e){ return []; }
+  }
+  function writeHidden(arr){
+    try{ window.localStorage.setItem(HIDE_KEY, JSON.stringify(arr)); }catch(e){}
+  }
+  function applyHidden(){
+    if(!progCard) return;
+    var hidden = readHidden();
+    var items = progCard.querySelectorAll('.p-item');
+    for(var i = 0; i < items.length; i++){
+      var id = items[i].getAttribute('data-id');
+      if(id && hidden.indexOf(id) > -1){ items[i].classList.add('is-hidden'); }
+      else { items[i].classList.remove('is-hidden'); }
+    }
+    var visible = progCard.querySelectorAll('.p-item:not(.is-hidden)').length;
+    if(countEl) countEl.textContent = visible + '가지 항목';
+    if(undoEl){
+      if(hidden.length){ undoEl.hidden = false; undoEl.querySelector('b').textContent = hidden.length; }
+      else { undoEl.hidden = true; }
+    }
+  }
+
+  /* 완료된 항목에만 ✕ 버튼을 붙입니다 */
+  if(progCard){
+    var doneItems = progCard.querySelectorAll('.p-item[data-done="true"]');
+    for(var d = 0; d < doneItems.length; d++){
+      (function(item){
+        if(item.querySelector('.p-close')) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'p-close';
+        b.setAttribute('aria-label', (item.getAttribute('data-name') || '완료 항목') + ' 숨기기');
+        b.innerHTML = '<svg class="i"><use href="#i-x"/></svg>';
+        var foot = item.querySelector('.p-foot');
+        if(foot) foot.appendChild(b);
+      })(doneItems[d]);
+    }
+
+    progCard.addEventListener('click', function(ev){
+      var btn = ev.target.closest ? ev.target.closest('.p-close') : null;
+      if(!btn) return;
+      ev.preventDefault();
+      var item = btn.closest('.p-item');
+      var id = item.getAttribute('data-id');
+      var name = item.getAttribute('data-name') || '완료 항목';
+      var hidden = readHidden();
+      if(id && hidden.indexOf(id) < 0) hidden.push(id);
+      writeHidden(hidden);
+      applyHidden();
+      showToast(name + ' 숨김');
+    });
+
+    applyHidden();
+  }
+
+  if(undoBtn){
+    undoBtn.addEventListener('click', function(){
+      writeHidden([]);
+      applyHidden();
+      showToast('숨긴 항목 되돌림');
+    });
+  }
 })();
 </script>
 </body>
