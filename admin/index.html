@@ -518,12 +518,35 @@
   -webkit-tap-highlight-color:transparent;
 }
 .vat-acct:active{background:#d5eafb}
+.vat-default{
+  appearance:none;-webkit-appearance:none;cursor:pointer;flex:0 0 auto;
+  border:0;background:transparent;color:#8b9db2;
+  font-family:inherit;font-size:10px;font-weight:800;letter-spacing:-.01em;
+  padding:5px 5px;border-radius:8px;white-space:nowrap;
+  text-decoration:underline;text-underline-offset:2px;
+  -webkit-tap-highlight-color:transparent;transition:background .15s,color .15s;
+}
+.vat-default[hidden]{display:none}
+.vat-default.on{background:#e7f3fd;color:var(--vat-blue-lt);text-decoration:none}
+.vat-default:active{background:#d5eafb}
 .vat-preview{
+  display:block;width:100%;box-sizing:border-box;margin:0;
   background:#fbfcfe;border:1px solid #e4ebf4;border-radius:12px;
-  padding:12px 13px;font-size:12.5px;line-height:1.72;color:#33475f;
+  padding:12px 13px;font-family:inherit;font-size:12.5px;line-height:1.72;color:#33475f;
+  letter-spacing:inherit;
   white-space:pre-wrap;word-break:break-word;
   font-variant-numeric:tabular-nums;min-height:88px;
   -webkit-user-select:text;user-select:text;
+  resize:none;overflow:hidden;appearance:none;-webkit-appearance:none;
+  transition:border-color .15s,box-shadow .15s,background .15s;
+}
+.vat-preview:focus{
+  outline:none;border-color:#8cc6ee;background:#fff;
+  box-shadow:0 0 0 3px rgba(26,134,217,.12);
+}
+/* 아이폰에서 문구를 탭해 고칠 때 화면이 확대되지 않도록 16px 이상 유지 */
+@media (max-width:520px){
+  .vat-preview{font-size:16px;line-height:1.6}
 }
 .vat-send{
   margin-top:12px;width:100%;appearance:none;cursor:pointer;border:0;
@@ -891,9 +914,10 @@
         <div class="vat-quote-head">
           <span class="vat-dot" aria-hidden="true"></span>
           <h3>고객 발송용 견적 안내 미리보기</h3>
+          <button type="button" class="vat-default" id="vat-default" title="수정한 문구를 기본 문구로 되돌리기">기본문구</button>
           <button type="button" class="vat-acct" id="vat-acct">계좌번호만 복사</button>
         </div>
-        <div class="vat-preview" id="vat-preview">[포천 차유리 견적 안내]
+        <textarea class="vat-preview" id="vat-preview" rows="6" aria-label="고객 발송용 견적 안내 문구 (직접 수정 가능)" spellcheck="false">[포천 차유리 견적 안내]
 
 내용:
 공급가액: 0원
@@ -902,7 +926,7 @@
 
 국민은행 (엄서훈)(포천차유리)
 21780104203769 입니다
-감사합니다</div>
+감사합니다</textarea>
         <button type="button" class="vat-send" id="vat-send">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
           <span>견적 안내 문구 복사하기</span>
@@ -1170,6 +1194,7 @@
   var outV       = document.getElementById('vat-out-v');
   var outT       = document.getElementById('vat-out-t');
   var previewEl  = document.getElementById('vat-preview');
+  var defaultBtn = document.getElementById('vat-default');
   var inputTitle = document.getElementById('vat-input-title');
   var tabEx      = document.getElementById('vat-tab-ex');
   var tabIn      = document.getElementById('vat-tab-in');
@@ -1180,6 +1205,8 @@
 
   var mode = 'ex';   /* ex = 부가세 별도(공급가 입력), in = 부가세 포함(합계에서 역산) */
   var nums = { s: 0, v: 0, t: 0 };
+  var autoQuote = '';      /* 마지막으로 자동 생성한 문구 */
+  var quoteEdited = false; /* 사용자가 문구를 직접 고쳤는지 */
 
   var DIG = ['','일','이','삼','사','오','육','칠','팔','구'];
   var UNIT = ['','십','백','천'];
@@ -1238,7 +1265,7 @@
     outV.textContent = won(nums.v);
     outT.textContent = won(nums.t);
     krEl.textContent = koreanAmount(n);
-    previewEl.textContent = quoteText();
+    applyAutoQuote();
   }
 
   function quoteText(){
@@ -1251,6 +1278,31 @@
       + ACCOUNT + '\n'
       + '감사합니다';
   }
+
+  /* ---------- 견적 문구: 자동 생성 + 직접 수정 ---------- */
+  function fitPreview(){
+    if(!previewEl) return;
+    previewEl.style.height = 'auto';
+    var h = Math.max(previewEl.scrollHeight, 88);
+    previewEl.style.height = h + 'px';
+  }
+  function syncEditedUI(){
+    if(!defaultBtn) return;
+    defaultBtn.classList.toggle('on', quoteEdited);
+    defaultBtn.title = quoteEdited ? '수정한 문구를 기본 문구로 되돌리기' : '기본 문구로 되어 있어요';
+  }
+  function applyAutoQuote(){
+    autoQuote = quoteText();
+    if(quoteEdited) return;   /* 직접 고친 문구는 건드리지 않습니다 */
+    if(previewEl.value !== autoQuote) previewEl.value = autoQuote;
+    fitPreview();
+  }
+
+  previewEl.addEventListener('input', function(){
+    quoteEdited = (previewEl.value !== autoQuote);
+    syncEditedUI();
+    fitPreview();
+  });
 
   /* ---------- 토스트 ---------- */
   var toastTimer = null;
@@ -1359,6 +1411,8 @@
   document.getElementById('vat-reset').addEventListener('click', function(){
     amt.value = '';
     if(itemEl) itemEl.value = '';
+    quoteEdited = false;
+    syncEditedUI();
     recalc();
     showToast('전체 초기화했어요');
     try{ amt.focus(); }catch(e){}
@@ -1406,8 +1460,21 @@
     copyAndToast(ACCOUNT, '계좌번호 복사했어요');
   });
 
+  if(defaultBtn){
+    defaultBtn.addEventListener('click', function(){
+      if(!quoteEdited){
+        showToast('이미 기본 문구예요');
+        return;
+      }
+      quoteEdited = false;
+      syncEditedUI();
+      applyAutoQuote();
+      showToast('기본 문구로 돌아왔어요');
+    });
+  }
+
   document.getElementById('vat-send').addEventListener('click', function(){
-    copyAndToast(quoteText(), '견적 안내 문구 복사했어요');
+    copyAndToast(previewEl.value, '견적 안내 문구 복사했어요');
   });
 
   /* ---------- 열기 / 닫기 ---------- */
@@ -1422,6 +1489,7 @@
     setTimeout(function(){
       /* 사용자가 바로 금액을 칠 수 있게 */
       try{ amt.focus({ preventScroll: true }); }catch(e){ try{ amt.focus(); }catch(e2){} }
+      fitPreview();
     }, 120);
   }
   function closeModal(){
@@ -1446,7 +1514,12 @@
     setTimeout(openModal, 220);
   }
 
+  window.addEventListener('resize', function(){ fitPreview(); });
+  window.addEventListener('orientationchange', function(){ setTimeout(fitPreview, 160); });
+
+  syncEditedUI();
   recalc();
+  fitPreview();
 })();
 </script>
 <!-- ===== VAT CALC SCRIPT END ===== -->
