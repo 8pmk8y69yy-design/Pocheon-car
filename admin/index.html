@@ -292,9 +292,47 @@
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .toast svg.i{width:14px;height:14px;stroke-width:2.6;color:var(--yellow)}
+
+  /* ---------------- 잠금 화면 ---------------- */
+  .lock{
+    position:fixed;inset:0;z-index:999;
+    background:linear-gradient(160deg,#0f2c4c 0%,#173c64 62%,#1b4573 100%);
+    display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .lock[hidden]{display:none}
+  .lock-box{
+    width:100%;max-width:320px;background:#fff;border-radius:20px;
+    padding:24px 20px 20px;text-align:center;
+    box-shadow:0 18px 40px rgba(8,20,38,.36);
+  }
+  .lock-mark{
+    width:38px;height:38px;margin:0 auto 10px;border-radius:11px;
+    background:var(--yellow);color:var(--navy);font-size:18px;font-weight:900;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .lock-box h2{margin:0;font-size:16.5px;font-weight:900;color:var(--navy)}
+  .lock-box p{margin:5px 0 14px;font-size:12px;font-weight:600;color:#7a8da5}
+  .lock-in{
+    width:100%;text-align:center;font-size:24px;font-weight:900;letter-spacing:10px;
+    padding:12px 10px;border-radius:12px;border:1.5px solid #d5e0ed;outline:none;
+    color:var(--navy);background:#f7fafe;font-variant-numeric:tabular-nums;
+  }
+  .lock-in:focus{border-color:var(--navy);background:#fff}
+  .lock-err{min-height:18px;margin-top:8px;font-size:11.5px;font-weight:700;color:#d6394c}
 </style>
 </head>
 <body>
+
+<!-- ---------- 잠금 오버레이 ---------- -->
+<div class="lock" id="lock" hidden>
+  <div class="lock-box">
+    <div class="lock-mark">차</div>
+    <h2>포천차유리 관리 화면</h2>
+    <p>비밀번호 4자리를 입력해 주세요</p>
+    <input class="lock-in" id="lock-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="••••" autocomplete="off">
+    <div class="lock-err" id="lock-err"></div>
+  </div>
+</div>
 
 <!-- ---------- 아이콘 심볼 ---------- -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -328,7 +366,7 @@
         <span class="shop">포천차유리 · 관리 화면</span>
       </div>
       <h1>포천차유리 <b>사장님</b><br>한눈에 보기</h1>
-      <div class="stamp"><i></i>2026-12-03 17:46 기준</div>
+      <div class="stamp"><i></i>2026-12-03 17:52 기준</div>
     </div>
   </header>
 
@@ -523,6 +561,41 @@
 
 <script>
 (function(){
+  var LOCK_KEY = 'pocheonAdminUnlocked_v1';
+  var lockEl = document.getElementById('lock');
+  var lockIn = document.getElementById('lock-in');
+  var lockErr = document.getElementById('lock-err');
+  function hashPin(s){
+    var a = 2166136261;
+    for(var i = 0; i < s.length; i++){
+      a ^= s.charCodeAt(i);
+      a = Math.imul(a, 16777619);
+    }
+    return (a >>> 0);
+  }
+  var unlocked = false;
+  try{ unlocked = window.localStorage.getItem(LOCK_KEY) === '1'; }catch(e){}
+  if(!unlocked && lockEl){
+    lockEl.hidden = false;
+    window.setTimeout(function(){ if(lockIn) lockIn.focus(); }, 100);
+    if(lockIn){
+      lockIn.addEventListener('input', function(){
+        var v = (lockIn.value || '').replace(/\D/g, '').slice(0, 4);
+        if(lockIn.value !== v) lockIn.value = v;
+        if(lockErr) lockErr.textContent = '';
+        if(v.length === 4){
+          if(hashPin(v) === 1479370463){
+            try{ window.localStorage.setItem(LOCK_KEY, '1'); }catch(e){}
+            lockEl.hidden = true;
+          } else {
+            if(lockErr) lockErr.textContent = '비밀번호가 맞지 않습니다';
+            lockIn.value = '';
+          }
+        }
+      });
+    }
+  }
+
   var toast = document.getElementById('toast');
   var toastTxt = document.getElementById('toast-txt');
   var timer = null;
