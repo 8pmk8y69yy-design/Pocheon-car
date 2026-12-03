@@ -663,7 +663,7 @@
             frontWheel:1.36, rearWheel:-1.36, wheelZ:0.79, hoodY:1.02,
             cabinFront:0.95, roofFront:0.40, roofRear:-1.52, cabinRear:-1.78,
             paint:0x22374f, eye:[-0.28,1.32,0.40], seatX:-0.18, targetY:0.88, radius:6.7, bed:false },
-    sedan:{ L:4.88, W:1.82, bottom:0.34, belt:1.00, roof:1.44, wheelR:0.345,
+    sedan:{ L:4.88, W:1.82, bottom:0.37, belt:1.00, roof:1.44, wheelR:0.345,
             frontWheel:1.44, rearWheel:-1.44, wheelZ:0.765, hoodY:0.92,
             cabinFront:0.78, roofFront:0.16, roofRear:-1.26, cabinRear:-1.72,
             paint:0x1e3a58, eye:[-0.24,1.20,0.39], seatX:-0.12, targetY:0.80, radius:6.6, bed:false },
@@ -724,10 +724,14 @@
       s.quadraticCurveTo(L2, p.belt - 0.02, L2, p.belt - 0.20);
     }
     s.lineTo(L2, p.bottom + 0.06);
-    s.lineTo(p.frontWheel + archR, p.bottom);
-    s.absarc(p.frontWheel, p.bottom, archR, 0, Math.PI, false);
-    s.lineTo(p.rearWheel + archR, p.bottom);
-    s.absarc(p.rearWheel, p.bottom, archR, 0, Math.PI, false);
+    // wheel arches hug the tyres
+    var archCy = p.wheelR, archA = p.wheelR + 0.055;
+    var adx = Math.sqrt(Math.max(0.0004, archA*archA - (p.bottom - archCy)*(p.bottom - archCy)));
+    var a0 = Math.atan2(p.bottom - archCy, adx);
+    s.lineTo(p.frontWheel + adx, p.bottom);
+    s.absarc(p.frontWheel, archCy, archA, a0, Math.PI - a0, false);
+    s.lineTo(p.rearWheel + adx, p.bottom);
+    s.absarc(p.rearWheel, archCy, archA, a0, Math.PI - a0, false);
     s.lineTo(-L2, p.bottom);
     var bodyGeo = new THREE.ExtrudeGeometry(s, {depth: bodyW, bevelEnabled:true, bevelSize:0.085,
       bevelThickness:0.07, bevelSegments:3, curveSegments:16, steps:1});
@@ -740,7 +744,14 @@
 
     /* --- roof --- */
     var roofLen = p.roofFront - p.roofRear;
-    var roof = box(roofLen, 0.075, ghW, bodyMat, (p.roofFront + p.roofRear)/2, p.roof - 0.02, 0);
+    var rsh = new THREE.Shape();
+    rsh.moveTo(-roofLen/2, -0.035); rsh.lineTo(roofLen/2, -0.035);
+    rsh.lineTo(roofLen/2, 0.035); rsh.lineTo(-roofLen/2, 0.035); rsh.lineTo(-roofLen/2, -0.035);
+    var roofGeo = new THREE.ExtrudeGeometry(rsh, {depth: ghW - 0.02, bevelEnabled:true,
+      bevelSize:0.035, bevelThickness:0.03, bevelSegments:2});
+    roofGeo.translate(0, 0, -(ghW - 0.02)/2);
+    var roof = new THREE.Mesh(roofGeo, bodyMat);
+    roof.position.set((p.roofFront + p.roofRear)/2, p.roof - 0.02, 0);
     carGroup.add(roof);
     if(type !== 'truck'){
       carGroup.add(box(roofLen*0.80, 0.05, 0.06, trimMat, (p.roofFront+p.roofRear)/2, p.roof + 0.005, ghHW-0.10));
@@ -876,14 +887,16 @@
     // wheel arch trim
     [p.frontWheel, p.rearWheel].forEach(function(wx){
       [bodyW/2 - 0.025, -bodyW/2 + 0.025].forEach(function(wz){
-        var arc = new THREE.Mesh(new THREE.TorusGeometry(archR - 0.01, 0.035, 6, 22, Math.PI), darkMat);
-        arc.position.set(wx, p.bottom + 0.01, wz);
+        var arc = new THREE.Mesh(new THREE.TorusGeometry(archA - 0.012, 0.032, 6, 24, Math.PI - 2*a0), darkMat);
+        arc.position.set(wx, archCy, wz);
+        arc.rotation.z = a0;
         carGroup.add(arc);
       });
     });
-    // belt chrome + window sill
+    // belt chrome + window sill + side crease
     [bodyW/2 + 0.012, -bodyW/2 - 0.012].forEach(function(z){
       carGroup.add(box(p.cabinFront - p.cabinRear, 0.028, 0.02, trimMat, (p.cabinFront + p.cabinRear)/2, p.belt - 0.035, z));
+      carGroup.add(box(p.L*0.84, 0.016, 0.014, trimMat, -0.05, p.belt - 0.34, z));
     });
     [doorZ, -doorZ].forEach(function(z){
       // door lines
