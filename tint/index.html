@@ -390,10 +390,10 @@
     var c = gradientCanvas(), x = c.getContext('2d');
     var g = x.createLinearGradient(0,0,0,512);
     var zen, hor, gnd1, gnd2;
-    if(!night && !rain){ zen='#1f6bd0'; hor='#cfe7f7'; gnd1='#7d8791'; gnd2='#3d464f'; }
-    if(!night &&  rain){ zen='#4a5563'; hor='#a7b3c0'; gnd1='#5a636d'; gnd2='#2b323a'; }
-    if( night && !rain){ zen='#03070f'; hor='#12233f'; gnd1='#0a0f18'; gnd2='#03050a'; }
-    if( night &&  rain){ zen='#02050b'; hor='#0c1626'; gnd1='#070b12'; gnd2='#02040a'; }
+    if(!night && !rain){ zen='#0d4f9e'; hor='#a9cfe8'; gnd1='#4a545e'; gnd2='#232a31'; }
+    if(!night &&  rain){ zen='#333c47'; hor='#7f8b97'; gnd1='#454d56'; gnd2='#20252b'; }
+    if( night && !rain){ zen='#02050c'; hor='#0d1b33'; gnd1='#080c13'; gnd2='#02040a'; }
+    if( night &&  rain){ zen='#010308'; hor='#08111e'; gnd1='#05080e'; gnd2='#010205'; }
     g.addColorStop(0, zen); g.addColorStop(0.46, hor); g.addColorStop(0.5, gnd1); g.addColorStop(1, gnd2);
     x.fillStyle = g; x.fillRect(0,0,1024,512);
 
@@ -465,16 +465,16 @@
 
   function applyLighting(){
     var night = S.time==='night';
-    if(!night && !S.rain){ hemi.intensity=1.15; sun.intensity=2.6; sun.color.set(0xfff4dd); fill.intensity=.6; }
-    if(!night &&  S.rain){ hemi.intensity=.85; sun.intensity=.55; sun.color.set(0xdfe9f5); fill.intensity=.35; }
-    if( night && !S.rain){ hemi.intensity=.10; sun.intensity=0.06; sun.color.set(0x35507f); fill.intensity=.08; }
-    if( night &&  S.rain){ hemi.intensity=.06; sun.intensity=0.03; sun.color.set(0x2a3d5e); fill.intensity=.05; }
-    headL.intensity = night ? 1.5 : (S.rain ? 0.35 : 0);
+    if(!night && !S.rain){ hemi.intensity=0.55; sun.intensity=1.55; sun.color.set(0xfff4dd); fill.intensity=.22; }
+    if(!night &&  S.rain){ hemi.intensity=.45; sun.intensity=.30; sun.color.set(0xdfe9f5); fill.intensity=.14; }
+    if( night && !S.rain){ hemi.intensity=.07; sun.intensity=0.05; sun.color.set(0x35507f); fill.intensity=.04; }
+    if( night &&  S.rain){ hemi.intensity=.045; sun.intensity=0.03; sun.color.set(0x2a3d5e); fill.intensity=.03; }
+    headL.intensity = night ? 1.4 : (S.rain ? 0.30 : 0);
     headR.intensity = headL.intensity;
-    cabinLight.intensity = night ? 0.55 : 0;
-    lampA.intensity = night ? 26 : 0;
-    lampB.intensity = night ? 26 : 0;
-    renderer.toneMappingExposure = night ? (S.rain ? 1.45 : 1.3) : (S.rain ? 0.95 : 1.0);
+    cabinLight.intensity = night ? 0.45 : 0;
+    lampA.intensity = night ? 24 : 0;
+    lampB.intensity = night ? 24 : 0;
+    renderer.toneMappingExposure = night ? (S.rain ? 1.35 : 1.2) : (S.rain ? 0.95 : 0.92);
     scene.fog = scene.fog || new THREE.Fog(0x9fb8cc, 16, 95);
     scene.fog.near = S.rain ? 8 : (night ? 10 : 20);
     scene.fog.far  = S.rain ? 60 : (night ? 70 : 120);
@@ -482,11 +482,11 @@
   }
 
   /* ---------------- ground / road / rain ---------------- */
-  var groundMat = new THREE.MeshStandardMaterial({color:0x6f7a84, roughness:0.95, metalness:0});
+  var groundMat = new THREE.MeshStandardMaterial({color:0x59626b, roughness:0.95, metalness:0, envMapIntensity:0.35});
   var ground = new THREE.Mesh(new THREE.CircleGeometry(120, 48), groundMat);
   ground.rotation.x = -Math.PI/2; ground.position.y = -0.002; scene.add(ground);
 
-  var roadMat = new THREE.MeshStandardMaterial({color:0x3b424a, roughness:0.92, metalness:0});
+  var roadMat = new THREE.MeshStandardMaterial({color:0x353c44, roughness:0.92, metalness:0, envMapIntensity:0.4});
   var road = new THREE.Mesh(new THREE.PlaneGeometry(140, 9.4), roadMat);
   road.rotation.x = -Math.PI/2; road.position.set(0, 0.004, 0); scene.add(road);
   var edgeMat = new THREE.MeshStandardMaterial({color:0xd8dde2, roughness:0.8});
@@ -587,7 +587,8 @@
   function reflMat(){
     var m = new THREE.MeshBasicMaterial({
       color:0xffffff, envMap: envCube ? envCube.texture : null,
-      opacity:0.14, transparent:true, depthWrite:false,
+      opacity:0.06, transparent:true, depthWrite:false,
+      color:0x9fb6cc,
       blending: THREE.AdditiveBlending, side:THREE.DoubleSide
     });
     return m;
@@ -609,7 +610,7 @@
       m.roughness = 0.045 + (1-dark)*0.03;
       m.envMapIntensity = 0.9 + dark * 1.1;
       var rm = pair[2];
-      rm.opacity = (S.view === 'in' ? 0.055 : 0.075) + dark * 0.12;
+      rm.opacity = (S.view === 'in' ? 0.035 : 0.05) + dark * 0.10;
       if(envCube) rm.envMap = envCube.texture;
     });
     dropMatFront.opacity = S.rain ? (S.view==='in' ? 0.75 : 0.45) : 0;
@@ -645,17 +646,17 @@
   /* ---------------- car params ---------------- */
   var CARS = {
     suv:  { L:4.62, W:1.92, bottom:0.44, belt:1.04, roof:1.79, wheelR:0.365,
-            frontWheel:1.36, rearWheel:-1.36, wheelZ:0.80,
+            frontWheel:1.36, rearWheel:-1.36, wheelZ:0.80, hoodY:0.96,
             cabinFront:0.78, roofFront:0.30, roofRear:-1.58, cabinRear:-1.80,
-            paint:0x22374f, eye:[-0.16,1.31,0.40], seatX:-0.18, targetY:0.92, radius:7.6, bed:false },
+            paint:0x22374f, eye:[-0.16,1.31,0.40], seatX:-0.18, targetY:0.92, radius:7.0, bed:false },
     sedan:{ L:4.88, W:1.84, bottom:0.38, belt:0.94, roof:1.47, wheelR:0.335,
-            frontWheel:1.44, rearWheel:-1.44, wheelZ:0.775,
+            frontWheel:1.44, rearWheel:-1.44, wheelZ:0.775, hoodY:0.86,
             cabinFront:0.62, roofFront:0.06, roofRear:-1.30, cabinRear:-1.74,
-            paint:0x1e3a58, eye:[-0.10,1.16,0.39], seatX:-0.12, targetY:0.82, radius:7.4, bed:false },
+            paint:0x1e3a58, eye:[-0.10,1.16,0.39], seatX:-0.12, targetY:0.82, radius:6.9, bed:false },
     truck:{ L:4.90, W:1.74, bottom:0.56, belt:1.06, roof:2.02, wheelR:0.345,
-            frontWheel:1.58, rearWheel:-1.12, wheelZ:0.72,
+            frontWheel:1.58, rearWheel:-1.12, wheelZ:0.72, hoodY:null,
             cabinFront:2.32, roofFront:2.16, roofRear:0.74, cabinRear:0.66,
-            paint:0xdde3e8, eye:[1.52,1.72,0.42], seatX:1.50, targetY:1.10, radius:8.2, bed:true }
+            paint:0xdde3e8, eye:[1.52,1.72,0.42], seatX:1.50, targetY:1.10, radius:7.8, bed:true }
   };
 
   var carGroup = new THREE.Group(); scene.add(carGroup);
@@ -694,15 +695,21 @@
     var s = new THREE.Shape();
     var L2 = p.L/2, archR = p.wheelR + 0.075;
     s.moveTo(-L2, p.bottom);
-    s.lineTo(-L2, p.belt - 0.06);
-    s.quadraticCurveTo(-L2, p.belt, -L2 + 0.10, p.belt);
-    s.lineTo(p.cabinRear, p.belt);
+    s.lineTo(-L2, p.belt - 0.20);
+    s.quadraticCurveTo(-L2, p.belt - 0.03, -L2 + 0.16, p.belt - 0.02);
+    s.lineTo(p.cabinRear, p.belt - 0.02);
     s.lineTo(p.cabinRear, sill);
     s.lineTo(p.cabinFront, sill);
-    s.lineTo(p.cabinFront, p.belt);
-    s.lineTo(L2 - 0.10, p.belt);
-    s.quadraticCurveTo(L2, p.belt, L2, p.belt - 0.10);
-    s.lineTo(L2, p.bottom + 0.02);
+    s.lineTo(p.cabinFront, p.belt - 0.02);
+    if(p.hoodY){
+      s.lineTo(p.cabinFront + 0.20, p.belt - 0.04);
+      s.lineTo(L2 - 0.42, p.hoodY);
+      s.quadraticCurveTo(L2 - 0.06, p.hoodY - 0.02, L2 - 0.02, p.hoodY - 0.20);
+    } else {
+      s.lineTo(L2 - 0.10, p.belt - 0.02);
+      s.quadraticCurveTo(L2, p.belt - 0.02, L2, p.belt - 0.20);
+    }
+    s.lineTo(L2, p.bottom + 0.06);
     s.lineTo(p.frontWheel + archR, p.bottom);
     s.absarc(p.frontWheel, p.bottom, archR, 0, Math.PI, false);
     s.lineTo(p.rearWheel + archR, p.bottom);
@@ -833,11 +840,11 @@
     /* --- wheels --- */
     [p.frontWheel, p.rearWheel].forEach(function(wx){
       [p.wheelZ, -p.wheelZ].forEach(function(wz){
-        var tire = cyl(p.wheelR, p.wheelR, 0.235, 26, tireMat, wx, p.wheelR, wz, 'z');
+        var tire = cyl(p.wheelR, p.wheelR, 0.26, 26, tireMat, wx, p.wheelR, wz, 'z');
         carGroup.add(tire);
-        var rim = cyl(p.wheelR*0.60, p.wheelR*0.60, 0.245, 22, rimMat, wx, p.wheelR, wz, 'z');
+        var rim = cyl(p.wheelR*0.60, p.wheelR*0.60, 0.27, 22, rimMat, wx, p.wheelR, wz, 'z');
         carGroup.add(rim);
-        var hub = cyl(p.wheelR*0.20, p.wheelR*0.20, 0.26, 12, trimMat, wx, p.wheelR, wz, 'z');
+        var hub = cyl(p.wheelR*0.20, p.wheelR*0.20, 0.285, 12, trimMat, wx, p.wheelR, wz, 'z');
         carGroup.add(hub);
       });
     });
@@ -861,13 +868,14 @@
       mg.position.set(p.cabinFront - 0.02, p.belt - 0.02, sgn*(bodyW/2 + 0.07));
       carGroup.add(mg);
       // lights
-      carGroup.add(box(0.06, 0.13, 0.36, new THREE.MeshStandardMaterial({color:0xfff4dc, emissive:0xffe9b8, emissiveIntensity:0.4, roughness:0.3}),
-        L2 - 0.02, p.belt - 0.34, sgn*(bodyW/2 - 0.30)));
+      var hy = (p.hoodY || p.belt) - 0.22;
+      carGroup.add(box(0.06, 0.13, 0.36, new THREE.MeshStandardMaterial({color:0xfff4dc, emissive:0xffe9b8, emissiveIntensity:0.35, roughness:0.3}),
+        L2 - 0.02, hy, sgn*(bodyW/2 - 0.30)));
       carGroup.add(box(0.05, 0.15, 0.30, new THREE.MeshStandardMaterial({color:0x8c1f1f, emissive:0xff2b1e, emissiveIntensity:0.5, roughness:0.35}),
         -L2 + 0.01, p.belt - 0.30, sgn*(bodyW/2 - 0.28)));
     });
     // grille
-    carGroup.add(box(0.06, 0.14, bodyW*0.55, darkMat, L2 - 0.01, p.belt - 0.52, 0));
+    carGroup.add(box(0.06, 0.15, bodyW*0.5, darkMat, L2 - 0.01, (p.hoodY || p.belt) - 0.40, 0));
 
     /* --- truck bed --- */
     if(type === 'truck'){
