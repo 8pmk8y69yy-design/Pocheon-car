@@ -244,6 +244,46 @@
     .handle{width:42px;height:42px;margin:-21px 0 0 -21px}
     .legend{font-size:10px}
   }
+
+  /* ---------- v2: photo compare stage ---------- */
+  .stage{aspect-ratio:3/2;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+  #c{display:block;width:100%;height:100%}
+  .cmp-tag{position:absolute;bottom:12px;z-index:5;display:flex;align-items:center;gap:6px;
+    font-size:11px;font-weight:800;letter-spacing:-.01em;color:#eaf2ff;
+    background:rgba(6,11,20,.62);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    padding:6px 11px;border-radius:99px;pointer-events:none;transition:opacity .2s}
+  .cmp-tag i{width:6px;height:6px;border-radius:50%;background:#7fb0ff;display:block}
+  .cmp-tag.left{left:12px}
+  .cmp-tag.right{right:12px;background:rgba(47,109,246,.82);border-color:rgba(150,195,255,.55);
+    box-shadow:0 6px 20px rgba(30,90,220,.45)}
+  .cmp-tag.right i{background:#fff}
+  .cmp-line{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;z-index:4;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.85) 22%,rgba(255,255,255,.85) 78%,rgba(255,255,255,.1));
+    box-shadow:0 0 14px rgba(120,170,255,.5)}
+  .handle{position:absolute;z-index:6;width:46px;height:46px;margin:-23px 0 0 -23px;padding:0;border-radius:50%;
+    border:2px solid rgba(255,255,255,.9);background:linear-gradient(160deg,#ffffff,#dfe9f8);color:#1b3a72;
+    display:grid;place-items:center;cursor:ew-resize;box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 4px rgba(255,255,255,.12);
+    touch-action:none;transition:transform .12s ease}
+  .handle:active{transform:scale(.94)}
+  .handle svg{pointer-events:none}
+
+  .legend{display:flex;justify-content:space-between;margin:9px 2px 0;font-size:11px;color:var(--muted);font-weight:700}
+  .legend .lg.right{color:#9fc0ff}
+
+  .vltbadge{font-size:11.5px;font-weight:800;color:#cfe0ff;background:rgba(59,130,246,.14);
+    border:1px solid rgba(110,168,255,.32);border-radius:99px;padding:5px 11px;white-space:nowrap}
+  .vltbadge b{color:#fff;font-size:13px}
+  .seg button b{color:#9fc4ff;font-weight:800}
+  .seg button.on b{color:#dcecff}
+  .subpicks .lbl .sub2{color:var(--muted);font-weight:600}
+
+  @media (max-width:720px){
+    .stage{aspect-ratio:3/2;border-radius:15px}
+    .cmp-tag{font-size:10px;padding:5px 9px;bottom:8px}
+    .cmp-tag.left{left:8px}.cmp-tag.right{right:8px}
+    .handle{width:42px;height:42px;margin:-21px 0 0 -21px}
+    .legend{font-size:10px}
+  }
 </style>
 </head>
 <body>
@@ -568,25 +608,25 @@
     pane.pts.forEach(function (p) { minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); });
     var h = maxY - minY, w = maxX - minX;
 
-    var g = c.createLinearGradient(minX, minY, minX + w * 0.55, minY + h * 0.9);
-    g.addColorStop(0, 'rgba(226,240,255,' + (0.02 + 0.22 * alpha) + ')');
-    g.addColorStop(0.30, 'rgba(196,220,250,' + (0.005 + 0.07 * alpha) + ')');
-    g.addColorStop(0.62, 'rgba(180,205,240,0)');
-    g.addColorStop(1, 'rgba(150,180,220,' + (0.008 + 0.03 * alpha) + ')');
+    // sky reflection: brightest along the top of the glass, fading down
+    var g = c.createLinearGradient(minX, minY, minX, minY + h * 0.85);
+    g.addColorStop(0, 'rgba(214,231,255,' + (0.012 + 0.075 * alpha) + ')');
+    g.addColorStop(0.35, 'rgba(198,219,248,' + (0.004 + 0.022 * alpha) + ')');
+    g.addColorStop(1, 'rgba(180,205,240,0)');
     c.fillStyle = g;
     c.fillRect(minX, minY, w, h);
 
-    // thin specular band
+    // faint diagonal sheen
     c.save();
     c.beginPath();
-    var bx = minX + w * 0.16, by = minY + h * 0.02;
+    var bx = minX + w * 0.10, by = minY + h * 0.02;
     c.moveTo(bx, by);
-    c.lineTo(bx + w * 0.06, by);
-    c.lineTo(bx + w * 0.30, maxY);
-    c.lineTo(bx + w * 0.18, maxY);
+    c.lineTo(bx + w * 0.10, by);
+    c.lineTo(bx + w * 0.34, maxY);
+    c.lineTo(bx + w * 0.22, maxY);
     c.closePath();
     var g2 = c.createLinearGradient(bx, minY, bx + w * 0.3, maxY);
-    g2.addColorStop(0, 'rgba(255,255,255,' + (0.05 + 0.13 * alpha) + ')');
+    g2.addColorStop(0, 'rgba(255,255,255,' + (0.02 + 0.05 * alpha) + ')');
     g2.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = g2;
     c.fill();
