@@ -307,7 +307,7 @@
         <span class="shop">포천차유리 · 관리 화면</span>
       </div>
       <h1>포천차유리 <b>사장님</b><br>한눈에 보기</h1>
-      <div class="stamp"><i></i>2026-12-03 17:09 기준</div>
+      <div class="stamp"><i></i>2026-12-03 17:12 기준</div>
     </div>
   </header>
 
@@ -350,67 +350,71 @@
       </div>
     </section>
 
-    <!-- ============ 2. 예약 시간표 ============ -->
-    <section>
-      <div class="sec-head">
-        <h2><span class="bar"></span><span class="num">2</span>예약 시간표</h2>
-        <span>진행률 · 자동 실행 중</span>
+    <!-- ============ 2. 예약 시간표 (접기/더보기) ============ -->
+    <section class="fold is-closed" data-fold>
+      <div class="sec-head is-fold">
+        <h2><span class="bar"></span><span class="num">2</span>예약 시간표<span class="sum">6개 자동 실행 중</span></h2>
+        <button class="fold-btn" type="button" aria-expanded="false" aria-controls="fold-sched">+ 더보기</button>
       </div>
-      <div class="card sched">
+      <div class="fold-body" id="fold-sched">
+        <div class="fold-in">
+          <div class="card sched">
 
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-doc"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">블로그 시공후기</div>
-            <div class="s-when">매일 <b>09:00</b> <span class="note">· 다음 그랜저 IG</span></div>
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-doc"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">블로그 시공후기</div>
+                <div class="s-when">매일 <b>09:00</b> <span class="note">· 다음 그랜저 IG</span></div>
+              </div>
+              <span class="s-cnt">6 <em>/ 18건</em></span>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-users"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">블로그 이웃·공감 관리</div>
+                <div class="s-when">매일 <b>15:00</b></div>
+              </div>
+              <span class="s-cnt">10 <em>/ 300명</em></span>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-bulb"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">블로그 차량유리 관리 팁</div>
+                <div class="s-when">매주 수 <b>16:00</b></div>
+              </div>
+              <span class="s-cnt">1 <em>/ 10편</em></span>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-reel"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">인스타 릴스 전환</div>
+                <div class="s-when">매일 <b>09:00</b> <span class="note">· 다음 투싼</span></div>
+              </div>
+              <span class="s-cnt">7 <em>/ 14건</em></span>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-follow"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">인스타 팔로우·좋아요·맞팔</div>
+                <div class="s-when">매일 <b>09:15</b><span class="sep">·</span><b>12:30</b><span class="sep">·</span><b>15:45</b><span class="sep">·</span><b>19:00</b></div>
+              </div>
+              <span class="s-cnt">24 <em>/ 500명</em></span>
+            </div>
+
+            <div class="s-row">
+              <span class="s-ic"><svg class="i"><use href="#i-chat"/></svg></span>
+              <div class="s-body">
+                <div class="s-name">댓글·DM·당근 채팅 응대</div>
+                <div class="s-when"><b>3시간마다</b></div>
+              </div>
+            </div>
+
           </div>
-          <span class="s-cnt">6 <em>/ 18건</em></span>
         </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-users"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">블로그 이웃·공감 관리</div>
-            <div class="s-when">매일 <b>15:00</b></div>
-          </div>
-          <span class="s-cnt">10 <em>/ 300명</em></span>
-        </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-bulb"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">블로그 차량유리 관리 팁</div>
-            <div class="s-when">매주 수 <b>16:00</b></div>
-          </div>
-          <span class="s-cnt">1 <em>/ 10편</em></span>
-        </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-reel"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">인스타 릴스 전환</div>
-            <div class="s-when">매일 <b>09:00</b> <span class="note">· 다음 투싼</span></div>
-          </div>
-          <span class="s-cnt">7 <em>/ 14건</em></span>
-        </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-follow"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">인스타 팔로우·좋아요·맞팔</div>
-            <div class="s-when">매일 <b>09:15</b><span class="sep">·</span><b>12:30</b><span class="sep">·</span><b>15:45</b><span class="sep">·</span><b>19:00</b></div>
-          </div>
-          <span class="s-cnt">24 <em>/ 500명</em></span>
-        </div>
-
-        <div class="s-row">
-          <span class="s-ic"><svg class="i"><use href="#i-chat"/></svg></span>
-          <div class="s-body">
-            <div class="s-name">댓글·DM·당근 채팅 응대</div>
-            <div class="s-when"><b>3시간마다</b></div>
-          </div>
-        </div>
-
       </div>
     </section>
 
@@ -438,14 +442,6 @@
                 <div class="cv">경기 포천시 일동면 화동로 1230</div>
               </div>
               <button class="copy-btn" data-copy="경기 포천시 일동면 화동로 1230" data-label="주소">복사</button>
-            </div>
-            <div class="copy-row">
-              <span class="ci"><svg class="i"><use href="#i-link"/></svg></span>
-              <div class="ct">
-                <div class="cl">견적 단축링크</div>
-                <div class="cv">https://is.gd/sJgJb1</div>
-              </div>
-              <button class="copy-btn" data-copy="https://is.gd/sJgJb1" data-label="단축링크">복사</button>
             </div>
             <div class="copy-row">
               <span class="ci"><svg class="i"><use href="#i-chat"/></svg></span>
