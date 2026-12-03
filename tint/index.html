@@ -490,8 +490,8 @@
     if(S.view === 'in') renderer.toneMappingExposure *= 1.18;
     cabinFill.intensity = (S.view === 'in') ? (night ? 0.35 : 0.55) : 0;
     scene.fog = scene.fog || new THREE.Fog(0x9fb8cc, 16, 95);
-    scene.fog.near = S.rain ? 8 : (night ? 10 : 20);
-    scene.fog.far  = S.rain ? 60 : (night ? 70 : 120);
+    scene.fog.near = S.rain ? 12 : (night ? 14 : 30);
+    scene.fog.far  = S.rain ? 75 : (night ? 95 : 180);
     scene.fog.color.set(night ? 0x05080f : (S.rain ? 0x76828f : 0xb9d3e6));
   }
 
@@ -624,7 +624,7 @@
       m.roughness = 0.045 + (1-dark)*0.03;
       m.envMapIntensity = 0.55 + dark * 0.85;
       var rm = pair[2];
-      rm.opacity = (S.view === 'in' ? 0.035 : 0.05) + dark * 0.10;
+      rm.opacity = (S.view === 'in' ? 0.012 : 0.045) + dark * (S.view === 'in' ? 0.03 : 0.07);
       if(envCube) rm.envMap = envCube.texture;
     });
     dropMatFront.opacity = S.rain ? (S.view==='in' ? 0.75 : 0.45) : 0;
@@ -813,12 +813,20 @@
     // dashboard / firewall
     inner.add(box(0.30, p.belt - sill + 0.04, iw, seatMat2, p.cabinFront - 0.20, (p.belt + sill)/2 + 0.04, 0));
     inner.add(box(0.22, 0.10, iw, seatMat2, p.cabinFront - 0.28, p.belt + 0.02, 0));
+    // instrument binnacle + cluster glow
+    var binX = p.cabinFront - 0.30;
+    var bin = box(0.16, 0.13, 0.44, seatMat2, binX, p.belt + 0.10, 0.34);
+    bin.rotation.z = -0.15; inner.add(bin);
+    inner.add(box(0.02, 0.09, 0.36, new THREE.MeshStandardMaterial({color:0x243040, emissive:0x2b6fd4, emissiveIntensity:0.45, roughness:0.4}),
+      binX - 0.09, p.belt + 0.10, 0.34));
+    // center stack
+    inner.add(box(0.10, 0.26, 0.26, seatMat2, p.cabinFront - 0.28, p.belt - 0.06, 0));
     if(type === 'truck'){
       inner.add(box(0.46, 0.34, iw, seatMat2, p.cabinFront - 0.32, sill + 0.22, 0));
     }
     // steering wheel
-    var swPos = type === 'truck' ? [p.cabinFront - 0.52, p.belt + 0.30, 0.36] : [p.cabinFront - 0.52, p.belt + 0.16, 0.36];
-    var sw = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.024, 10, 28), trimMat);
+    var swPos = type === 'truck' ? [p.cabinFront - 0.52, p.belt + 0.26, 0.36] : [p.cabinFront - 0.56, p.belt + 0.05, 0.36];
+    var sw = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.023, 10, 28), trimMat);
     sw.position.set(swPos[0], swPos[1], swPos[2]);
     sw.rotation.y = Math.PI/2; sw.rotation.x = 0.22;
     inner.add(sw);
