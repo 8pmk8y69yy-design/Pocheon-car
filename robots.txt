@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /tint/
 
 Sitemap: https://8pmk8y69yy-design.github.io/Pocheon-car/sitemap.xml
