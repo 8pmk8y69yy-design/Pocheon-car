@@ -620,8 +620,8 @@
       var dark = Math.min(1, Math.max(0, (0.80 - vlt) / 0.75));   // 0 = clear, 1 = black
       var m = pair[1];
       m.opacity = Math.min(0.97, 1 - vlt * 0.97);                 // transmission ≈ VLT
-      m.color.copy(lerpColor(0xd6e6de, 0x03060a, dark));
-      m.roughness = 0.045 + (1-dark)*0.03;
+      m.color.copy(lerpColor(0x1a2320, 0x02040a, dark));          // film is absorption, not paint
+      m.roughness = 0.04 + (1-dark)*0.03;
       m.envMapIntensity = 0.55 + dark * 0.85;
       var rm = pair[2];
       rm.opacity = (S.view === 'in' ? 0.012 : 0.045) + dark * (S.view === 'in' ? 0.03 : 0.07);
