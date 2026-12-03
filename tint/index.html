@@ -659,9 +659,9 @@
 
   /* ---------------- car params ---------------- */
   var CARS = {
-    suv:  { L:4.62, W:1.90, bottom:0.40, belt:1.12, roof:1.70, wheelR:0.375,
-            frontWheel:1.36, rearWheel:-1.36, wheelZ:0.79, hoodY:1.02,
-            cabinFront:0.95, roofFront:0.40, roofRear:-1.52, cabinRear:-1.78,
+    suv:  { L:4.62, W:1.90, bottom:0.42, belt:1.12, roof:1.70, wheelR:0.38,
+            frontWheel:1.47, rearWheel:-1.36, wheelZ:0.79, hoodY:1.02,
+            cabinFront:0.95, roofFront:0.40, roofRear:-1.88, cabinRear:-1.96,
             paint:0x22374f, eye:[-0.28,1.32,0.40], seatX:-0.18, targetY:0.88, radius:6.7, bed:false },
     sedan:{ L:4.88, W:1.82, bottom:0.37, belt:1.00, roof:1.44, wheelR:0.345,
             frontWheel:1.44, rearWheel:-1.44, wheelZ:0.765, hoodY:0.92,
@@ -700,7 +700,7 @@
     var tireMat = new THREE.MeshStandardMaterial({color:0x121418, roughness:0.92, metalness:0.02});
     var rimMat  = new THREE.MeshStandardMaterial({color:0xc3ccd6, roughness:0.28, metalness:0.95});
 
-    var ghW = p.W - 0.12;   // greenhouse width
+    var ghW = p.W - 0.16;   // greenhouse width
     var ghHW = ghW/2;
     var bodyW = p.W;
     var sill = p.belt - 0.46;   // cabin floor (tub)
