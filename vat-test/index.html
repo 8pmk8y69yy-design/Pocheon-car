@@ -94,50 +94,50 @@
   padding:14px 14px calc(26px + env(safe-area-inset-bottom));
 }
 
-/* 금액 입력 카드 */
+/* 금액 입력 카드 (한 화면에 결과 카드까지 같이 들어오도록 컴팩트하게) */
 .vat-input{
-  background:#f4f9ff;border:1.5px solid #b8dcf6;border-radius:16px;
-  padding:13px 13px 11px;box-shadow:0 1px 3px rgba(16,40,70,.04);
+  background:#f4f9ff;border:1.5px solid #b8dcf6;border-radius:14px;
+  padding:9px 11px 7px;box-shadow:0 1px 3px rgba(16,40,70,.04);
 }
 .vat-input-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.vat-input-title{font-size:12.5px;font-weight:800;color:var(--vat-blue-lt);letter-spacing:-.03em;line-height:1.3}
+.vat-input-title{font-size:11.5px;font-weight:800;color:var(--vat-blue-lt);letter-spacing:-.03em;line-height:1.25}
 .vat-reset{
   appearance:none;cursor:pointer;flex:0 0 auto;
   border:0;background:#e7edf6;color:#546a85;
-  font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:-.01em;
-  padding:6px 10px;border-radius:999px;white-space:nowrap;
+  font-family:inherit;font-size:10px;font-weight:800;letter-spacing:-.01em;
+  padding:4px 9px;border-radius:999px;white-space:nowrap;
   -webkit-tap-highlight-color:transparent;
 }
 .vat-reset:active{background:#d8e2ee}
-.vat-amt-row{display:flex;align-items:center;gap:6px;margin-top:6px}
+.vat-amt-row{display:flex;align-items:center;gap:5px;margin-top:1px}
 .vat-amt{
   flex:1 1 auto;min-width:0;width:100%;
   border:0;background:transparent;outline:none;
   text-align:right;font-family:inherit;
-  font-size:clamp(24px,8.6vw,32px);font-weight:900;letter-spacing:-.03em;
-  color:var(--vat-ink);padding:2px 0;
+  font-size:clamp(19px,6.2vw,25px);font-weight:900;letter-spacing:-.03em;
+  color:var(--vat-ink);padding:0;line-height:1.15;
   font-variant-numeric:tabular-nums;
 }
 .vat-amt::placeholder{color:#c3d1e1;font-weight:900}
-.vat-won{flex:0 0 auto;font-size:14px;font-weight:800;color:#7c8ea4;margin-right:3px}
+.vat-won{flex:0 0 auto;font-size:12px;font-weight:800;color:#7c8ea4;margin-right:2px}
 .vat-clear{
   appearance:none;cursor:pointer;flex:0 0 auto;
-  width:40px;height:40px;border-radius:11px;border:0;padding:0;
+  width:30px;height:30px;border-radius:9px;border:0;padding:0;
   background:#e6ecf4;color:#68809a;
   display:flex;align-items:center;justify-content:center;
   -webkit-tap-highlight-color:transparent;
 }
 .vat-clear:active{background:#d6e0ec}
-.vat-clear svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round}
-.vat-rule{height:1px;background:#d8e6f4;margin:8px 2px 7px}
-.vat-kr{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.vat-kr span{font-size:11px;font-weight:700;color:#93a4b8;letter-spacing:-.01em}
-.vat-kr b{font-size:12.5px;font-weight:900;color:var(--vat-blue-lt);letter-spacing:-.02em;text-align:right}
+.vat-clear svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round}
+.vat-rule{height:1px;background:#d8e6f4;margin:4px 2px 3px}
+.vat-kr{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.2}
+.vat-kr span{font-size:10.5px;font-weight:700;color:#93a4b8;letter-spacing:-.01em}
+.vat-kr b{font-size:11.5px;font-weight:900;color:var(--vat-blue-lt);letter-spacing:-.02em;text-align:right}
 
 /* 품목 카드 */
 .vat-item{
-  margin-top:12px;background:#fff;border:1px solid #e6ecf4;border-radius:16px;
-  padding:12px 13px 13px;box-shadow:0 1px 3px rgba(16,40,70,.04);
+  margin-top:10px;background:#fff;border:1px solid #e6ecf4;border-radius:16px;
+  padding:11px 12px 12px;box-shadow:0 1px 3px rgba(16,40,70,.04);
 }
 .vat-item h3{margin:0 0 8px;font-size:12.5px;font-weight:800;color:var(--vat-ink);letter-spacing:-.03em}
 .vat-item h3 em{font-style:normal;font-weight:700;color:#9aabbf}
@@ -152,7 +152,7 @@
 
 /* 결과 카드 */
 .vat-res{
-  margin-top:12px;border-radius:16px;padding:2px 14px 12px;
+  margin-top:10px;border-radius:16px;padding:2px 14px 12px;
   background:linear-gradient(165deg,#0d2138 0%,#122a45 58%,#132f4d 100%);
   box-shadow:0 10px 24px rgba(13,33,56,.20);
 }
@@ -372,11 +372,6 @@ main{padding:14px 14px 0}
         </div>
       </div>
 
-      <div class="vat-item">
-        <h3>품목 / 작업 내용 <em>(선택)</em></h3>
-        <input id="vat-item" type="text" autocomplete="off" placeholder="예: 전면 유리 교환, 썬팅 시공">
-      </div>
-
       <div class="vat-res">
         <div class="vat-res-row">
           <div class="vat-res-l">공급가액</div>
@@ -396,6 +391,11 @@ main{padding:14px 14px 0}
           <div class="vat-total-v" id="vat-out-t">0원</div>
           <button type="button" class="vat-cp" data-copy="t" data-label="총 합계금액">복사</button>
         </div>
+      </div>
+
+      <div class="vat-item">
+        <h3>품목 / 작업 내용 <em>(선택)</em></h3>
+        <input id="vat-item" type="text" autocomplete="off" placeholder="예: 전면 유리 교환, 썬팅 시공">
       </div>
 
       <div class="vat-quote">
