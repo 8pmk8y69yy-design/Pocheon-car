@@ -313,13 +313,21 @@
   }
   .lock-box h2{margin:0;font-size:16.5px;font-weight:900;color:var(--navy)}
   .lock-box p{margin:5px 0 14px;font-size:12px;font-weight:600;color:#7a8da5}
-  .lock-in{
-    width:100%;text-align:center;font-size:24px;font-weight:900;letter-spacing:10px;
-    padding:12px 10px;border-radius:12px;border:1.5px solid #d5e0ed;outline:none;
-    color:var(--navy);background:#f7fafe;font-variant-numeric:tabular-nums;
+  .lock-dots{display:flex;justify-content:center;gap:12px;margin:4px 0 16px}
+  .lock-dots i{
+    width:14px;height:14px;border-radius:50%;
+    border:2px solid #cbd7e6;background:transparent;transition:background .12s,border-color .12s;
   }
-  .lock-in:focus{border-color:var(--navy);background:#fff}
-  .lock-err{min-height:18px;margin-top:8px;font-size:11.5px;font-weight:700;color:#d6394c}
+  .lock-dots i.on{background:var(--navy);border-color:var(--navy)}
+  .lock-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:240px;margin:0 auto}
+  .lock-key{
+    appearance:none;border:0;border-radius:14px;height:52px;
+    background:#f2f6fb;color:var(--navy);font-size:21px;font-weight:800;
+    cursor:pointer;touch-action:manipulation;font-variant-numeric:tabular-nums;
+  }
+  .lock-key:active{background:#dce7f5}
+  .lock-key.sub{font-size:13px;font-weight:800;color:#5c7592;background:#f8fafd}
+  .lock-err{min-height:18px;margin-top:10px;font-size:11.5px;font-weight:700;color:#d6394c}
 </style>
 </head>
 <body>
@@ -329,8 +337,22 @@
   <div class="lock-box">
     <div class="lock-mark">차</div>
     <h2>포천차유리 관리 화면</h2>
-    <p>비밀번호 4자리를 입력해 주세요</p>
-    <input class="lock-in" id="lock-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="••••" autocomplete="off">
+    <p>비밀번호 4자리를 눌러 주세요</p>
+    <div class="lock-dots" id="lock-dots"><i></i><i></i><i></i><i></i></div>
+    <div class="lock-pad" id="lock-pad">
+      <button type="button" class="lock-key" data-k="1">1</button>
+      <button type="button" class="lock-key" data-k="2">2</button>
+      <button type="button" class="lock-key" data-k="3">3</button>
+      <button type="button" class="lock-key" data-k="4">4</button>
+      <button type="button" class="lock-key" data-k="5">5</button>
+      <button type="button" class="lock-key" data-k="6">6</button>
+      <button type="button" class="lock-key" data-k="7">7</button>
+      <button type="button" class="lock-key" data-k="8">8</button>
+      <button type="button" class="lock-key" data-k="9">9</button>
+      <button type="button" class="lock-key sub" data-k="clear">초기화</button>
+      <button type="button" class="lock-key" data-k="0">0</button>
+      <button type="button" class="lock-key sub" data-k="back">←</button>
+    </div>
     <div class="lock-err" id="lock-err"></div>
   </div>
 </div>
@@ -565,7 +587,8 @@
 (function(){
   var LOCK_KEY = 'pocheonAdminUnlocked_v1';
   var lockEl = document.getElementById('lock');
-  var lockIn = document.getElementById('lock-in');
+  var lockPad = document.getElementById('lock-pad');
+  var lockDots = document.getElementById('lock-dots');
   var lockErr = document.getElementById('lock-err');
   function hashPin(s){
     var a = 2166136261;
@@ -579,19 +602,34 @@
   try{ unlocked = window.localStorage.getItem(LOCK_KEY) === '1'; }catch(e){}
   if(!unlocked && lockEl){
     lockEl.hidden = false;
-    window.setTimeout(function(){ if(lockIn) lockIn.focus(); }, 100);
-    if(lockIn){
-      lockIn.addEventListener('input', function(){
-        var v = (lockIn.value || '').replace(/\D/g, '').slice(0, 4);
-        if(lockIn.value !== v) lockIn.value = v;
+    var pin = '';
+    function renderDots(){
+      if(!lockDots) return;
+      var dots = lockDots.querySelectorAll('i');
+      for(var i = 0; i < dots.length; i++){
+        if(i < pin.length) dots[i].classList.add('on');
+        else dots[i].classList.remove('on');
+      }
+    }
+    if(lockPad){
+      lockPad.addEventListener('click', function(ev){
+        var btn = ev.target.closest ? ev.target.closest('.lock-key') : null;
+        if(!btn) return;
+        var k = btn.getAttribute('data-k');
         if(lockErr) lockErr.textContent = '';
-        if(v.length === 4){
-          if(hashPin(v) === 1479370463){
-            try{ window.localStorage.setItem(LOCK_KEY, '1'); }catch(e){}
-            lockEl.hidden = true;
-          } else {
-            if(lockErr) lockErr.textContent = '비밀번호가 맞지 않습니다';
-            lockIn.value = '';
+        if(k === 'clear'){ pin = ''; renderDots(); return; }
+        if(k === 'back'){ pin = pin.slice(0, -1); renderDots(); return; }
+        if(pin.length < 4){
+          pin += k;
+          renderDots();
+          if(pin.length === 4){
+            if(hashPin(pin) === 1479370463){
+              try{ window.localStorage.setItem(LOCK_KEY, '1'); }catch(e){}
+              lockEl.hidden = true;
+            } else {
+              if(lockErr) lockErr.textContent = '비밀번호가 맞지 않습니다';
+              window.setTimeout(function(){ pin = ''; renderDots(); }, 250);
+            }
           }
         }
       });
