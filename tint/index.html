@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="theme-color" content="#080e1a">
+<meta name="description" content="포천차유리 틴트 시뮬레이터">
 <title>포천차유리 틴트 시뮬레이터</title>
 <style>
   :root{
@@ -163,10 +164,49 @@
     .picks{grid-template-columns:repeat(3,1fr)}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  /* ---------- v2: photo compare stage ---------- */
+  .stage{aspect-ratio:3/2;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+  #c{display:block;width:100%;height:100%}
+  .cmp-tag{position:absolute;bottom:12px;z-index:5;display:flex;align-items:center;gap:6px;
+    font-size:11px;font-weight:800;letter-spacing:-.01em;color:#eaf2ff;
+    background:rgba(6,11,20,.62);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    padding:6px 11px;border-radius:99px;pointer-events:none;transition:opacity .2s}
+  .cmp-tag i{width:6px;height:6px;border-radius:50%;background:#7fb0ff;display:block}
+  .cmp-tag.left{left:12px}
+  .cmp-tag.right{right:12px;background:rgba(47,109,246,.82);border-color:rgba(150,195,255,.55);
+    box-shadow:0 6px 20px rgba(30,90,220,.45)}
+  .cmp-tag.right i{background:#fff}
+  .cmp-line{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;z-index:4;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.85) 22%,rgba(255,255,255,.85) 78%,rgba(255,255,255,.1));
+    box-shadow:0 0 14px rgba(120,170,255,.5)}
+  .handle{position:absolute;z-index:6;width:46px;height:46px;margin:-23px 0 0 -23px;padding:0;border-radius:50%;
+    border:2px solid rgba(255,255,255,.9);background:linear-gradient(160deg,#ffffff,#dfe9f8);color:#1b3a72;
+    display:grid;place-items:center;cursor:ew-resize;box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 4px rgba(255,255,255,.12);
+    touch-action:none;transition:transform .12s ease}
+  .handle:active{transform:scale(.94)}
+  .handle svg{pointer-events:none}
+
+  .legend{display:flex;justify-content:space-between;margin:9px 2px 0;font-size:11px;color:var(--muted);font-weight:700}
+  .legend .lg.right{color:#9fc0ff}
+
+  .vltbadge{font-size:11.5px;font-weight:800;color:#cfe0ff;background:rgba(59,130,246,.14);
+    border:1px solid rgba(110,168,255,.32);border-radius:99px;padding:5px 11px;white-space:nowrap}
+  .vltbadge b{color:#fff;font-size:13px}
+  .seg button b{color:#9fc4ff;font-weight:800}
+  .seg button.on b{color:#dcecff}
+  .subpicks .lbl .sub2{color:var(--muted);font-weight:600}
+
+  @media (max-width:720px){
+    .stage{aspect-ratio:3/2;border-radius:15px}
+    .cmp-tag{font-size:10px;padding:5px 9px;bottom:8px}
+    .cmp-tag.left{left:8px}.cmp-tag.right{right:8px}
+    .handle{width:42px;height:42px;margin:-21px 0 0 -21px}
+    .legend{font-size:10px}
+  }
 </style>
 </head>
 <body>
-
 <header class="bar">
   <div class="mark">
     <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -175,14 +215,14 @@
       <circle cx="7" cy="17.5" r="1.4" fill="#fff" stroke="none"/><circle cx="17" cy="17.5" r="1.4" fill="#fff" stroke="none"/>
     </svg>
   </div>
-  <div class="brand"><b>포천차유리</b> TINT SIMULATOR<span>실제 투과율(VLT) 기준 3D 미리보기</span></div>
+  <div class="brand"><b>포천차유리</b> TINT SIMULATOR<span>실사 사진으로 보는 실제 투과율(VLT) 미리보기</span></div>
 </header>
 
 <div class="wrap">
   <h1>포천차유리 <em>틴트 시뮬레이터</em></h1>
-  <p class="sub">차종과 날씨를 고르고, 손가락으로 돌려 보세요. 농도별 시야 차이를 3D로 확인할 수 있습니다.</p>
+  <p class="sub">차종과 시점을 고르고, 화면 가운데 <b class="em">‹ ›</b> 손잡이를 좌우로 밀어 <b>미시공</b>과 <b>시공 후</b>를 한눈에 비교하세요.</p>
 
-  <section class="stage" id="stage">
+  <section class="stage" id="stage" role="slider" aria-label="미시공과 시공 후 비교" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
     <canvas id="c"></canvas>
     <div class="vig"></div>
 
@@ -190,7 +230,7 @@
       <div class="grp" id="carSeg">
         <button class="chipbtn on" data-car="suv">SUV</button>
         <button class="chipbtn" data-car="sedan">세단</button>
-        <button class="chipbtn" data-car="truck">소형 화물</button>
+        <button class="chipbtn" data-car="truck">포터</button>
       </div>
     </div>
 
@@ -207,12 +247,21 @@
       </div>
     </div>
 
-    <div class="ovl bl"><div class="hud" id="hud">SUV · 외부 시점 · 15%</div></div>
-    <div class="ovl br"><div class="hud">드래그해서 돌리기</div></div>
+    <div class="cmp-tag left" id="tagL"><i></i>미시공</div>
+    <div class="cmp-tag right" id="tagR">시공 후<i></i></div>
 
-    <div class="loader" id="loader"><div class="sp"></div><div>3D 화면 준비 중…</div></div>
-    <div class="err" id="err">이 브라우저에서는 3D 미리보기를 표시할 수 없습니다.<br>다른 브라우저(사파리·크롬 최신)에서 열어 주세요.</div>
+    <div class="cmp-line" id="cmpLine"></div>
+    <button class="handle" id="handle" aria-label="비교 위치 이동">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 7.5L5 12l4.5 4.5M14.5 7.5L19 12l-4.5 4.5"/></svg>
+    </button>
+
+    <div class="loader" id="loader"><div class="sp"></div><div>사진 불러오는 중…</div></div>
   </section>
+
+  <div class="legend">
+    <span class="lg left">← 미시공(순정 유리)</span>
+    <span class="lg right">선택한 시공 →</span>
+  </div>
 
   <div class="row">
     <h2>시간대 <span id="timeName">낮</span></h2>
@@ -232,7 +281,7 @@
     <h2>날씨 <span id="rainName">맑음</span></h2>
     <div class="seg" id="rainSeg">
       <button class="on" data-rain="0">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.1"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.1"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
         비 안 옴
       </button>
       <button data-rain="1">
@@ -242,15 +291,30 @@
     </div>
   </div>
 
+  <div class="row" style="margin-top:10px">
+    <h2>유리 종류 <span id="glassName">일반 유리</span></h2>
+    <div class="seg" id="glassSeg">
+      <button class="on" data-glass="normal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.2"/><path d="M8 15.5l8-8"/></svg>
+        일반 유리 <b>80%</b>
+      </button>
+      <button data-glass="solar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.2"/><path d="M4 14l16-8"/></svg>
+        쏠라 글라스 <b>72%</b>
+      </button>
+    </div>
+  </div>
+
   <div class="row">
     <h2>농도 선택 <span id="selName">국민 농도·추천</span></h2>
+    <div class="vltbadge">합산 <b id="sumVlt">12</b>%</div>
   </div>
   <div class="picks" id="picks">
     <button class="pick" data-vlt="0.05"><b>5%</b><small>가장 진한 농도</small><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg></span></button>
     <button class="pick on" data-vlt="0.15"><b>15%</b><small>국민 농도·추천</small><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg></span></button>
-    <button class="pick" data-vlt="0.30"><b>30%</b><small>전면 추천·중간</small><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg></span></button>
-    <button class="pick" data-vlt="0.50"><b>50%</b><small>연한 농도</small><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg></span></button>
-    <button class="pick" data-vlt="0.80"><b>미시공</b><small>순정 유리 80%</small><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg></span></button>
+    <button class="pick" data-vlt="0.3"><b>30%</b><small>전면 추천·중간</small><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg></span></button>
+    <button class="pick" data-vlt="0.5"><b>50%</b><small>연한 농도</small><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg></span></button>
+    <button class="pick" data-vlt="1"><b>미시공</b><small>순정 유리 80%</small><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg></span></button>
   </div>
 
   <div class="splitrow">
@@ -258,24 +322,24 @@
   </div>
 
   <div class="subpicks" id="subFront">
-    <p class="lbl">전면(앞유리) <b id="frontVal">15%</b></p>
+    <p class="lbl">전면(앞유리·1열) <b id="frontVal">15%</b> <span class="sub2" id="frontSum">합산 12%</span></p>
     <div class="picks" data-target="front">
       <button class="pick" data-vlt="0.05"><b>5%</b><small>가장 진한</small></button>
       <button class="pick on" data-vlt="0.15"><b>15%</b><small>국민 농도</small></button>
-      <button class="pick" data-vlt="0.30"><b>30%</b><small>전면 추천</small></button>
-      <button class="pick" data-vlt="0.50"><b>50%</b><small>연한 농도</small></button>
-      <button class="pick" data-vlt="0.80"><b>미시공</b><small>순정</small></button>
+      <button class="pick" data-vlt="0.3"><b>30%</b><small>전면 추천</small></button>
+      <button class="pick" data-vlt="0.5"><b>50%</b><small>연한 농도</small></button>
+      <button class="pick" data-vlt="1"><b>미시공</b><small>순정</small></button>
     </div>
   </div>
 
   <div class="subpicks" id="subSide">
-    <p class="lbl">측·후면 유리 <b id="sideVal">15%</b></p>
+    <p class="lbl">측·후면(2열·후면) <b id="sideVal">15%</b> <span class="sub2" id="sideSum">합산 12%</span></p>
     <div class="picks" data-target="side">
       <button class="pick" data-vlt="0.05"><b>5%</b><small>가장 진한</small></button>
       <button class="pick on" data-vlt="0.15"><b>15%</b><small>국민 농도</small></button>
-      <button class="pick" data-vlt="0.30"><b>30%</b><small>중간</small></button>
-      <button class="pick" data-vlt="0.50"><b>50%</b><small>연한 농도</small></button>
-      <button class="pick" data-vlt="0.80"><b>미시공</b><small>순정</small></button>
+      <button class="pick" data-vlt="0.3"><b>30%</b><small>중간</small></button>
+      <button class="pick" data-vlt="0.5"><b>50%</b><small>연한 농도</small></button>
+      <button class="pick" data-vlt="1"><b>미시공</b><small>순정</small></button>
     </div>
   </div>
 
@@ -291,9 +355,9 @@
       <div class="num" id="tserNum">80<small>%</small></div>
     </div>
     <div class="tser-ctrl">
-      <button type="button" class="tsbtn" id="tserMinus" aria-label="열차단율 5%p 내리기">−</button>
+      <button type="button" class="tsbtn" id="tserMinus" aria-label="열차단율 1%p 내리기">−</button>
       <input type="range" id="tserRange" min="40" max="95" step="1" value="80" aria-label="총 태양열 차단율">
-      <button type="button" class="tsbtn" id="tserPlus" aria-label="열차단율 5%p 올리기">+</button>
+      <button type="button" class="tsbtn" id="tserPlus" aria-label="열차단율 1%p 올리기">+</button>
     </div>
     <div class="bar-ends"><span>40%</span><span>95%</span></div>
     <div class="algo">선택 농도 일반 권장 <b id="tserTip">63%</b> · 슬라이더로 필름 등급에 맞게 조정하세요</div>
@@ -320,6 +384,7 @@
       <li><b>전면 30~50%</b> — 밝고 안전한 시야가 필요한 앞유리 쪽에 권장합니다.</li>
       <li><b>측·후면 5~15%</b> — 사생활 보호와 열 차단을 함께 원할 때 가장 많이 선택합니다.</li>
       <li>순정 유리도 약 80% 수준이라, 미시공 상태에서도 완전히 투명하지는 않습니다.</li>
+      <li><b>쏠라 글라스</b>는 순정 유리에 청록 코팅이 들어간 유리로, 같은 필름에서도 한 단계 더 짙게 보입니다.</li>
       <li>밤·우천에는 한 단계 밝은 농도가 안전합니다. 시공 전 법규 기준(전면 투과율)을 꼭 확인하세요.</li>
     </ul>
   </div>
@@ -327,912 +392,526 @@
   <p class="foot"><b>포천차유리</b> · 경기 포천시 일동면 · 시공 문의는 가게로 연락 주세요<br>이 페이지는 사장님 확인용 비공개 페이지입니다.</p>
 </div>
 
-<script src="three.min.js"></script>
 <script>
-(function(){
+(function () {
   'use strict';
 
-  /* ================= data ================= */
-  var TINT = {
-    '0.05':{lbl:'5%', name:'가장 진한 농도', tser:70,
-      day:'바깥에서는 실내가 거의 보이지 않습니다. 대낮 창밖은 또렷하게 보입니다.',
-      rain:'앞차 불빛 번짐이 크게 줄지만, 흐린 날 밖은 답답하게 느껴집니다.',
-      night:'밤에는 바깥이 거의 보이지 않습니다. 골목·주차 시 특히 주의하세요.'},
-    '0.15':{lbl:'15%', name:'국민 농도·추천', tser:63,
-      day:'실내 윤곽이 희미하게 비치고 유리 반사가 살아 있습니다. 대낮 시야는 충분합니다.',
-      rain:'흐린 날에도 측면 확인은 무난합니다. 보행자·오토바이는 한 번 더 확인하세요.',
-      night:'가로등 아래에서는 보이지만, 어두운 도로는 다소 답답합니다.'},
-    '0.30':{lbl:'30%', name:'전면 추천·중간', tser:56,
-      day:'실내가 은은하게 비칩니다. 대낮 시야가 밝아 초보자도 편합니다.',
-      rain:'비·흐림에서도 시야가 넉넉해 안전합니다.',
-      night:'야간 주행에 무리 없는 시야입니다.'},
-    '0.50':{lbl:'50%', name:'연한 농도', tser:45,
-      day:'거의 순정 유리처럼 밝습니다. 실내가 그대로 보입니다.',
-      rain:'비 오는 날 가장 안전한 시야를 확보합니다.',
-      night:'야간 시야가 가장 넓습니다.'},
-    '0.80':{lbl:'미시공', name:'순정 유리', tser:28,
-      day:'시트·핸들이 선명하게 보입니다. 순정 유리 그대로입니다.',
-      rain:'비 오는 날에도 시야가 그대로입니다.',
-      night:'밤에도 실내가 그대로 드러납니다.'}
+  var W = 1536, H = 1024;
+
+  /* ================= geometry ================= */
+  var CARS = {
+    suv: {
+      name: 'SUV',
+      src: 'assets/suv-side.jpg',
+      panes: [
+        { g: 'front', pts: [[700,430],[740,417],[780,412],[820,410],[844,408],[844,526],[800,533],[740,535],[690,537],[631,537],[640,517],[650,495],[664,472],[682,450]] },
+        { g: 'side',  pts: [[866,408],[940,405],[1000,406],[1036,410],[1036,520],[980,527],[920,530],[866,531]] },
+        { g: 'side',  pts: [[1054,423],[1100,416],[1150,414],[1180,420],[1192,432],[1202,452],[1206,470],[1200,488],[1188,497],[1150,504],[1100,512],[1060,520],[1054,470]] }
+      ]
+    },
+    sedan: {
+      name: '세단',
+      src: 'assets/sedan-side.jpg',
+      panes: [
+        { g: 'front', pts: [[700,419],[740,406],[780,400],[783,399],[783,519],[740,521],[700,523],[660,521],[644,506],[646,486],[660,461],[680,440],[698,424]] },
+        { g: 'side',  pts: [[812,396],[860,395],[900,394],[960,396],[1000,399],[1028,402],[1028,503],[1000,506],[960,507],[900,510],[860,511],[814,512]] },
+        { g: 'side',  pts: [[1042,404],[1060,408],[1080,412],[1100,417],[1112,426],[1114,452],[1110,476],[1100,492],[1080,497],[1055,500],[1042,500]] }
+      ]
+    },
+    truck: {
+      name: '포터',
+      src: 'assets/truck-side.jpg',
+      panes: [
+        { g: 'front', pts: [[270,428],[300,415],[330,405],[360,396],[400,392],[450,390],[500,387],[528,388],[528,502],[500,503],[450,504],[400,508],[360,513],[330,518],[300,526],[270,537],[260,505],[257,470],[261,445]] },
+        { g: 'side',  pts: [[575,412],[590,404],[610,402],[620,414],[620,455],[614,482],[596,490],[578,478],[572,445]] }
+      ]
+    }
   };
 
-  /* ================= three setup ================= */
-  var stageEl = document.getElementById('stage');
-  var canvas  = document.getElementById('c');
-  var loader  = document.getElementById('loader');
-  var errEl   = document.getElementById('err');
-  var renderer, scene, camera;
-  try{
-    if(THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
-    renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true, powerPreference:'high-performance'});
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    renderer.outputEncoding = THREE.sRGBEncoding;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  }catch(e){
-    if(loader) loader.style.display='none';
-    if(errEl) errEl.style.display='grid';
-    return;
+  var CABIN = {
+    panes: [
+      { g: 'front', pts: [[300,0],[1536,0],[1536,488],[1500,482],[1400,472],[1300,500],[1160,513],[1000,513],[860,522],[700,524],[560,520],[505,490],[460,400],[415,300],[370,200],[330,100]],
+        holes: [[[1228,56],[1492,50],[1498,148],[1232,156]]] },
+      { g: 'side', pts: [[0,0],[82,40],[112,80],[137,120],[160,160],[183,200],[206,240],[228,280],[250,320],[271,360],[290,400],[240,404],[150,406],[60,412],[0,420]] }
+    ]
+  };
+
+  var IMG = {
+    suv: 'assets/suv-side.jpg',
+    sedan: 'assets/sedan-side.jpg',
+    truck: 'assets/truck-side.jpg',
+    'cabin-day': 'assets/cabin-day.jpg',
+    'cabin-rain': 'assets/cabin-rain.jpg',
+    'cabin-night': 'assets/cabin-night.jpg',
+    'cabin-night-rain': 'assets/cabin-night-rain.jpg'
+  };
+
+  var NAMES = {
+    '0.05': { lbl: '5%', name: '가장 진한 농도', tser: 70,
+      day: '실내가 거의 보이지 않습니다. 대낮 창밖 풍경은 또렷하게 보입니다.',
+      rain: '앞차 불빛 번짐이 크게 줄지만 흐린 날 밖은 답답하게 느껴집니다.',
+      night: '밤에는 바깥이 거의 보이지 않습니다. 골목·주차 시 특히 주의하세요.' },
+    '0.15': { lbl: '15%', name: '국민 농도·추천', tser: 63,
+      day: '실내 윤곽이 희미하게 비치고 유리 반사가 살아 있습니다. 대낮 시야는 충분합니다.',
+      rain: '흐린 날에도 측면 확인은 무난합니다. 보행자·오토바이는 한 번 더 확인하세요.',
+      night: '가로등 아래에서는 보이지만, 어두운 도로는 다소 답답합니다.' },
+    '0.3': { lbl: '30%', name: '전면 추천·중간', tser: 56,
+      day: '실내가 은은하게 비칩니다. 대낮 시야가 밝아 초보자도 편합니다.',
+      rain: '비·흐림에서도 시야가 넉넉해 안전합니다.',
+      night: '야간 주행에 무리 없는 시야입니다.' },
+    '0.5': { lbl: '50%', name: '연한 농도', tser: 45,
+      day: '거의 순정 유리처럼 밝습니다. 실내가 그대로 보입니다.',
+      rain: '비 오는 날 가장 안전한 시야를 확보합니다.',
+      night: '야간 시야가 가장 넓습니다.' },
+    '1': { lbl: '미시공', name: '순정 유리', tser: 28,
+      day: '시트·핸들이 선명하게 보입니다. 순정 유리 그대로입니다.',
+      rain: '비 오는 날에도 시야가 그대로입니다.',
+      night: '밤에도 실내가 그대로 드러납니다.' }
+  };
+
+  /* ================= state ================= */
+  var st = {
+    car: 'suv', view: 'out', time: 'day', rain: 0, glass: 'normal',
+    vlt: 0.15, vltFront: 0.15, vltSide: 0.15, split: false, tser: 80, p: 0.5
+  };
+
+  var stage = document.getElementById('stage');
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var handle = document.getElementById('handle');
+  var line = document.getElementById('cmpLine');
+  var tagL = document.getElementById('tagL');
+  var tagR = document.getElementById('tagR');
+  var loader = document.getElementById('loader');
+
+  var CSSW = 0, CSSH = 0, DPR = 1;
+  var offA = document.createElement('canvas'), offB = document.createElement('canvas');
+  var loaded = {}, ready = false;
+
+  /* ================= helpers ================= */
+  function panePath(c, pane) {
+    c.beginPath();
+    pane.pts.forEach(function (p, i) { i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); });
+    c.closePath();
+    if (pane.holes) {
+      pane.holes.forEach(function (h) {
+        h.forEach(function (p, i) { i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); });
+        c.closePath();
+      });
+    }
   }
 
-  scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(42, 1, 0.03, 300);
+  function panesFor(view) {
+    if (view === 'in') return CABIN.panes;
+    return CARS[st.car].panes;
+  }
 
-  var S = { car:'suv', view:'out', time:'day', rain:false, frontVlt:0.15, sideVlt:0.15, split:false, tser:80 };
+  function sceneSrc() {
+    if (st.view === 'out') return CARS[st.car].src;
+    return 'cabin-' + st.time + (st.rain ? '-rain' : '');
+  }
 
-  /* ---------------- env (sky) ---------------- */
-  var envEqui = null, envCube = null, bgTex = null;
-  function gradientCanvas(){
-    var c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  function glassT() { return st.glass === 'solar' ? 0.72 : 0.80; }
+
+  // relative transmission of the film vs the bare glass photo
+  function filmEff(v) {
+    if (v >= 0.999) return 1;                    // 미시공
+    return v * (glassT() / 0.80);
+  }
+  function combined(v) {
+    return v >= 0.999 ? glassT() : v * glassT();
+  }
+
+  /* soft light streaks that read like a real film reflection */
+  function drawReflection(c, pane, alpha) {
+    var minY = 1e9, maxY = -1e9, minX = 1e9, maxX = -1e9;
+    pane.pts.forEach(function (p) { minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); });
+    var h = maxY - minY, w = maxX - minX;
+
+    var g = c.createLinearGradient(minX, minY, minX + w * 0.55, minY + h * 0.9);
+    g.addColorStop(0, 'rgba(226,240,255,' + (0.02 + 0.22 * alpha) + ')');
+    g.addColorStop(0.30, 'rgba(196,220,250,' + (0.005 + 0.07 * alpha) + ')');
+    g.addColorStop(0.62, 'rgba(180,205,240,0)');
+    g.addColorStop(1, 'rgba(150,180,220,' + (0.008 + 0.03 * alpha) + ')');
+    c.fillStyle = g;
+    c.fillRect(minX, minY, w, h);
+
+    // thin specular band
+    c.save();
+    c.beginPath();
+    var bx = minX + w * 0.16, by = minY + h * 0.02;
+    c.moveTo(bx, by);
+    c.lineTo(bx + w * 0.06, by);
+    c.lineTo(bx + w * 0.30, maxY);
+    c.lineTo(bx + w * 0.18, maxY);
+    c.closePath();
+    var g2 = c.createLinearGradient(bx, minY, bx + w * 0.3, maxY);
+    g2.addColorStop(0, 'rgba(255,255,255,' + (0.05 + 0.13 * alpha) + ')');
+    g2.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g2;
+    c.fill();
+    c.restore();
+  }
+
+  /* rain droplets texture, drawn inside glass panes */
+  var dropTex = null;
+  function droplets() {
+    if (dropTex) return dropTex;
+    var cw = 700, ch = 460;
+    var c = document.createElement('canvas');
+    c.width = cw; c.height = ch;
+    var x = c.getContext('2d');
+    var rnd = mulberry(20261203);
+    for (var i = 0; i < 260; i++) {
+      var px = rnd() * cw, py = rnd() * ch;
+      var r = 1.2 + rnd() * 5.2;
+      var g = x.createRadialGradient(px - r * 0.3, py - r * 0.4, r * 0.1, px, py, r);
+      g.addColorStop(0, 'rgba(255,255,255,' + (0.30 + rnd() * 0.35) + ')');
+      g.addColorStop(0.55, 'rgba(210,225,240,' + (0.10 + rnd() * 0.12) + ')');
+      g.addColorStop(1, 'rgba(120,140,160,0.02)');
+      x.fillStyle = g;
+      x.beginPath();
+      x.ellipse(px, py, r, r * (1.0 + rnd() * 0.35), 0, 0, Math.PI * 2);
+      x.fill();
+      if (r > 4) {
+        x.fillStyle = 'rgba(255,255,255,' + (0.45 + rnd() * 0.3) + ')';
+        x.beginPath();
+        x.ellipse(px - r * 0.28, py - r * 0.34, r * 0.24, r * 0.18, -0.5, 0, Math.PI * 2);
+        x.fill();
+      }
+    }
+    // a few streaks
+    for (var k = 0; k < 26; k++) {
+      var sx = rnd() * cw, sy = rnd() * ch, len = 20 + rnd() * 70;
+      var lg = x.createLinearGradient(sx, sy, sx, sy + len);
+      lg.addColorStop(0, 'rgba(255,255,255,0)');
+      lg.addColorStop(0.45, 'rgba(230,240,255,' + (0.10 + rnd() * 0.12) + ')');
+      lg.addColorStop(1, 'rgba(255,255,255,0)');
+      x.strokeStyle = lg; x.lineWidth = 1 + rnd() * 2.2;
+      x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + 1.5, sy + len); x.stroke();
+    }
+    dropTex = c;
     return c;
   }
-  function makeSky(){
-    var night = S.time === 'night', rain = S.rain;
-    var c = gradientCanvas(), x = c.getContext('2d');
-    var g = x.createLinearGradient(0,0,0,512);
-    var zen, hor, gnd1, gnd2;
-    if(!night && !rain){ zen='#0d4f9e'; hor='#a9cfe8'; gnd1='#4a545e'; gnd2='#232a31'; }
-    if(!night &&  rain){ zen='#333c47'; hor='#7f8b97'; gnd1='#454d56'; gnd2='#20252b'; }
-    if( night && !rain){ zen='#02050c'; hor='#0d1b33'; gnd1='#080c13'; gnd2='#02040a'; }
-    if( night &&  rain){ zen='#010308'; hor='#08111e'; gnd1='#05080e'; gnd2='#010205'; }
-    g.addColorStop(0, zen); g.addColorStop(0.46, hor); g.addColorStop(0.5, gnd1); g.addColorStop(1, gnd2);
-    x.fillStyle = g; x.fillRect(0,0,1024,512);
 
-    // sun / moon glow
-    var gx = 1024*0.72, gy = 512*0.30;
-    var rg = x.createRadialGradient(gx,gy,0,gx,gy, night?150:230);
-    if(night){ rg.addColorStop(0,'rgba(200,220,255,.55)'); rg.addColorStop(.25,'rgba(120,150,220,.18)'); rg.addColorStop(1,'rgba(0,0,0,0)'); }
-    else if(rain){ rg.addColorStop(0,'rgba(240,246,255,.35)'); rg.addColorStop(1,'rgba(0,0,0,0)'); }
-    else { rg.addColorStop(0,'rgba(255,246,214,.95)'); rg.addColorStop(.18,'rgba(255,236,180,.45)'); rg.addColorStop(1,'rgba(0,0,0,0)'); }
-    x.fillStyle = rg; x.beginPath(); x.arc(gx,gy,night?150:230,0,Math.PI*2); x.fill();
-    if(!rain){
-      x.fillStyle = night ? 'rgba(235,242,255,.9)' : 'rgba(255,252,235,1)';
-      x.beginPath(); x.arc(gx,gy, night?13:19, 0, Math.PI*2); x.fill();
-    }
-    // clouds
-    if(rain || (!night && !rain)){
-      x.globalAlpha = rain ? .5 : .35;
-      x.fillStyle = rain ? '#c8d2dd' : '#ffffff';
-      for(var i=0;i<26;i++){
-        var cx = Math.random()*1024, cy = 60 + Math.random()*150;
-        var w = 60+Math.random()*140, h = 14+Math.random()*22;
-        x.beginPath(); x.ellipse(cx,cy,w,h,0,0,Math.PI*2); x.fill();
-      }
-      x.globalAlpha = 1;
-    }
-    if(night && !rain){
-      x.fillStyle = 'rgba(255,255,255,.85)';
-      for(var s=0;s<90;s++){
-        var sx = Math.random()*1024, sy = Math.random()*230;
-        x.globalAlpha = .25 + Math.random()*.6;
-        x.fillRect(sx, sy, 1.6, 1.6);
-      }
-      x.globalAlpha = 1;
-    }
-    var tex = new THREE.CanvasTexture(c);
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  function rebuildEnv(){
-    if(bgTex) bgTex.dispose();
-    if(envCube) envCube.dispose();
-    bgTex = makeSky();
-    var rt = new THREE.WebGLCubeRenderTarget(256);
-    rt.fromEquirectangularTexture(renderer, bgTex);
-    envCube = rt;
-    scene.background = bgTex;
-    scene.environment = envCube.texture;
-    if(scene.fog){
-      scene.fog.color.set(S.time==='night' ? 0x060a12 : (S.rain ? 0x76828f : 0xb9d3e6));
-    }
-  }
-  rebuildEnv();
-
-  /* ---------------- lights ---------------- */
-  var hemi = new THREE.HemisphereLight(0xdfeaf5, 0x2a3038, 1.0); scene.add(hemi);
-  var sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
-  sun.position.set(9, 12, 6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -7; sun.shadow.camera.right = 7;
-  sun.shadow.camera.top = 7;   sun.shadow.camera.bottom = -7;
-  sun.shadow.camera.near = 1;  sun.shadow.camera.far = 40;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.02;
-  scene.add(sun);
-  var fill = new THREE.DirectionalLight(0xbcd8ff, .55); fill.position.set(-8, 6, -7); scene.add(fill);
-  var headL = new THREE.SpotLight(0xfff6e0, 0, 46, 0.42, 0.55, 1.2);
-  headL.position.set(2.3, 0.85, 0.62); headL.target.position.set(24, -0.6, 2.2);
-  scene.add(headL); scene.add(headL.target);
-  var headR = new THREE.SpotLight(0xfff6e0, 0, 46, 0.42, 0.55, 1.2);
-  headR.position.set(2.3, 0.85, -0.62); headR.target.position.set(24, -0.6, -2.2);
-  scene.add(headR); scene.add(headR.target);
-  var cabinLight = new THREE.PointLight(0xffd9a8, 0, 4); cabinLight.position.set(-0.1, 1.5, 0); scene.add(cabinLight);
-  var cabinFill = new THREE.PointLight(0xcfe0f5, 0, 3.2); cabinFill.position.set(0.1, 1.45, 0); scene.add(cabinFill);
-  var lampA = new THREE.PointLight(0xffc36b, 0, 26, 1.6); lampA.position.set(-7, 6.2, -7.5); scene.add(lampA);
-  var lampB = new THREE.PointLight(0xffc36b, 0, 26, 1.6); lampB.position.set(9, 6.2, -7.5); scene.add(lampB);
-
-  function applyLighting(){
-    var night = S.time==='night';
-    if(!night && !S.rain){ hemi.intensity=0.75; sun.intensity=2.6; sun.color.set(0xfff4dd); fill.intensity=.35; }
-    if(!night &&  S.rain){ hemi.intensity=.62; sun.intensity=.55; sun.color.set(0xdfe9f5); fill.intensity=.22; }
-    if( night && !S.rain){ hemi.intensity=.09; sun.intensity=0.08; sun.color.set(0x35507f); fill.intensity=.05; }
-    if( night &&  S.rain){ hemi.intensity=.05; sun.intensity=0.04; sun.color.set(0x2a3d5e); fill.intensity=.04; }
-    headL.intensity = night ? 1.4 : (S.rain ? 0.30 : 0);
-    headR.intensity = headL.intensity;
-    cabinLight.intensity = night ? 0.45 : 0;
-    lampA.intensity = night ? 24 : 0;
-    lampB.intensity = night ? 24 : 0;
-    renderer.toneMappingExposure = night ? (S.rain ? 1.35 : 1.2) : (S.rain ? 0.95 : 1.0);
-    if(S.view === 'in') renderer.toneMappingExposure *= 1.18;
-    cabinFill.intensity = (S.view === 'in') ? (night ? 0.35 : 0.55) : 0;
-    scene.fog = scene.fog || new THREE.Fog(0x9fb8cc, 16, 95);
-    scene.fog.near = S.rain ? 12 : (night ? 14 : 30);
-    scene.fog.far  = S.rain ? 75 : (night ? 95 : 180);
-    scene.fog.color.set(night ? 0x05080f : (S.rain ? 0x76828f : 0xb9d3e6));
+  function mulberry(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
   }
 
-  /* ---------------- ground / road / rain ---------------- */
-  var groundMat = new THREE.MeshStandardMaterial({color:0x59626b, roughness:0.95, metalness:0, envMapIntensity:0.35});
-  var ground = new THREE.Mesh(new THREE.CircleGeometry(120, 48), groundMat);
-  ground.rotation.x = -Math.PI/2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
-
-  var roadMat = new THREE.MeshStandardMaterial({color:0x353c44, roughness:0.92, metalness:0, envMapIntensity:0.4});
-  var road = new THREE.Mesh(new THREE.PlaneGeometry(140, 9.4), roadMat);
-  road.rotation.x = -Math.PI/2; road.position.set(0, 0.004, 0); road.receiveShadow = true; scene.add(road);
-  var edgeMat = new THREE.MeshStandardMaterial({color:0xd8dde2, roughness:0.8});
-  var edge1 = new THREE.Mesh(new THREE.PlaneGeometry(140, .12), edgeMat);
-  edge1.rotation.x = -Math.PI/2; edge1.position.set(0, 0.008, -4.5); scene.add(edge1);
-  var edge2 = edge1.clone(); edge2.position.z = 4.5; scene.add(edge2);
-  var dashMat = new THREE.MeshStandardMaterial({color:0xe6d9a8, roughness:0.8});
-  for(var di=-7; di<=7; di++){
-    var d = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .13), dashMat);
-    d.rotation.x = -Math.PI/2; d.position.set(di*6, 0.008, 0); scene.add(d);
+  /* ================= frame ================= */
+  function drawCover(c, img, w, h) {
+    var s = Math.max(w / W, h / H);
+    var dw = W * s, dh = H * s;
+    c.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    return s;
   }
 
-  // street lamps (night)
-  var lampGroup = new THREE.Group(); scene.add(lampGroup);
-  var lampMats = [];
-  [[-14,-7.6],[1,-7.6],[16,-7.6]].forEach(function(pos){
-    var pole = new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,6.4,8),
-      new THREE.MeshStandardMaterial({color:0x2b3138, roughness:.7, metalness:.5}));
-    pole.position.set(pos[0], 3.2, pos[1]); lampGroup.add(pole);
-    var arm = new THREE.Mesh(new THREE.BoxGeometry(.9,.08,.08),
-      new THREE.MeshStandardMaterial({color:0x2b3138, roughness:.7, metalness:.5}));
-    arm.position.set(pos[0]+.4, 6.35, pos[1]); lampGroup.add(arm);
-    var head = new THREE.Mesh(new THREE.SphereGeometry(.19, 12, 10),
-      new THREE.MeshBasicMaterial({color:0xffd79a}));
-    head.position.set(pos[0]+.75, 6.28, pos[1]); lampGroup.add(head);
-    lampMats.push(head);
-    var glow = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(), color:0xffc978, transparent:true, opacity:.85, depthWrite:false}));
-    glow.scale.set(4.4,4.4,1); glow.position.set(pos[0]+.75, 6.28, pos[1]); lampGroup.add(glow);
-  });
-  var glowSprites = [];
-  lampGroup.traverse(function(o){ if(o.isSprite) glowSprites.push(o); });
+  function nightGrade(c, w, h) {
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = '#4a5474';
+    c.fillRect(0, 0, w, h);
+    c.restore();
 
-  function glowTex(){
-    if(glowTex._t) return glowTex._t;
-    var c = document.createElement('canvas'); c.width=c.height=128;
-    var x = c.getContext('2d'); var g = x.createRadialGradient(64,64,0,64,64,64);
-    g.addColorStop(0,'rgba(255,220,150,.95)'); g.addColorStop(.35,'rgba(255,190,110,.35)'); g.addColorStop(1,'rgba(255,180,100,0)');
-    x.fillStyle=g; x.fillRect(0,0,128,128);
-    glowTex._t = new THREE.CanvasTexture(c); return glowTex._t;
+    c.save();
+    c.globalCompositeOperation = 'screen';
+    var sky = c.createLinearGradient(0, 0, 0, h * 0.7);
+    sky.addColorStop(0, 'rgba(40,70,140,0.42)');
+    sky.addColorStop(1, 'rgba(40,70,140,0)');
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, h);
+
+    var warm = c.createRadialGradient(w * 0.5, h * 1.02, 0, w * 0.5, h * 1.02, h * 0.85);
+    warm.addColorStop(0, 'rgba(255,168,86,0.34)');
+    warm.addColorStop(1, 'rgba(255,168,86,0)');
+    c.fillStyle = warm;
+    c.fillRect(0, 0, w, h);
+    c.restore();
+
+    var v = c.createRadialGradient(w / 2, h * 0.48, h * 0.25, w / 2, h * 0.48, h * 0.95);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(0,0,0,0.55)');
+    c.fillStyle = v;
+    c.fillRect(0, 0, w, h);
   }
 
-  // rain
-  var rainCount = 900;
-  var rainGeo = new THREE.BufferGeometry();
-  var rainPos = new Float32Array(rainCount*6);
-  var rainVel = new Float32Array(rainCount);
-  for(var r=0;r<rainCount;r++){
-    var rx = (Math.random()-.5)*46, rz = (Math.random()-.5)*46, ry = Math.random()*16;
-    var len = .5 + Math.random()*.9;
-    rainPos[r*6+0]=rx; rainPos[r*6+1]=ry;      rainPos[r*6+2]=rz;
-    rainPos[r*6+3]=rx+0.04; rainPos[r*6+4]=ry-len; rainPos[r*6+5]=rz;
-    rainVel[r] = 14 + Math.random()*12;
-  }
-  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos,3));
-  var rainMat = new THREE.LineBasicMaterial({color:0xdfe9f7, transparent:true, opacity:0.32, depthWrite:false});
-  var rainMesh = new THREE.LineSegments(rainGeo, rainMat);
-  rainMesh.visible = false; scene.add(rainMesh);
-
-  /* ---------------- droplet texture ---------------- */
-  function dropTexture(){
-    var c = document.createElement('canvas'); c.width = c.height = 512;
-    var x = c.getContext('2d');
-    x.clearRect(0,0,512,512);
-    for(var i=0;i<190;i++){
-      var px = Math.random()*512, py = Math.random()*512;
-      var rr = 1.5 + Math.random()*5.5;
-      var g = x.createRadialGradient(px-rr*.35, py-rr*.4, rr*.15, px, py, rr);
-      g.addColorStop(0,'rgba(255,255,255,.85)');
-      g.addColorStop(.55,'rgba(230,242,255,.35)');
-      g.addColorStop(1,'rgba(255,255,255,0)');
-      x.fillStyle = g; x.beginPath(); x.arc(px,py,rr,0,Math.PI*2); x.fill();
-    }
-    for(var k=0;k<26;k++){
-      var sxp = Math.random()*512, syp = Math.random()*512;
-      var hgt = 10 + Math.random()*40;
-      var g2 = x.createLinearGradient(sxp, syp, sxp, syp+hgt);
-      g2.addColorStop(0,'rgba(255,255,255,0)');
-      g2.addColorStop(.5,'rgba(255,255,255,.35)');
-      g2.addColorStop(1,'rgba(255,255,255,0)');
-      x.fillStyle = g2; x.fillRect(sxp, syp, 1.6, hgt);
-    }
-    var t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  }
-  var dropTex = dropTexture();
-
-  /* ---------------- materials ---------------- */
-  function glassMat(){
-    return new THREE.MeshPhysicalMaterial({
-      color:0x060a10, metalness:0, roughness:0.05,
-      transparent:true, opacity:0.85, depthWrite:false,
-      side:THREE.DoubleSide, envMapIntensity:1.4,
-      clearcoat:1, clearcoatRoughness:0.02, reflectivity:1,
-      specularIntensity:1
-    });
-  }
-  function reflMat(){
-    var m = new THREE.MeshBasicMaterial({
-      color:0xffffff, envMap: envCube ? envCube.texture : null,
-      opacity:0.06, transparent:true, depthWrite:false,
-      color:0x9fb6cc,
-      blending: THREE.AdditiveBlending, side:THREE.DoubleSide
-    });
-    return m;
-  }
-  var matFront = glassMat(), matSide = glassMat();
-  var reflFront = reflMat(), reflSide = reflMat();
-  var dropMatFront = new THREE.MeshBasicMaterial({map:dropTex, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide});
-  var dropMatSide  = new THREE.MeshBasicMaterial({map:dropTex, transparent:true, opacity:0.5,  depthWrite:false, side:THREE.DoubleSide});
-  var dropMeshes = [];
-
-  function lerpColor(a, b, t){ return new THREE.Color(a).lerp(new THREE.Color(b), t); }
-  function updateGlassMaterials(){
-    [['f',matFront,reflFront,S.frontVlt],['s',matSide,reflSide,S.sideVlt]].forEach(function(pair){
-      var vlt = pair[3];
-      var dark = Math.min(1, Math.max(0, (0.80 - vlt) / 0.75));   // 0 = clear, 1 = black
-      var m = pair[1];
-      m.opacity = Math.min(0.97, 1 - vlt * 0.97);                 // transmission ≈ VLT
-      m.color.copy(lerpColor(0x1a2320, 0x02040a, dark));          // film is absorption, not paint
-      m.roughness = 0.04 + (1-dark)*0.03;
-      m.envMapIntensity = 0.55 + dark * 0.85;
-      var rm = pair[2];
-      rm.opacity = (S.view === 'in' ? 0.012 : 0.045) + dark * (S.view === 'in' ? 0.03 : 0.07);
-      if(envCube) rm.envMap = envCube.texture;
-    });
-    dropMatFront.opacity = S.rain ? (S.view==='in' ? 0.75 : 0.45) : 0;
-    dropMatSide.opacity  = S.rain ? (S.view==='in' ? 0.62 : 0.4)  : 0;
-    dropMeshes.forEach(function(d){ d.visible = S.rain; });
+  function rainGrade(c, w, h) {
+    c.save();
+    c.fillStyle = 'rgba(146,162,178,0.20)';
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'saturation';
+    c.fillStyle = 'rgba(128,128,128,0.35)';
+    c.fillRect(0, 0, w, h);
+    c.restore();
   }
 
-  /* ---------------- geometry helpers ---------------- */
-  function quad(a,b,c,d,mat){
-    var g = new THREE.BufferGeometry();
-    var v = new Float32Array([
-      a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2],
-      a[0],a[1],a[2], c[0],c[1],c[2], d[0],d[1],d[2]
-    ]);
-    g.setAttribute('position', new THREE.BufferAttribute(v,3));
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0,0,1,0,1,1,0,0,1,1,0,1]),2));
-    g.computeVertexNormals();
-    return new THREE.Mesh(g, mat);
-  }
-  function box(w,h,d,mat,x,y,z){
-    var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
-    m.position.set(x,y,z); return m;
-  }
-  function cyl(rt,rb,h,seg,mat,x,y,z,axis){
-    var g = new THREE.CylinderGeometry(rt,rb,h,seg);
-    var m = new THREE.Mesh(g, mat);
-    m.position.set(x,y,z);
-    if(axis === 'z') m.rotation.x = Math.PI/2;
-    if(axis === 'x') m.rotation.z = Math.PI/2;
-    return m;
-  }
+  function paintFrame(c, w, h, applied) {
+    var img = loaded[sceneSrc()];
+    c.clearRect(0, 0, w, h);
+    var s = drawCover(c, img, w, h);
 
-  /* ---------------- car params ---------------- */
-  var CARS = {
-    suv:  { L:4.62, W:1.90, bottom:0.42, belt:1.12, roof:1.70, wheelR:0.38,
-            frontWheel:1.47, rearWheel:-1.36, wheelZ:0.79, hoodY:1.02,
-            cabinFront:0.95, roofFront:0.40, roofRear:-1.88, cabinRear:-1.96,
-            paint:0x22374f, eye:[-0.28,1.32,0.40], seatX:-0.18, targetY:0.88, radius:6.7, bed:false },
-    sedan:{ L:4.88, W:1.82, bottom:0.37, belt:1.00, roof:1.44, wheelR:0.345,
-            frontWheel:1.44, rearWheel:-1.44, wheelZ:0.765, hoodY:0.92,
-            cabinFront:0.78, roofFront:0.16, roofRear:-1.26, cabinRear:-1.72,
-            paint:0x1e3a58, eye:[-0.24,1.20,0.39], seatX:-0.12, targetY:0.80, radius:6.6, bed:false },
-    truck:{ L:4.90, W:1.74, bottom:0.56, belt:1.10, roof:2.02, wheelR:0.345,
-            frontWheel:1.58, rearWheel:-1.12, wheelZ:0.72, hoodY:null,
-            cabinFront:2.32, roofFront:2.16, roofRear:0.74, cabinRear:0.66,
-            paint:0xdde3e8, eye:[1.40,1.74,0.42], seatX:1.50, targetY:1.10, radius:7.6, bed:true }
-  };
-
-  var carGroup = new THREE.Group(); scene.add(carGroup);
-  var glassFront = [], glassSide = [], headlightMeshes = [], tailMeshes = [], interiorGroup = null;
-  var curCar = null;
-
-  function disposeGroup(g){
-    g.traverse(function(o){
-      if(o.geometry) o.geometry.dispose();
-    });
-    while(g.children.length) g.remove(g.children[0]);
-  }
-
-  /* ---------------- build car ---------------- */
-  function buildCar(type){
-    var p = CARS[type];
-    disposeGroup(carGroup);
-    glassFront = []; glassSide = []; headlightMeshes = []; tailMeshes = []; dropMeshes = [];
-    curCar = p;
-
-    var bodyMat = new THREE.MeshPhysicalMaterial({color:p.paint, metalness:0.55, roughness:0.26,
-      clearcoat:1, clearcoatRoughness:0.08, envMapIntensity:1.0});
-    var darkMat = new THREE.MeshStandardMaterial({color:0x14181d, roughness:0.72, metalness:0.25});
-    var trimMat = new THREE.MeshStandardMaterial({color:0x2a3038, roughness:0.6, metalness:0.4});
-    var seatMat = new THREE.MeshStandardMaterial({color:0x3c434c, roughness:0.9, metalness:0.02});
-    var seatMat2= new THREE.MeshStandardMaterial({color:0x2a3038, roughness:0.9, metalness:0.02});
-    var tireMat = new THREE.MeshStandardMaterial({color:0x121418, roughness:0.92, metalness:0.02});
-    var rimMat  = new THREE.MeshStandardMaterial({color:0xc3ccd6, roughness:0.28, metalness:0.95});
-
-    var ghW = p.W - 0.16;   // greenhouse width
-    var ghHW = ghW/2;
-    var bodyW = p.W;
-    var sill = p.belt - 0.46;   // cabin floor (tub)
-
-    /* --- lower body: extruded side profile with wheel arches + open cabin tub --- */
-    var s = new THREE.Shape();
-    var L2 = p.L/2, archR = p.wheelR + 0.075;
-    s.moveTo(-L2, p.bottom);
-    s.lineTo(-L2, p.belt - 0.20);
-    s.quadraticCurveTo(-L2, p.belt - 0.03, -L2 + 0.16, p.belt - 0.02);
-    s.lineTo(p.cabinRear, p.belt - 0.02);
-    s.lineTo(p.cabinRear, sill);
-    s.lineTo(p.cabinFront, sill);
-    s.lineTo(p.cabinFront, p.belt - 0.02);
-    if(p.hoodY){
-      s.lineTo(p.cabinFront + 0.20, p.belt - 0.04);
-      s.lineTo(L2 - 0.42, p.hoodY);
-      s.quadraticCurveTo(L2 - 0.06, p.hoodY - 0.02, L2 - 0.02, p.hoodY - 0.20);
-    } else {
-      s.lineTo(L2 - 0.10, p.belt - 0.02);
-      s.quadraticCurveTo(L2, p.belt - 0.02, L2, p.belt - 0.20);
-    }
-    s.lineTo(L2, p.bottom + 0.06);
-    // wheel arches hug the tyres
-    var archCy = p.wheelR, archA = p.wheelR + 0.055;
-    var adx = Math.sqrt(Math.max(0.0004, archA*archA - (p.bottom - archCy)*(p.bottom - archCy)));
-    var a0 = Math.atan2(p.bottom - archCy, adx);
-    s.lineTo(p.frontWheel + adx, p.bottom);
-    s.absarc(p.frontWheel, archCy, archA, a0, Math.PI - a0, false);
-    s.lineTo(p.rearWheel + adx, p.bottom);
-    s.absarc(p.rearWheel, archCy, archA, a0, Math.PI - a0, false);
-    s.lineTo(-L2, p.bottom);
-    var bodyGeo = new THREE.ExtrudeGeometry(s, {depth: bodyW, bevelEnabled:true, bevelSize:0.085,
-      bevelThickness:0.07, bevelSegments:3, curveSegments:16, steps:1});
-    bodyGeo.translate(0, 0, -bodyW/2);
-    var body = new THREE.Mesh(bodyGeo, bodyMat);
-    carGroup.add(body);
-
-    /* rocker */
-    carGroup.add(box(p.L*0.62, 0.10, bodyW+0.02, darkMat, -0.1, p.bottom+0.06, 0));
-
-    /* --- roof --- */
-    var roofLen = p.roofFront - p.roofRear;
-    var rsh = new THREE.Shape();
-    rsh.moveTo(-roofLen/2, -0.035); rsh.lineTo(roofLen/2, -0.035);
-    rsh.lineTo(roofLen/2, 0.035); rsh.lineTo(-roofLen/2, 0.035); rsh.lineTo(-roofLen/2, -0.035);
-    var roofGeo = new THREE.ExtrudeGeometry(rsh, {depth: ghW - 0.02, bevelEnabled:true,
-      bevelSize:0.035, bevelThickness:0.03, bevelSegments:2});
-    roofGeo.translate(0, 0, -(ghW - 0.02)/2);
-    var roof = new THREE.Mesh(roofGeo, bodyMat);
-    roof.position.set((p.roofFront + p.roofRear)/2, p.roof - 0.02, 0);
-    carGroup.add(roof);
-    if(type !== 'truck'){
-      carGroup.add(box(roofLen*0.80, 0.05, 0.06, trimMat, (p.roofFront+p.roofRear)/2, p.roof + 0.005, ghHW-0.10));
-      carGroup.add(box(roofLen*0.80, 0.05, 0.06, trimMat, (p.roofFront+p.roofRear)/2, p.roof + 0.005, -ghHW+0.10));
+    if (st.view === 'out') {
+      if (st.time === 'night') nightGrade(c, w, h);
+      if (st.rain) rainGrade(c, w, h);
     }
 
-    /* --- pillars --- */
-    function pillar(x1,y1,x2,y2,z,w){
-      var dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy);
-      var m = box(len, w, 0.075, bodyMat, (x1+x2)/2, (y1+y2)/2, z);
-      m.rotation.z = Math.atan2(dy,dx);
-      return m;
-    }
-    [ghHW-0.045, -ghHW+0.045].forEach(function(z){
-      carGroup.add(pillar(p.cabinFront, p.belt, p.roofFront, p.roof-0.02, z, 0.13));      // A
-      carGroup.add(pillar(p.cabinRear,  p.belt, p.roofRear,  p.roof-0.02, z, 0.11));      // C
-      if(type !== 'truck'){
-        var bx = (p.cabinFront + p.cabinRear) * 0.5 - 0.02;
-        carGroup.add(box(0.085, p.roof - p.belt - 0.02, 0.075, bodyMat, bx, (p.roof+p.belt)/2, z));
-      } else {
-        carGroup.add(box(0.09, p.roof - p.belt, 0.075, bodyMat, p.roofRear + 0.02, (p.roof+p.belt)/2, z));
-      }
-    });
+    if (applied) {
+      c.save();
+      c.translate((w - W * s) / 2, (h - H * s) / 2);
+      c.scale(s, s);
 
-    /* --- glass panes --- */
-    function addPane(mesh, isFront){
-      carGroup.add(mesh);
-      (isFront ? glassFront : glassSide).push(mesh);
-    }
-    // windshield
-    var wsA=[p.cabinFront, p.belt,  ghHW], wsB=[p.roofFront, p.roof-0.03, ghHW],
-        wsC=[p.roofFront, p.roof-0.03, -ghHW], wsD=[p.cabinFront, p.belt, -ghHW];
-    var ws = quad(wsA, wsB, wsC, wsD, matFront); ws.renderOrder = 5;
-    addPane(ws, true);
-    var wsR = quad(wsA, wsB, wsC, wsD, reflFront); wsR.renderOrder = 6; addPane(wsR, true);
-    var wsD2 = quad(wsA, wsB, wsC, wsD, dropMatFront); wsD2.renderOrder = 7;
-    wsD2.position.x = 0.012; addPane(wsD2, true); dropMeshes.push(wsD2);
+      panesFor(st.view).forEach(function (pane) {
+        var v = st.split ? (pane.g === 'front' ? st.vltFront : st.vltSide) : st.vlt;
+        var eff = filmEff(v);
+        var alpha = Math.min(0.965, Math.max(0, 1 - eff));
+        if (alpha < 0.004) return;
 
-    // rear glass
-    var rgA=[p.cabinRear, p.belt, ghHW], rgB=[p.roofRear, p.roof-0.03, ghHW],
-        rgC=[p.roofRear, p.roof-0.03, -ghHW], rgD=[p.cabinRear, p.belt, -ghHW];
-    var rg = quad(rgD, rgC, rgB, rgA, matFront); rg.renderOrder = 5;
-    addPane(rg, true);
-    var rgR = quad(rgD, rgC, rgB, rgA, reflFront); rgR.renderOrder = 6; addPane(rgR, true);
+        c.save();
+        panePath(c, pane);
+        c.clip('evenodd');
 
-    // side glass (left/right)
-    [ghHW, -ghHW].forEach(function(z){
-      var a=[p.cabinRear, p.belt, z], b=[p.roofRear, p.roof-0.03, z],
-          c=[p.roofFront, p.roof-0.03, z], d=[p.cabinFront, p.belt, z];
-      var m = quad(a,b,c,d, matSide); m.renderOrder = 5;
-      glassSide.push(m); carGroup.add(m);
-      var rm = quad(a,b,c,d, reflSide); rm.renderOrder = 6;
-      glassSide.push(rm); carGroup.add(rm);
-      var dm = quad(a,b,c,d, dropMatSide); dm.renderOrder = 7;
-      dm.position.z = (z>0? -1: 1) * 0.012; dm.visible = S.rain;
-      glassSide.push(dm); carGroup.add(dm); dropMeshes.push(dm);
-    });
-
-    /* --- interior --- */
-    var inner = new THREE.Group(); carGroup.add(inner); interiorGroup = inner;
-    var iw = ghW - 0.08;
-    var seatX = p.seatX;
-    var ghH = p.roof - p.belt;
-    // door cards inside the tub
-    var dcZ = ghW/2 - 0.035;
-    [dcZ, -dcZ].forEach(function(z){
-      inner.add(box(p.cabinFront - p.cabinRear - 0.06, p.belt - sill + 0.02, 0.03, seatMat2,
-        (p.cabinFront + p.cabinRear)/2, (p.belt + sill)/2, z));
-    });
-    // dashboard / firewall
-    inner.add(box(0.30, p.belt - sill + 0.04, iw, seatMat2, p.cabinFront - 0.20, (p.belt + sill)/2 + 0.04, 0));
-    inner.add(box(0.22, 0.10, iw, seatMat2, p.cabinFront - 0.28, p.belt + 0.02, 0));
-    // instrument binnacle + cluster glow
-    var binX = p.cabinFront - 0.30;
-    var bin = box(0.16, 0.13, 0.44, seatMat2, binX, p.belt + 0.10, 0.34);
-    bin.rotation.z = -0.15; inner.add(bin);
-    inner.add(box(0.02, 0.09, 0.36, new THREE.MeshStandardMaterial({color:0x243040, emissive:0x2b6fd4, emissiveIntensity:0.45, roughness:0.4}),
-      binX - 0.09, p.belt + 0.10, 0.34));
-    // center stack
-    inner.add(box(0.10, 0.26, 0.26, seatMat2, p.cabinFront - 0.28, p.belt - 0.06, 0));
-    if(type === 'truck'){
-      inner.add(box(0.46, 0.34, iw, seatMat2, p.cabinFront - 0.32, sill + 0.22, 0));
-    }
-    // steering wheel
-    var swPos = type === 'truck' ? [p.cabinFront - 0.52, p.belt + 0.26, 0.36] : [p.cabinFront - 0.56, p.belt + 0.05, 0.36];
-    var sw = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.023, 10, 28), trimMat);
-    sw.position.set(swPos[0], swPos[1], swPos[2]);
-    sw.rotation.y = Math.PI/2; sw.rotation.x = 0.22;
-    inner.add(sw);
-    inner.add(box(0.04, 0.04, 0.15, trimMat, swPos[0]+0.01, swPos[1], swPos[2]-0.11));
-    inner.add(cyl(.045,.045,.22,8, trimMat, swPos[0]+0.12, swPos[1]-0.02, swPos[2], 'x'));
-    // seats
-    function seat(x, z, w){
-      var g = new THREE.Group();
-      var baseY = sill + 0.10;
-      g.add(box(0.50, 0.10, w, seatMat, 0, 0, 0));
-      var backH = (p.belt - baseY) + 0.18;
-      var back = box(0.13, backH, w, seatMat, -0.24, backH/2 + 0.02, 0); back.rotation.z = -0.13; g.add(back);
-      var hr = box(0.13, 0.16, Math.min(w*0.60, 0.28), seatMat2, -0.28, backH + 0.12, 0); g.add(hr);
-      g.position.set(x, baseY, z);
-      return g;
-    }
-    inner.add(seat(seatX, 0.38, 0.48));
-    inner.add(seat(seatX, -0.38, 0.48));
-    // rear bench
-    var rbx = p.cabinRear + 0.60;
-    var rBaseY = sill + 0.10;
-    inner.add(box(0.50, 0.10, iw, seatMat, rbx, rBaseY, 0));
-    var rbH = (p.belt - rBaseY) + 0.12;
-    var rb = box(0.13, rbH, iw, seatMat, rbx - 0.24, rBaseY + rbH/2 - 0.02, 0); rb.rotation.z = -0.12; inner.add(rb);
-    inner.add(box(0.13, 0.15, 0.26, seatMat2, rbx - 0.28, rBaseY + rbH + 0.06, 0.30));
-    inner.add(box(0.13, 0.15, 0.26, seatMat2, rbx - 0.28, rBaseY + rbH + 0.06, -0.30));
-    // console
-    inner.add(box(0.90, 0.14, 0.20, seatMat2, seatX - 0.34, sill + 0.20, 0));
-    // rearview mirror
-    inner.add(box(0.05, 0.075, 0.28, trimMat, p.roofFront + 0.14, p.roof - 0.10, 0));
-    inner.add(cyl(.016,.016,.10,6, trimMat, p.roofFront + 0.14, p.roof - 0.04, 0));
-
-    /* --- wheels --- */
-    [p.frontWheel, p.rearWheel].forEach(function(wx){
-      [p.wheelZ, -p.wheelZ].forEach(function(wz){
-        var tire = cyl(p.wheelR, p.wheelR, 0.26, 26, tireMat, wx, p.wheelR, wz, 'z');
-        carGroup.add(tire);
-        var rim = cyl(p.wheelR*0.66, p.wheelR*0.66, 0.27, 22, rimMat, wx, p.wheelR, wz, 'z');
-        carGroup.add(rim);
-        var hub = cyl(p.wheelR*0.20, p.wheelR*0.20, 0.285, 12, trimMat, wx, p.wheelR, wz, 'z');
-        carGroup.add(hub);
-      });
-    });
-
-    /* --- details: handles, mirrors, lights, door lines --- */
-    var doorZ = bodyW/2 + 0.045;
-    // wheel arch trim
-    [p.frontWheel, p.rearWheel].forEach(function(wx){
-      [bodyW/2 - 0.025, -bodyW/2 + 0.025].forEach(function(wz){
-        var arc = new THREE.Mesh(new THREE.TorusGeometry(archA - 0.012, 0.032, 6, 24, Math.PI - 2*a0), darkMat);
-        arc.position.set(wx, archCy, wz);
-        arc.rotation.z = a0;
-        carGroup.add(arc);
-      });
-    });
-    // belt chrome + window sill + side crease
-    [bodyW/2 + 0.012, -bodyW/2 - 0.012].forEach(function(z){
-      carGroup.add(box(p.cabinFront - p.cabinRear, 0.028, 0.02, trimMat, (p.cabinFront + p.cabinRear)/2, p.belt - 0.035, z));
-      carGroup.add(box(p.L*0.84, 0.016, 0.014, trimMat, -0.05, p.belt - 0.34, z));
-    });
-    [doorZ, -doorZ].forEach(function(z){
-      // door lines
-      var dl1 = box(0.012, p.belt - p.bottom - 0.16, 0.012, darkMat, (p.cabinFront+p.cabinRear)/2, (p.belt + p.bottom)/2, z);
-      carGroup.add(dl1);
-      var dl2 = box(0.012, p.belt - p.bottom - 0.16, 0.012, darkMat, p.cabinRear + 0.06, (p.belt + p.bottom)/2, z);
-      carGroup.add(dl2);
-      // handles
-      carGroup.add(box(0.17, 0.045, 0.03, trimMat, (p.cabinFront+p.cabinRear)/2 - 0.16, p.belt - 0.20, z));
-      const sgn = z > 0 ? 1 : -1;
-      carGroup.add(box(0.17, 0.045, 0.03, trimMat, p.cabinRear + 0.42, p.belt - 0.20, z));
-      // mirror
-      var mg = new THREE.Group();
-      mg.add(box(0.10, 0.11, 0.05, bodyMat, 0, 0, 0));
-      mg.add(box(0.11, 0.10, 0.02, darkMat, 0.01, 0, -sgn*0.035));
-      mg.position.set(p.cabinFront - 0.02, p.belt - 0.02, sgn*(bodyW/2 + 0.07));
-      carGroup.add(mg);
-      // lights
-      var hy = (p.hoodY || p.belt) - 0.22;
-      carGroup.add(box(0.06, 0.13, 0.36, new THREE.MeshStandardMaterial({color:0xfff4dc, emissive:0xffe9b8, emissiveIntensity:0.35, roughness:0.3}),
-        L2 - 0.02, hy, sgn*(bodyW/2 - 0.30)));
-      carGroup.add(box(0.05, 0.15, 0.30, new THREE.MeshStandardMaterial({color:0x8c1f1f, emissive:0xff2b1e, emissiveIntensity:0.5, roughness:0.35}),
-        -L2 + 0.01, p.belt - 0.30, sgn*(bodyW/2 - 0.28)));
-    });
-    // grille
-    carGroup.add(box(0.06, 0.15, bodyW*0.5, darkMat, L2 - 0.01, (p.hoodY || p.belt) - 0.40, 0));
-
-    /* --- truck bed --- */
-    if(type === 'truck'){
-      var bx1 = p.cabinRear - 0.04, bx2 = -p.L/2 + 0.02;
-      var bw = bodyW;
-      carGroup.add(box(bx1-bx2, 0.06, bw, bodyMat, (bx1+bx2)/2, p.belt + 0.03, 0));
-      carGroup.add(box(bx1-bx2, 0.40, 0.06, bodyMat, (bx1+bx2)/2, p.belt + 0.23, bw/2 - 0.03));
-      carGroup.add(box(bx1-bx2, 0.40, 0.06, bodyMat, (bx1+bx2)/2, p.belt + 0.23, -bw/2 + 0.03));
-      carGroup.add(box(0.06, 0.40, bw, bodyMat, bx2 + 0.03, p.belt + 0.23, 0));
-      // bed rails
-      carGroup.add(box(bx1-bx2, 0.05, 0.09, trimMat, (bx1+bx2)/2, p.belt + 0.44, bw/2 - 0.03));
-      carGroup.add(box(bx1-bx2, 0.05, 0.09, trimMat, (bx1+bx2)/2, p.belt + 0.44, -bw/2 + 0.03));
-    }
-
-    updateGlassMaterials();
-    applyLighting();
-
-    carGroup.traverse(function(o){
-      if(o.isMesh){
-        var isGlass = (o.material === matFront || o.material === matSide ||
-                       o.material === reflFront || o.material === reflSide ||
-                       o.material === dropMatFront || o.material === dropMatSide);
-        o.castShadow = !isGlass;
-        o.receiveShadow = !isGlass;
-      }
-    });
-  }
-
-  /* ---------------- camera rig ---------------- */
-  var orbit = {theta: 0.58, phi: 0.27, dist: 6.7};
-  var look = {yaw: 0, pitch: -0.02};
-  var tween = null;
-
-  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
-
-  function poseOut(){
-    var p = curCar || CARS.suv;
-    var r = orbit.dist;
-    var pos = new THREE.Vector3(
-      Math.sin(orbit.theta) * Math.cos(orbit.phi) * r,
-      Math.sin(orbit.phi) * r + 0.55,
-      Math.cos(orbit.theta) * Math.cos(orbit.phi) * r
-    );
-    return {pos: pos, target: new THREE.Vector3(0, p.targetY, 0), fov: 40};
-  }
-  function poseIn(){
-    var p = curCar || CARS.suv;
-    var eye = new THREE.Vector3(p.eye[0], p.eye[1], p.eye[2]);
-    var dir = new THREE.Vector3(Math.cos(look.pitch)*Math.cos(look.yaw), Math.sin(look.pitch), -Math.cos(look.pitch)*Math.sin(look.yaw));
-    return {pos: eye, target: eye.clone().add(dir), fov: 72};
-  }
-  function currentPose(){ return S.view === 'out' ? poseOut() : poseIn(); }
-
-  function startTween(){
-    var to = currentPose();
-    tween = {t: 0, fromPos: camera.position.clone(), fromTarget: (camera.__t || new THREE.Vector3(0,0.9,0)).clone(),
-             toPos: to.pos, toTarget: to.target, fromFov: camera.fov, toFov: to.fov};
-  }
-  function updateCamera(dt){
-    var goal = currentPose();
-    if(tween){
-      tween.t = Math.min(1, tween.t + dt/0.75);
-      var e = tween.t<0.5 ? 2*tween.t*tween.t : -1 + (4-2*tween.t)*tween.t;
-      camera.position.lerpVectors(tween.fromPos, tween.toPos, e);
-      var tgt = new THREE.Vector3().lerpVectors(tween.fromTarget, tween.toTarget, e);
-      camera.fov = tween.fromFov + (tween.toFov - tween.fromFov) * e;
-      camera.updateProjectionMatrix();
-      camera.lookAt(tgt);
-      camera.__t = tgt;
-      if(tween.t >= 1) tween = null;
-    } else {
-      camera.position.copy(goal.pos);
-      camera.fov = goal.fov; camera.updateProjectionMatrix();
-      camera.lookAt(goal.target);
-      camera.__t = goal.target;
-    }
-  }
-
-  /* ---------------- interaction ---------------- */
-  var pointers = {}, dragging = false, lastX = 0, lastY = 0, pinchStart = 0, pinchDist = 7.6;
-  canvas.addEventListener('pointerdown', function(e){
-    pointers[e.pointerId] = {x:e.clientX, y:e.clientY};
-    if(Object.keys(pointers).length === 1){
-      dragging = true; lastX = e.clientX; lastY = e.clientY;
-      stageEl.classList.add('dragging');
-    }
-    try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
-    e.preventDefault();
-  });
-  canvas.addEventListener('pointermove', function(e){
-    if(!pointers[e.pointerId]) return;
-    pointers[e.pointerId].x = e.clientX; pointers[e.pointerId].y = e.clientY;
-    var keys = Object.keys(pointers);
-    if(keys.length >= 2){
-      var a = pointers[keys[0]], b = pointers[keys[1]];
-      var d = Math.hypot(a.x-b.x, a.y-b.y);
-      if(pinchStart){ orbit.dist = clamp(pinchDist * (pinchStart / d), 3.4, 17); }
-      else { pinchStart = d; pinchDist = orbit.dist; }
-      return;
-    }
-    if(!dragging) return;
-    var dx = e.clientX - lastX, dy = e.clientY - lastY;
-    lastX = e.clientX; lastY = e.clientY;
-    if(S.view === 'out'){
-      orbit.theta -= dx * 0.006;
-      orbit.phi = clamp(orbit.phi + dy * 0.004, 0.02, 1.25);
-    } else {
-      look.yaw += dx * 0.0032;
-      look.pitch = clamp(look.pitch - dy * 0.0030, -0.55, 0.55);
-    }
-    tween = null;
-  });
-  function releasePointer(e){
-    delete pointers[e.pointerId];
-    if(Object.keys(pointers).length < 2){ pinchStart = 0; }
-    if(Object.keys(pointers).length === 0){ dragging = false; stageEl.classList.remove('dragging'); }
-  }
-  canvas.addEventListener('pointerup', releasePointer);
-  canvas.addEventListener('pointercancel', releasePointer);
-  canvas.addEventListener('wheel', function(e){
-    if(S.view !== 'out') return;
-    e.preventDefault();
-    orbit.dist = clamp(orbit.dist + e.deltaY * 0.0018, 3.4, 17);
-  }, {passive:false});
-
-  /* ---------------- UI ---------------- */
-  var hud = document.getElementById('hud');
-  var badgeInfo = { lbl:'15%' };
-  function pct(v){ return Math.round(v*100) + '%'; }
-
-  function updateHUD(){
-    var p = CARS[S.car];
-    var nm = S.car==='suv' ? 'SUV' : (S.car==='sedan' ? '세단' : '소형 화물');
-    hud.textContent = nm + ' · ' + (S.view==='out' ? '외부 시점' : '운전석 시점') + ' · ' +
-      (S.split ? ('전면 ' + pct(S.frontVlt) + ' / 측후면 ' + pct(S.sideVlt)) : pct(S.frontVlt));
-  }
-
-  function updateCard(){
-    var v = S.frontVlt;
-    var key = String(v.toFixed(2));
-    var d = TINT[key] || TINT['0.15'];
-    document.getElementById('selName').textContent = d.name + (S.split ? ' · 전면 기준' : '');
-    var tn = document.getElementById('tserNum');
-    if(S.split){
-      var ds = TINT[String(S.sideVlt.toFixed(2))] || TINT['0.15'];
-      tn.innerHTML = S.tser + '<small>%</small><span class="sub">측후면 권장 ' + ds.tser + '%</span>';
-    } else {
-      tn.innerHTML = S.tser + '<small>%</small>';
-    }
-    var range = document.getElementById('tserRange');
-    if(range) range.value = S.tser;
-    var tip = document.getElementById('tserTip');
-    if(tip) tip.textContent = d.tser + '%';
-    document.getElementById('d-day').textContent = d.day;
-    document.getElementById('d-rain').textContent = d.rain;
-    document.getElementById('d-night').textContent = d.night;
-    var active = S.time==='night' ? 'night' : (S.rain ? 'rain' : 'day');
-    Array.prototype.forEach.call(document.querySelectorAll('#vision .v'), function(el){
-      el.classList.toggle('on', el.getAttribute('data-c') === active);
-    });
-    document.getElementById('frontVal').textContent = pct(S.frontVlt);
-    document.getElementById('sideVal').textContent = pct(S.sideVlt);
-  }
-
-  function syncPickButtons(){
-    Array.prototype.forEach.call(document.querySelectorAll('#picks > .pick'), function(b){
-      b.classList.toggle('on', b.getAttribute('data-vlt') === String(S.frontVlt.toFixed(2)));
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-target="front"] .pick'), function(b){
-      b.classList.toggle('on', b.getAttribute('data-vlt') === String(S.frontVlt.toFixed(2)));
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-target="side"] .pick'), function(b){
-      b.classList.toggle('on', b.getAttribute('data-vlt') === String(S.sideVlt.toFixed(2)));
-    });
-  }
-
-  Array.prototype.forEach.call(document.querySelectorAll('#picks > .pick'), function(b){
-    b.addEventListener('click', function(){
-      var v = parseFloat(b.getAttribute('data-vlt'));
-      S.frontVlt = v; S.sideVlt = v;
-      updateGlassMaterials(); syncPickButtons(); updateCard(); updateHUD();
-    });
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-target] .pick'), function(b){
-    b.addEventListener('click', function(){
-      var v = parseFloat(b.getAttribute('data-vlt'));
-      if(b.parentNode.getAttribute('data-target') === 'front') S.frontVlt = v; else S.sideVlt = v;
-      updateGlassMaterials(); syncPickButtons(); updateCard(); updateHUD();
-    });
-  });
-
-  function setTser(v){
-    S.tser = Math.round(Math.max(40, Math.min(95, v)));
-    updateCard();
-  }
-  document.getElementById('tserRange').addEventListener('input', function(){ setTser(parseFloat(this.value)); });
-  document.getElementById('tserMinus').addEventListener('click', function(){ setTser(S.tser - 5); });
-  document.getElementById('tserPlus').addEventListener('click', function(){ setTser(S.tser + 5); });
-
-  document.getElementById('splitBtn').addEventListener('click', function(){
-    S.split = !S.split;
-    this.classList.toggle('on', S.split);
-    document.getElementById('subFront').classList.toggle('show', S.split);
-    document.getElementById('subSide').classList.toggle('show', S.split);
-    syncPickButtons(); updateCard(); updateHUD();
-  });
-
-  Array.prototype.forEach.call(document.querySelectorAll('#carSeg .chipbtn'), function(b){
-    b.addEventListener('click', function(){
-      Array.prototype.forEach.call(document.querySelectorAll('#carSeg .chipbtn'), function(o){ o.classList.remove('on'); });
-      b.classList.add('on');
-      S.car = b.getAttribute('data-car');
-      orbit.dist = CARS[S.car].radius;
-      buildCar(S.car);
-      tween = null;
-      updateHUD();
-    });
-  });
-
-  Array.prototype.forEach.call(document.querySelectorAll('#viewSeg .chipbtn'), function(b){
-    b.addEventListener('click', function(){
-      Array.prototype.forEach.call(document.querySelectorAll('#viewSeg .chipbtn'), function(o){ o.classList.remove('on'); });
-      b.classList.add('on');
-      var v = b.getAttribute('data-view');
-      if(v === S.view) return;
-      S.view = v;
-      startTween();
-      updateGlassMaterials();
-      applyLighting();
-      updateHUD();
-    });
-  });
-
-  Array.prototype.forEach.call(document.querySelectorAll('#timeSeg button'), function(b){
-    b.addEventListener('click', function(){
-      Array.prototype.forEach.call(document.querySelectorAll('#timeSeg button'), function(o){ o.classList.remove('on'); });
-      b.classList.add('on');
-      S.time = b.getAttribute('data-time');
-      document.getElementById('timeName').textContent = S.time==='day' ? '낮' : '밤';
-      rebuildEnv(); applyLighting(); updateCard();
-    });
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('#rainSeg button'), function(b){
-    b.addEventListener('click', function(){
-      Array.prototype.forEach.call(document.querySelectorAll('#rainSeg button'), function(o){ o.classList.remove('on'); });
-      b.classList.add('on');
-      S.rain = b.getAttribute('data-rain') === '1';
-      document.getElementById('rainName').textContent = S.rain ? '비 옴' : '맑음';
-      rainMesh.visible = S.rain;
-      groundMat.roughness = S.rain ? 0.55 : 0.95;
-      roadMat.roughness = S.rain ? 0.42 : 0.92;
-      groundMat.metalness = S.rain ? 0.15 : 0;
-      roadMat.metalness = S.rain ? 0.25 : 0;
-      rebuildEnv(); applyLighting(); updateGlassMaterials(); updateCard();
-    });
-  });
-
-  /* ---------------- resize ---------------- */
-  function resize(){
-    var w = stageEl.clientWidth || 360, h = stageEl.clientHeight || 270;
-    renderer.setSize(w, h, false);
-    camera.aspect = w/h;
-    camera.updateProjectionMatrix();
-  }
-  window.addEventListener('resize', resize);
-
-  /* ---------------- loop ---------------- */
-  var clock = new THREE.Clock();
-  function animate(){
-    requestAnimationFrame(animate);
-    var dt = Math.min(0.05, clock.getDelta());
-
-    updateCamera(dt);
-
-    // rain
-    if(S.rain){
-      var arr = rainGeo.attributes.position.array;
-      for(var i=0;i<rainCount;i++){
-        var fall = rainVel[i]*dt;
-        arr[i*6+1] -= fall; arr[i*6+4] -= fall;
-        if(arr[i*6+1] < -1){
-          var nx = (Math.random()-.5)*46, nz = (Math.random()-.5)*46;
-          var len = .5 + Math.random()*.9;
-          arr[i*6+1] = 15; arr[i*6+4] = 15-len;
-          arr[i*6+0] = nx; arr[i*6+2] = nz;
-          arr[i*6+3] = nx+0.04; arr[i*6+5] = nz;
+        if (st.glass === 'solar') {
+          c.fillStyle = 'rgba(12,46,48,' + (0.10 + 0.10 * alpha) + ')';
+          c.fillRect(0, 0, W, H);
         }
+        c.fillStyle = 'rgba(7,11,19,' + alpha + ')';
+        c.fillRect(0, 0, W, H);
+        drawReflection(c, pane, alpha);
+        c.restore();
+      });
+
+      // rain drops on the outside view glass
+      if (st.view === 'out' && st.rain) {
+        var pat = c.createPattern(droplets(), 'repeat');
+        panesFor('out').forEach(function (pane) {
+          c.save();
+          panePath(c, pane);
+          c.clip('evenodd');
+          c.globalAlpha = 0.55;
+          c.fillStyle = pat;
+          c.fillRect(0, 0, W, H);
+          c.restore();
+        });
       }
-      rainGeo.attributes.position.needsUpdate = true;
+      c.restore();
     }
-    // lamp glow pulse
-    if(S.time==='night'){
-      var t = performance.now()*0.001;
-      for(var g=0; g<glowSprites.length; g++){
-        glowSprites[g].material.opacity = 0.7 + Math.sin(t*2 + g)*0.06;
-      }
-    }
-    renderer.render(scene, camera);
+
+    // gentle vignette baked in
+    var vg = c.createRadialGradient(w / 2, h * 0.45, h * 0.35, w / 2, h * 0.45, h * 1.05);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(3,7,14,0.30)');
+    c.fillStyle = vg;
+    c.fillRect(0, 0, w, h);
   }
 
-  /* ---------------- boot ---------------- */
-  window.__TINT = {S:S, matFront:matFront, matSide:matSide, camera:camera, scene:scene, get renderer(){return renderer;}};
-  buildCar('suv');
-  resize();
-  updateCard(); syncPickButtons(); updateHUD();
-  camera.position.set(6, 3, 5);
-  animate();
-  setTimeout(function(){ if(loader) loader.style.display = 'none'; }, 260);
+  /* ================= compose ================= */
+  function renderBoth() {
+    if (!ready || !CSSW) return;
+    var w = Math.round(CSSW), h = Math.round(CSSH);
+    [offA, offB].forEach(function (o) {
+      o.width = w * DPR; o.height = h * DPR;
+    });
+    var a = offA.getContext('2d'), b = offB.getContext('2d');
+    a.setTransform(DPR, 0, 0, DPR, 0, 0);
+    b.setTransform(DPR, 0, 0, DPR, 0, 0);
+    paintFrame(a, w, h, false);
+    paintFrame(b, w, h, true);
+  }
 
+  function paint() {
+    if (!ready || !CSSW) return;
+    var w = Math.round(CSSW), h = Math.round(CSSH);
+    var px = Math.round(st.p * w);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(offA, 0, 0, offA.width, offA.height, 0, 0, w, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px, 0, w - px, h);
+    ctx.clip();
+    ctx.drawImage(offB, 0, 0, offB.width, offB.height, 0, 0, w, h);
+    ctx.restore();
+
+    handle.style.left = px + 'px';
+    handle.style.top = (h / 2) + 'px';
+    line.style.left = px + 'px';
+    stage.setAttribute('aria-valuenow', Math.round(st.p * 100));
+    if (px < 90) tagL.style.opacity = 0; else tagL.style.opacity = 1;
+    if (w - px < 90) tagR.style.opacity = 0; else tagR.style.opacity = 1;
+  }
+
+  function refresh() {
+    renderBoth();
+    paint();
+    updateText();
+  }
+
+  /* ================= sizing ================= */
+  function resize() {
+    var r = stage.getBoundingClientRect();
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    CSSW = r.width; CSSH = r.height;
+    canvas.width = Math.round(CSSW * DPR);
+    canvas.height = Math.round(CSSH * DPR);
+    canvas.style.width = CSSW + 'px';
+    canvas.style.height = CSSH + 'px';
+    renderBoth();
+    paint();
+  }
+
+  /* ================= drag ================= */
+  var dragging = false;
+  function setP(clientX) {
+    var r = stage.getBoundingClientRect();
+    st.p = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+    paint();
+  }
+  function down(e) {
+    dragging = true;
+    stage.classList.add('dragging');
+    setP(e.touches ? e.touches[0].clientX : e.clientX);
+    e.preventDefault();
+  }
+  function move(e) {
+    if (!dragging) return;
+    setP(e.touches ? e.touches[0].clientX : e.clientX);
+    e.preventDefault();
+  }
+  function up() { dragging = false; stage.classList.remove('dragging'); }
+
+  stage.addEventListener('pointerdown', down);
+  window.addEventListener('pointermove', move, { passive: false });
+  window.addEventListener('pointerup', up);
+  stage.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') { st.p = Math.max(0, st.p - 0.04); paint(); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { st.p = Math.min(1, st.p + 0.04); paint(); e.preventDefault(); }
+  });
+
+  /* ================= UI ================= */
+  function seg(sel, dataAttr, cb) {
+    var el = document.querySelector(sel);
+    Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function () {
+        Array.prototype.forEach.call(el.querySelectorAll('button'), function (o) { o.classList.remove('on'); });
+        b.classList.add('on');
+        cb(b.dataset[dataAttr], b);
+      });
+    });
+  }
+
+  seg('#carSeg', 'car', function (v) { st.car = v; refresh(); });
+  seg('#viewSeg', 'view', function (v) { st.view = v; refresh(); });
+  seg('#timeSeg', 'time', function (v) { st.time = v; refresh(); });
+  seg('#rainSeg', 'rain', function (v) { st.rain = +v; refresh(); });
+  seg('#glassSeg', 'glass', function (v) { st.glass = v; refresh(); });
+
+  function markPicks(box, v) {
+    Array.prototype.forEach.call(box.querySelectorAll('.pick'), function (p) {
+      p.classList.toggle('on', Number(p.dataset.vlt) === Number(v));
+    });
+  }
+
+  var picks = document.getElementById('picks');
+  picks.addEventListener('click', function (e) {
+    var b = e.target.closest('.pick'); if (!b) return;
+    st.vlt = +b.dataset.vlt; st.vltFront = st.vlt; st.vltSide = st.vlt;
+    markPicks(picks, st.vlt);
+    markPicks(document.querySelector('#subFront .picks'), st.vlt);
+    markPicks(document.querySelector('#subSide .picks'), st.vlt);
+    refresh();
+  });
+
+  document.querySelectorAll('.subpicks .picks').forEach(function (box) {
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('.pick'); if (!b) return;
+      if (box.dataset.target === 'front') { st.vltFront = +b.dataset.vlt; markPicks(box, b.dataset.vlt); }
+      else { st.vltSide = +b.dataset.vlt; markPicks(box, b.dataset.vlt); }
+      refresh();
+    });
+  });
+
+  var splitBtn = document.getElementById('splitBtn');
+  splitBtn.addEventListener('click', function () {
+    st.split = !st.split;
+    splitBtn.classList.toggle('on', st.split);
+    document.getElementById('subFront').classList.toggle('show', st.split);
+    document.getElementById('subSide').classList.toggle('show', st.split);
+    picks.style.display = st.split ? 'none' : '';
+    refresh();
+  });
+
+  var tserRange = document.getElementById('tserRange');
+  function setTser(v) {
+    st.tser = Math.min(95, Math.max(40, Math.round(v)));
+    tserRange.value = st.tser;
+    document.getElementById('tserNum').innerHTML = st.tser + '<small>%</small>';
+  }
+  tserRange.addEventListener('input', function () { setTser(+tserRange.value); });
+  document.getElementById('tserMinus').addEventListener('click', function () { setTser(st.tser - 1); });
+  document.getElementById('tserPlus').addEventListener('click', function () { setTser(st.tser + 1); });
+
+  /* ================= text ================= */
+  function vltLabel(v) { return v >= 0.999 ? '미시공' : Math.round(v * 100) + '%'; }
+
+  function updateText() {
+    var fv = st.split ? st.vltFront : st.vlt;
+    var sv = st.split ? st.vltSide : st.vlt;
+    var info = NAMES[String(fv)] || NAMES['0.15'];
+
+    document.getElementById('selName').textContent = st.split ? '전면·측후면 따로' : info.name;
+    document.querySelector('#timeName').textContent = st.time === 'day' ? '낮' : '밤';
+    document.querySelector('#rainName').textContent = st.rain ? '비 옴' : '맑음';
+    document.querySelector('#glassName').textContent = st.glass === 'solar' ? '쏠라 글라스' : '일반 유리';
+
+    document.getElementById('sumVlt').textContent = Math.round(combined(sv) * 100);
+    document.getElementById('frontVal').textContent = vltLabel(fv);
+    document.getElementById('sideVal').textContent = vltLabel(sv);
+    document.getElementById('frontSum').textContent = '합산 ' + Math.round(combined(fv) * 100) + '%';
+    document.getElementById('sideSum').textContent = '합산 ' + Math.round(combined(sv) * 100) + '%';
+
+    tagR.innerHTML = (st.glass === 'solar' ? '쏠라 ' : '') + vltLabel(sv) + ' · 합산 ' + Math.round(combined(sv) * 100) + '%<i></i>';
+    tagL.innerHTML = '<i></i>미시공 ' + Math.round((st.glass === 'solar' ? 72 : 80)) + '%';
+
+    document.getElementById('d-day').textContent = info.day;
+    document.getElementById('d-rain').textContent = info.rain;
+    document.getElementById('d-night').textContent = info.night;
+    document.getElementById('tserTip').textContent = info.tser + '%';
+    Array.prototype.forEach.call(document.querySelectorAll('#vision .v'), function (el) {
+      var k = el.dataset.c;
+      el.classList.toggle('on', (k === 'day' && st.time === 'day' && !st.rain) || (k === 'rain' && st.rain && st.time === 'day') || (k === 'night' && st.time === 'night'));
+    });
+  }
+
+  /* ================= boot ================= */
+  function preload() {
+    var keys = Object.keys(IMG), left = keys.length;
+    keys.forEach(function (k) {
+      var im = new Image();
+      im.onload = im.onerror = function () {
+        loaded[k] = im;
+        if (--left === 0) {
+          ready = true;
+          loader.style.display = 'none';
+          resize();
+        }
+      };
+      im.src = IMG[k];
+    });
+  }
+
+  window.addEventListener('resize', function () {
+    if (stage.getBoundingClientRect().width !== CSSW) resize();
+  });
+
+  preload();
+  updateText();
 })();
+
 </script>
 </body>
 </html>
