@@ -363,6 +363,7 @@
   var errEl   = document.getElementById('err');
   var renderer, scene, camera;
   try{
+    if(THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
     renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true, powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -465,16 +466,16 @@
 
   function applyLighting(){
     var night = S.time==='night';
-    if(!night && !S.rain){ hemi.intensity=0.55; sun.intensity=1.55; sun.color.set(0xfff4dd); fill.intensity=.22; }
-    if(!night &&  S.rain){ hemi.intensity=.45; sun.intensity=.30; sun.color.set(0xdfe9f5); fill.intensity=.14; }
-    if( night && !S.rain){ hemi.intensity=.07; sun.intensity=0.05; sun.color.set(0x35507f); fill.intensity=.04; }
-    if( night &&  S.rain){ hemi.intensity=.045; sun.intensity=0.03; sun.color.set(0x2a3d5e); fill.intensity=.03; }
+    if(!night && !S.rain){ hemi.intensity=0.75; sun.intensity=2.6; sun.color.set(0xfff4dd); fill.intensity=.35; }
+    if(!night &&  S.rain){ hemi.intensity=.62; sun.intensity=.55; sun.color.set(0xdfe9f5); fill.intensity=.22; }
+    if( night && !S.rain){ hemi.intensity=.09; sun.intensity=0.08; sun.color.set(0x35507f); fill.intensity=.05; }
+    if( night &&  S.rain){ hemi.intensity=.05; sun.intensity=0.04; sun.color.set(0x2a3d5e); fill.intensity=.04; }
     headL.intensity = night ? 1.4 : (S.rain ? 0.30 : 0);
     headR.intensity = headL.intensity;
     cabinLight.intensity = night ? 0.45 : 0;
     lampA.intensity = night ? 24 : 0;
     lampB.intensity = night ? 24 : 0;
-    renderer.toneMappingExposure = night ? (S.rain ? 1.35 : 1.2) : (S.rain ? 0.95 : 0.92);
+    renderer.toneMappingExposure = night ? (S.rain ? 1.35 : 1.2) : (S.rain ? 0.95 : 1.0);
     scene.fog = scene.fog || new THREE.Fog(0x9fb8cc, 16, 95);
     scene.fog.near = S.rain ? 8 : (night ? 10 : 20);
     scene.fog.far  = S.rain ? 60 : (night ? 70 : 120);
@@ -608,7 +609,7 @@
       m.opacity = Math.min(0.97, 1 - vlt * 0.97);                 // transmission ≈ VLT
       m.color.copy(lerpColor(0xd6e6de, 0x03060a, dark));
       m.roughness = 0.045 + (1-dark)*0.03;
-      m.envMapIntensity = 0.9 + dark * 1.1;
+      m.envMapIntensity = 0.55 + dark * 0.85;
       var rm = pair[2];
       rm.opacity = (S.view === 'in' ? 0.035 : 0.05) + dark * 0.10;
       if(envCube) rm.envMap = envCube.texture;
@@ -851,6 +852,18 @@
 
     /* --- details: handles, mirrors, lights, door lines --- */
     var doorZ = bodyW/2 + 0.045;
+    // wheel arch trim
+    [p.frontWheel, p.rearWheel].forEach(function(wx){
+      [bodyW/2 - 0.025, -bodyW/2 + 0.025].forEach(function(wz){
+        var arc = new THREE.Mesh(new THREE.TorusGeometry(archR - 0.01, 0.035, 6, 22, Math.PI), darkMat);
+        arc.position.set(wx, p.bottom + 0.01, wz);
+        carGroup.add(arc);
+      });
+    });
+    // belt chrome + window sill
+    [bodyW/2 + 0.012, -bodyW/2 - 0.012].forEach(function(z){
+      carGroup.add(box(p.cabinFront - p.cabinRear, 0.028, 0.02, trimMat, (p.cabinFront + p.cabinRear)/2, p.belt - 0.035, z));
+    });
     [doorZ, -doorZ].forEach(function(z){
       // door lines
       var dl1 = box(0.012, p.belt - p.bottom - 0.16, 0.012, darkMat, (p.cabinFront+p.cabinRear)/2, (p.belt + p.bottom)/2, z);
