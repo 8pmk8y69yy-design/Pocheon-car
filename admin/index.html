@@ -68,6 +68,25 @@
   }
   .stamp i{width:6px;height:6px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 3px rgba(255,210,0,.16)}
 
+  /* ---------------- 날씨 바 ---------------- */
+  .wx-wrap{margin-bottom:13px}
+  .wx-bar{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:7px;
+  }
+  .wx-day{
+    background:#fff;border:1px solid #e8eef6;border-radius:14px;
+    padding:9px 6px 8px;text-align:center;
+    box-shadow:0 1px 3px rgba(16,40,70,.05);
+  }
+  .wx-day.is-rain{background:#f5f9ff;border-color:#d6e6fa}
+  .wx-d{font-size:10.5px;font-weight:800;color:#627892}
+  .wx-ico{font-size:21px;line-height:1.25;margin:2px 0}
+  .wx-t{font-size:11.5px;font-weight:900;color:var(--navy);font-variant-numeric:tabular-nums}
+  .wx-p{font-size:10px;font-weight:800;color:#1d6fe8;margin-top:1px;font-variant-numeric:tabular-nums}
+  .wx-p.dry{color:#93a3b8;font-weight:600}
+  .wx-attr{margin-top:4px;text-align:right;font-size:9.5px;color:#9aa9bd}
+  .wx-attr a{text-decoration:underline;text-underline-offset:2px}
+
   /* ---------------- 공통 섹션 ---------------- */
   main{padding:14px 14px 0}
   section{margin-bottom:14px}
@@ -307,11 +326,42 @@
         <span class="shop">포천차유리 · 관리 화면</span>
       </div>
       <h1>포천차유리 <b>사장님</b><br>한눈에 보기</h1>
-      <div class="stamp"><i></i>2026-12-03 17:36 기준</div>
+      <div class="stamp"><i></i>2026-12-03 17:42 기준</div>
     </div>
   </header>
 
   <main>
+
+    <!-- ============ 포천 일동 4일 날씨 ============ -->
+    <div class="wx-wrap">
+      <div class="wx-bar">
+        <div class="wx-day">
+          <div class="wx-d">오늘(목)</div>
+          <div class="wx-ico">☀️</div>
+          <div class="wx-t">3° / 11°</div>
+          <div class="wx-p dry">저녁 맑음</div>
+        </div>
+        <div class="wx-day">
+          <div class="wx-d">내일(금)</div>
+          <div class="wx-ico">☀️</div>
+          <div class="wx-t">0° / 9°</div>
+          <div class="wx-p dry">맑음 0%</div>
+        </div>
+        <div class="wx-day is-rain">
+          <div class="wx-d">모레(토)</div>
+          <div class="wx-ico">🌧️</div>
+          <div class="wx-t">4° / 9°</div>
+          <div class="wx-p">비 95%</div>
+        </div>
+        <div class="wx-day is-rain">
+          <div class="wx-d">일요일</div>
+          <div class="wx-ico">🌧️</div>
+          <div class="wx-t">8° / 12°</div>
+          <div class="wx-p">비 95%</div>
+        </div>
+      </div>
+      <div class="wx-attr">포천 일동 · <a href="https://developer.apple.com/weatherkit/data-source-attribution/" target="_blank" rel="noopener">&#xF8FF; Weather</a></div>
+    </div>
 
     <!-- ============ 1. 내 채널 바로가기 ============ -->
     <section>
