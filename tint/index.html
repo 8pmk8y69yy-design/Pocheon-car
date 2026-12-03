@@ -369,6 +369,8 @@
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }catch(e){
     if(loader) loader.style.display='none';
     if(errEl) errEl.style.display='grid';
@@ -452,7 +454,15 @@
   /* ---------------- lights ---------------- */
   var hemi = new THREE.HemisphereLight(0xdfeaf5, 0x2a3038, 1.0); scene.add(hemi);
   var sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
-  sun.position.set(9, 12, 6); scene.add(sun);
+  sun.position.set(9, 12, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -7; sun.shadow.camera.right = 7;
+  sun.shadow.camera.top = 7;   sun.shadow.camera.bottom = -7;
+  sun.shadow.camera.near = 1;  sun.shadow.camera.far = 40;
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun);
   var fill = new THREE.DirectionalLight(0xbcd8ff, .55); fill.position.set(-8, 6, -7); scene.add(fill);
   var headL = new THREE.SpotLight(0xfff6e0, 0, 46, 0.42, 0.55, 1.2);
   headL.position.set(2.3, 0.85, 0.62); headL.target.position.set(24, -0.6, 2.2);
@@ -485,11 +495,11 @@
   /* ---------------- ground / road / rain ---------------- */
   var groundMat = new THREE.MeshStandardMaterial({color:0x59626b, roughness:0.95, metalness:0, envMapIntensity:0.35});
   var ground = new THREE.Mesh(new THREE.CircleGeometry(120, 48), groundMat);
-  ground.rotation.x = -Math.PI/2; ground.position.y = -0.002; scene.add(ground);
+  ground.rotation.x = -Math.PI/2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
 
   var roadMat = new THREE.MeshStandardMaterial({color:0x353c44, roughness:0.92, metalness:0, envMapIntensity:0.4});
   var road = new THREE.Mesh(new THREE.PlaneGeometry(140, 9.4), roadMat);
-  road.rotation.x = -Math.PI/2; road.position.set(0, 0.004, 0); scene.add(road);
+  road.rotation.x = -Math.PI/2; road.position.set(0, 0.004, 0); road.receiveShadow = true; scene.add(road);
   var edgeMat = new THREE.MeshStandardMaterial({color:0xd8dde2, roughness:0.8});
   var edge1 = new THREE.Mesh(new THREE.PlaneGeometry(140, .12), edgeMat);
   edge1.rotation.x = -Math.PI/2; edge1.position.set(0, 0.008, -4.5); scene.add(edge1);
@@ -905,6 +915,16 @@
 
     updateGlassMaterials();
     applyLighting();
+
+    carGroup.traverse(function(o){
+      if(o.isMesh){
+        var isGlass = (o.material === matFront || o.material === matSide ||
+                       o.material === reflFront || o.material === reflSide ||
+                       o.material === dropMatFront || o.material === dropMatSide);
+        o.castShadow = !isGlass;
+        o.receiveShadow = !isGlass;
+      }
+    });
   }
 
   /* ---------------- camera rig ---------------- */
