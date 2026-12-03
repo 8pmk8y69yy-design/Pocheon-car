@@ -1211,6 +1211,7 @@
   }
 
   /* ---------------- boot ---------------- */
+  window.__TINT = {S:S, matFront:matFront, matSide:matSide, camera:camera, scene:scene, get renderer(){return renderer;}};
   buildCar('suv');
   resize();
   updateCard(); syncPickButtons(); updateHUD();
