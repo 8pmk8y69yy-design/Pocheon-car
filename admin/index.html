@@ -328,6 +328,231 @@
   .lock-key:active{background:#dce7f5}
   .lock-key.sub{font-size:13px;font-weight:800;color:#5c7592;background:#f8fafd}
   .lock-err{min-height:18px;margin-top:10px;font-size:11.5px;font-weight:700;color:#d6394c}
+
+/* ===== VAT CALC STYLE START ===== */
+:root{
+  --vat-navy:#0f2c4c;
+  --vat-navy-2:#173c64;
+  --vat-navy-3:#1b4573;
+  --vat-blue:#0a86c9;
+  --vat-blue-lt:#1873b6;
+  --vat-yellow:#ffd200;
+  --vat-ink:#16233a;
+  --vat-muted:#8fa1b6;
+}
+.vat-noise{display:none}
+
+/* ---------- 헤더 안 계산기 버튼 ---------- */
+.top-in{position:relative}
+.vat-open-btn{
+  position:absolute;right:18px;bottom:18px;
+  display:inline-flex;align-items:center;gap:5px;
+  appearance:none;cursor:pointer;z-index:5;
+  padding:7px 11px 7px 9px;border-radius:12px;
+  background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.24);
+  color:#eaf3fb;font-size:11.5px;font-weight:800;letter-spacing:-.01em;
+  line-height:1;white-space:nowrap;
+  box-shadow:0 2px 8px rgba(6,20,38,.18);
+  transition:background .15s,transform .1s;
+  -webkit-tap-highlight-color:transparent;
+}
+.vat-open-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.vat-open-btn span{padding-top:1px}
+.vat-open-btn:active{background:rgba(255,255,255,.24);transform:scale(.96)}
+
+/* ---------- 모달 ---------- */
+.vat-modal{position:fixed;inset:0;z-index:800;background:#eef2f7;display:flex;flex-direction:column}
+.vat-modal[hidden]{display:none}
+@supports (height:100dvh){ .vat-modal{height:100dvh} }
+.vat-sheet{
+  width:100%;max-width:440px;margin:0 auto;height:100%;
+  display:flex;flex-direction:column;background:#eef2f7;
+  animation:vatUp .26s cubic-bezier(.22,.9,.3,1) both;
+}
+@keyframes vatUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.vat-head{
+  flex:0 0 auto;
+  background:linear-gradient(160deg,#0f2c4c 0%,#173c64 62%,#1b4573 100%);
+  padding-top:env(safe-area-inset-top);
+  border-radius:0 0 22px 22px;
+  box-shadow:0 6px 18px rgba(15,44,76,.18);
+}
+.vat-head-in{padding:10px 14px 12px}
+.vat-grab{width:36px;height:4px;border-radius:99px;background:rgba(255,255,255,.26);margin:0 auto 9px}
+.vat-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.vat-title{margin:0;font-size:15px;font-weight:900;color:#fff;letter-spacing:-.03em;display:flex;align-items:center;gap:6px}
+.vat-title svg{width:16px;height:16px;fill:none;stroke:#ffd200;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.vat-close{
+  appearance:none;cursor:pointer;flex:0 0 auto;
+  width:32px;height:32px;border-radius:50%;padding:0;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
+  color:#fff;display:flex;align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.vat-close:active{background:rgba(255,255,255,.26)}
+.vat-close svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.vat-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:rgba(3,12,24,.30);border-radius:13px}
+.vat-tab{
+  appearance:none;cursor:pointer;border:0;background:transparent;
+  color:#a7bdd4;font-family:inherit;font-size:11px;font-weight:800;
+  padding:9px 3px;border-radius:10px;line-height:1.25;letter-spacing:-.03em;
+  transition:background .16s,color .16s,box-shadow .16s;
+  -webkit-tap-highlight-color:transparent;
+}
+.vat-tab.on{
+  background:linear-gradient(180deg,#18a4e2 0%,#0a80c4 100%);
+  color:#fff;box-shadow:0 3px 10px rgba(10,128,196,.38);
+}
+
+/* ---------- 본문 ---------- */
+.vat-body{
+  flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:14px 14px calc(26px + env(safe-area-inset-bottom));
+}
+
+/* 금액 입력 카드 (한 화면에 결과 카드까지 같이 들어오도록 컴팩트하게) */
+.vat-input{
+  background:#f4f9ff;border:1.5px solid #b8dcf6;border-radius:14px;
+  padding:9px 11px 7px;box-shadow:0 1px 3px rgba(16,40,70,.04);
+}
+.vat-input-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vat-input-title{font-size:11.5px;font-weight:800;color:var(--vat-blue-lt);letter-spacing:-.03em;line-height:1.25}
+.vat-reset{
+  appearance:none;cursor:pointer;flex:0 0 auto;
+  border:0;background:#e7edf6;color:#546a85;
+  font-family:inherit;font-size:10px;font-weight:800;letter-spacing:-.01em;
+  padding:4px 9px;border-radius:999px;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+}
+.vat-reset:active{background:#d8e2ee}
+.vat-amt-row{display:flex;align-items:center;gap:5px;margin-top:1px}
+.vat-amt{
+  flex:1 1 auto;min-width:0;width:100%;
+  border:0;background:transparent;outline:none;
+  text-align:right;font-family:inherit;
+  font-size:clamp(19px,6.2vw,25px);font-weight:900;letter-spacing:-.03em;
+  color:var(--vat-ink);padding:0;line-height:1.15;
+  font-variant-numeric:tabular-nums;
+}
+.vat-amt::placeholder{color:#c3d1e1;font-weight:900}
+.vat-won{flex:0 0 auto;font-size:12px;font-weight:800;color:#7c8ea4;margin-right:2px}
+.vat-clear{
+  appearance:none;cursor:pointer;flex:0 0 auto;
+  width:30px;height:30px;border-radius:9px;border:0;padding:0;
+  background:#e6ecf4;color:#68809a;
+  display:flex;align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.vat-clear:active{background:#d6e0ec}
+.vat-clear svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round}
+.vat-rule{height:1px;background:#d8e6f4;margin:4px 2px 3px}
+.vat-kr{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.2}
+.vat-kr span{font-size:10.5px;font-weight:700;color:#93a4b8;letter-spacing:-.01em}
+.vat-kr b{font-size:11.5px;font-weight:900;color:var(--vat-blue-lt);letter-spacing:-.02em;text-align:right}
+
+/* 품목 카드 */
+.vat-item{
+  margin-top:10px;background:#fff;border:1px solid #e6ecf4;border-radius:16px;
+  padding:11px 12px 12px;box-shadow:0 1px 3px rgba(16,40,70,.04);
+}
+.vat-item h3{margin:0 0 8px;font-size:12.5px;font-weight:800;color:var(--vat-ink);letter-spacing:-.03em}
+.vat-item h3 em{font-style:normal;font-weight:700;color:#9aabbf}
+.vat-item input{
+  width:100%;display:block;font-family:inherit;
+  border:1px solid #dfe8f2;border-radius:11px;
+  padding:11px 12px;font-size:13.5px;color:var(--vat-ink);background:#fff;outline:none;
+  -webkit-appearance:none;appearance:none;
+}
+.vat-item input::placeholder{color:#a9b7c8}
+.vat-item input:focus{border-color:#9dcbee;box-shadow:0 0 0 3px rgba(24,115,182,.08)}
+
+/* 결과 카드 */
+.vat-res{
+  margin-top:10px;border-radius:16px;padding:2px 14px 12px;
+  background:linear-gradient(165deg,#0d2138 0%,#122a45 58%,#132f4d 100%);
+  box-shadow:0 10px 24px rgba(13,33,56,.20);
+}
+.vat-res-row{display:flex;align-items:center;gap:8px;padding:11px 0}
+.vat-res-row + .vat-res-row{border-top:1px solid rgba(255,255,255,.07)}
+.vat-res-l{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:800;color:#c3d3e4;letter-spacing:-.03em}
+.vat-res-v{
+  flex:0 0 auto;font-size:17px;font-weight:900;color:#fff;
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap;
+}
+.vat-res-row.is-vat .vat-res-v{color:var(--vat-yellow)}
+.vat-cp{
+  appearance:none;cursor:pointer;flex:0 0 auto;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.20);
+  color:#d3e2f1;font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:-.01em;
+  padding:6px 10px;border-radius:9px;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+}
+.vat-cp:active{background:rgba(255,255,255,.18)}
+.vat-cp.done{background:rgba(48,190,125,.22);border-color:rgba(48,190,125,.5);color:#8ff0bd}
+.vat-res-total{
+  display:flex;align-items:flex-end;gap:8px;
+  margin-top:2px;padding:12px 0 2px;border-top:1px solid rgba(255,255,255,.16);
+}
+.vat-total-info{flex:1 1 auto;min-width:0}
+.vat-total-vat{font-size:10.5px;font-weight:800;color:#3fb2ea;letter-spacing:-.02em}
+.vat-total-name{font-size:16px;font-weight:900;color:#fff;letter-spacing:-.03em;margin-top:1px}
+.vat-total-v{
+  flex:0 0 auto;font-size:clamp(20px,7vw,25px);font-weight:900;color:#3fb2ea;
+  font-variant-numeric:tabular-nums;letter-spacing:-.04em;white-space:nowrap;
+}
+
+/* 견적 문구 카드 */
+.vat-quote{
+  margin-top:12px;background:#fff;border:1px solid #e6ecf4;border-radius:16px;
+  padding:13px;box-shadow:0 1px 3px rgba(16,40,70,.04);
+}
+.vat-quote-head{display:flex;align-items:center;gap:6px;margin-bottom:9px}
+.vat-dot{width:7px;height:7px;border-radius:50%;background:#1a86d9;flex:0 0 auto;box-shadow:0 0 0 3px rgba(26,134,217,.12)}
+.vat-quote-head h3{margin:0;flex:1 1 auto;min-width:0;font-size:11.5px;font-weight:800;color:var(--vat-ink);letter-spacing:-.03em}
+.vat-acct{
+  appearance:none;cursor:pointer;flex:0 0 auto;
+  border:0;background:#e7f3fd;color:var(--vat-blue-lt);
+  font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:-.01em;
+  padding:6px 9px;border-radius:999px;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+}
+.vat-acct:active{background:#d5eafb}
+.vat-preview{
+  background:#fbfcfe;border:1px solid #e4ebf4;border-radius:12px;
+  padding:12px 13px;font-size:12.5px;line-height:1.72;color:#33475f;
+  white-space:pre-wrap;word-break:break-word;
+  font-variant-numeric:tabular-nums;min-height:88px;
+  -webkit-user-select:text;user-select:text;
+}
+.vat-send{
+  margin-top:12px;width:100%;appearance:none;cursor:pointer;border:0;
+  border-radius:14px;padding:15px 12px;
+  background:linear-gradient(180deg,#0f9ada 0%,#0a80c0 100%);
+  color:#fff;font-family:inherit;font-size:14.5px;font-weight:900;letter-spacing:-.03em;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  box-shadow:0 10px 22px rgba(10,128,192,.26);
+  transition:transform .1s,background .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.vat-send svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.vat-send:active{transform:scale(.985);background:linear-gradient(180deg,#0d8cc7 0%,#0874ae 100%)}
+
+/* 토스트 */
+.vat-toast{
+  position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));
+  transform:translate(-50%,14px);
+  display:flex;align-items:center;gap:7px;
+  background:#16233a;color:#fff;
+  padding:11px 19px;border-radius:999px;
+  font-size:13px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;
+  box-shadow:0 8px 24px rgba(16,35,58,.3);
+  opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;
+  z-index:900;
+}
+.vat-toast.show{opacity:1;transform:translate(-50%,0)}
+.vat-toast svg{width:14px;height:14px;fill:none;stroke:#ffd200;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+/* ===== VAT CALC STYLE END ===== */
 </style>
 </head>
 <body>
@@ -390,6 +615,11 @@
       </div>
       <h1>포천차유리 <b>사장님</b><br>한눈에 보기</h1>
       <div class="stamp"><i></i>2026-12-03 19:30 기준</div>
+
+      <button type="button" class="vat-open-btn" id="vat-open" aria-label="부가세 계산기 열기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="3.2" width="15.6" height="17.6" rx="3.2"/><path d="M8.1 7.6h7.8"/><path d="M8.4 12h.01M12 12h.01M15.6 12h.01M8.4 16.2h.01M12 16.2h.01M15.6 16.2h.01"/></svg>
+        <span>부가세</span>
+      </button>
     </div>
   </header>
 
@@ -587,6 +817,105 @@
     </div>
   </div>
 
+</div>
+
+<!-- ===== VAT CALC MARKUP START ===== -->
+<div class="vat-modal" id="vat-modal" hidden>
+  <div class="vat-sheet" role="dialog" aria-modal="true" aria-labelledby="vat-title">
+    <div class="vat-head">
+      <div class="vat-head-in">
+        <div class="vat-grab" aria-hidden="true"></div>
+        <div class="vat-head-row">
+          <h2 class="vat-title" id="vat-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="3.2" width="15.6" height="17.6" rx="3.2"/><path d="M8.1 7.6h7.8"/><path d="M8.4 12h.01M12 12h.01M15.6 12h.01M8.4 16.2h.01M12 16.2h.01M15.6 16.2h.01"/></svg>
+            <span>포천 차유리 부가세 계산기</span>
+          </h2>
+          <button type="button" class="vat-close" id="vat-close" aria-label="계산기 닫기">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></svg>
+          </button>
+        </div>
+        <div class="vat-tabs" role="tablist" aria-label="계산 방식">
+          <button type="button" class="vat-tab on" id="vat-tab-ex" role="tab" aria-selected="true">부가세 별도 (공급가 입력)</button>
+          <button type="button" class="vat-tab" id="vat-tab-in" role="tab" aria-selected="false">부가세 포함 (합계에서 역산)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="vat-body">
+      <div class="vat-input">
+        <div class="vat-input-top">
+          <div class="vat-input-title" id="vat-input-title">공급가액 입력 (부가세 별도)</div>
+          <button type="button" class="vat-reset" id="vat-reset">전체 초기화</button>
+        </div>
+        <div class="vat-amt-row">
+          <input class="vat-amt" id="vat-amount" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" aria-label="금액 입력">
+          <span class="vat-won">원</span>
+          <button type="button" class="vat-clear" id="vat-clear" aria-label="입력한 금액 지우기">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></svg>
+          </button>
+        </div>
+        <div class="vat-rule"></div>
+        <div class="vat-kr">
+          <span>한글 금액 확인</span>
+          <b id="vat-kr">0원</b>
+        </div>
+      </div>
+
+      <div class="vat-res">
+        <div class="vat-res-row">
+          <div class="vat-res-l">공급가액</div>
+          <div class="vat-res-v" id="vat-out-s">0원</div>
+          <button type="button" class="vat-cp" data-copy="s" data-label="공급가액">복사</button>
+        </div>
+        <div class="vat-res-row is-vat">
+          <div class="vat-res-l">부가세(10%)</div>
+          <div class="vat-res-v" id="vat-out-v">0원</div>
+          <button type="button" class="vat-cp" data-copy="v" data-label="부가세">복사</button>
+        </div>
+        <div class="vat-res-total">
+          <div class="vat-total-info">
+            <div class="vat-total-vat">VAT 포함 최종 금액</div>
+            <div class="vat-total-name">총 합계금액</div>
+          </div>
+          <div class="vat-total-v" id="vat-out-t">0원</div>
+          <button type="button" class="vat-cp" data-copy="t" data-label="총 합계금액">복사</button>
+        </div>
+      </div>
+
+      <div class="vat-item">
+        <h3>품목 / 작업 내용 <em>(선택)</em></h3>
+        <input id="vat-item" type="text" autocomplete="off" placeholder="예: 전면 유리 교환, 썬팅 시공">
+      </div>
+
+      <div class="vat-quote">
+        <div class="vat-quote-head">
+          <span class="vat-dot" aria-hidden="true"></span>
+          <h3>고객 발송용 견적 안내 미리보기</h3>
+          <button type="button" class="vat-acct" id="vat-acct">계좌번호만 복사</button>
+        </div>
+        <div class="vat-preview" id="vat-preview">[포천 차유리 견적 안내]
+
+내용:
+공급가액: 0원
+부가세(10%): 0원
+총 합계금액: 0원
+
+국민은행 (엄서훈)(포천차유리)
+21780104203769 입니다
+감사합니다</div>
+        <button type="button" class="vat-send" id="vat-send">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
+          <span>견적 안내 문구 복사하기</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ===== VAT CALC MARKUP END ===== -->
+
+<div class="vat-toast" id="vat-toast" role="status" aria-live="polite">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.6 4.6 4.6L19 7.4"/></svg>
+  <span id="vat-toast-txt">복사했어요</span>
 </div>
 
 <div class="toast" id="toast"><svg class="i"><use href="#i-check"/></svg><span id="toast-txt">복사됨!</span></div>
@@ -827,5 +1156,299 @@
   }
 })();
 </script>
+<!-- ===== VAT CALC SCRIPT START ===== -->
+<script>
+(function(){
+  'use strict';
+
+  var modal      = document.getElementById('vat-modal');
+  if(!modal) return;
+  var amt        = document.getElementById('vat-amount');
+  var itemEl     = document.getElementById('vat-item');
+  var krEl       = document.getElementById('vat-kr');
+  var outS       = document.getElementById('vat-out-s');
+  var outV       = document.getElementById('vat-out-v');
+  var outT       = document.getElementById('vat-out-t');
+  var previewEl  = document.getElementById('vat-preview');
+  var inputTitle = document.getElementById('vat-input-title');
+  var tabEx      = document.getElementById('vat-tab-ex');
+  var tabIn      = document.getElementById('vat-tab-in');
+  var toastEl    = document.getElementById('vat-toast');
+  var toastTxt   = document.getElementById('vat-toast-txt');
+
+  var ACCOUNT = '국민은행 (엄서훈)(포천차유리)\n21780104203769 입니다';
+
+  var mode = 'ex';   /* ex = 부가세 별도(공급가 입력), in = 부가세 포함(합계에서 역산) */
+  var nums = { s: 0, v: 0, t: 0 };
+
+  var DIG = ['','일','이','삼','사','오','육','칠','팔','구'];
+  var UNIT = ['','십','백','천'];
+  var BIG = ['','만','억','조','경'];
+
+  function onlyDigits(str){
+    return String(str == null ? '' : str).replace(/[^0-9]/g, '');
+  }
+  function formatNum(n){
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function won(n){ return formatNum(n) + '원'; }
+
+  /* 350,000 -> 삼십오만원 */
+  function koreanAmount(n){
+    n = Math.floor(Math.abs(n || 0));
+    if(!n) return '0원';
+    var str = String(n), groups = [];
+    while(str.length){ groups.push(str.slice(-4)); str = str.slice(0, -4); }
+    var out = '';
+    for(var i = groups.length - 1; i >= 0; i--){
+      var g = parseInt(groups[i], 10);
+      if(!g) continue;
+      var gs = groups[i].length < 4 ? ('0000' + groups[i]).slice(-4) : groups[i];
+      var part = '';
+      for(var j = 0; j < 4; j++){
+        var d = +gs.charAt(j);
+        if(!d) continue;
+        var unit = UNIT[3 - j];
+        /* 한국어 금액은 '일십·일백·일천'이라 읽지 않고 십·백·천으로 읽습니다 */
+        part += (d === 1 && unit) ? unit : (DIG[d] + unit);
+      }
+      out += part + BIG[i];
+    }
+    return out + '원';
+  }
+
+  function currentInput(){
+    var d = onlyDigits(amt.value);
+    if(!d) return 0;
+    return Math.min(parseInt(d, 10) || 0, 999999999999);
+  }   /* 최대 9,999억 */
+
+  function recalc(){
+    var n = currentInput();
+    if(mode === 'in'){
+      nums.t = n;
+      nums.s = Math.round(n / 1.1);
+      nums.v = n - nums.s;
+    } else {
+      nums.s = n;
+      nums.v = Math.round(n * 0.1);
+      nums.t = n + nums.v;
+    }
+    outS.textContent = won(nums.s);
+    outV.textContent = won(nums.v);
+    outT.textContent = won(nums.t);
+    krEl.textContent = koreanAmount(n);
+    previewEl.textContent = quoteText();
+  }
+
+  function quoteText(){
+    var it = (itemEl.value || '').trim();
+    return '[포천 차유리 견적 안내]\n\n'
+      + '내용:' + (it ? ' ' + it : '') + '\n'
+      + '공급가액: ' + won(nums.s) + '\n'
+      + '부가세(10%): ' + won(nums.v) + '\n'
+      + '총 합계금액: ' + won(nums.t) + '\n\n'
+      + ACCOUNT + '\n'
+      + '감사합니다';
+  }
+
+  /* ---------- 토스트 ---------- */
+  var toastTimer = null;
+  function showToast(msg){
+    if(!toastEl) return;
+    toastTxt.textContent = msg || '복사했어요';
+    toastEl.classList.add('show');
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 1900);
+  }
+
+  /* ---------- 클립보드 (Safari·홈 화면 웹앱 대응) ---------- */
+  function legacyCopy(text){
+    var ok = false;
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '0';
+    ta.style.width = '1px';
+    ta.style.height = '1px';
+    ta.style.padding = '0';
+    ta.style.border = '0';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    try{
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      ok = document.execCommand('copy');
+    }catch(e){ ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+      return navigator.clipboard.writeText(text).then(function(){
+        return true;
+      }, function(){
+        return legacyCopy(text);
+      });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function copyAndToast(text, okMsg){
+    copyText(text).then(function(ok){
+      if(ok) showToast(okMsg || '복사했어요');
+      else showToast('복사가 안 됐어요 · 길게 눌러 복사해 주세요');
+    }, function(){
+      if(legacyCopy(text)) showToast(okMsg || '복사했어요');
+      else showToast('복사가 안 됐어요 · 길게 눌러 복사해 주세요');
+    });
+  }
+
+  /* ---------- 금액 입력 (콤마 자동) ---------- */
+  function applyFormat(){
+    var prev = amt.value;
+    var caret = (amt.selectionStart == null) ? prev.length : amt.selectionStart;
+    var digitsBefore = onlyDigits(prev.slice(0, caret)).length;
+    var raw = onlyDigits(prev).replace(/^0+(?=\d)/, '').slice(0, 12);
+    var formatted = raw ? formatNum(parseInt(raw, 10)) : '';
+    amt.value = formatted;
+    if(document.activeElement === amt){
+      var pos = 0;
+      if(digitsBefore > 0){
+        var seen = 0;
+        for(var i = 0; i < formatted.length; i++){
+          if(/[0-9]/.test(formatted.charAt(i))) seen++;
+          if(seen === digitsBefore){ pos = i + 1; break; }
+        }
+        if(!pos) pos = formatted.length;
+        if(digitsBefore > raw.length) pos = formatted.length;
+      }
+      try{ amt.setSelectionRange(pos, pos); }catch(e){}
+    }
+    recalc();
+  }
+
+  amt.addEventListener('input', applyFormat);
+  amt.addEventListener('change', applyFormat);
+  amt.addEventListener('focus', function(){
+    setTimeout(function(){
+      try{ amt.setSelectionRange(amt.value.length, amt.value.length); }catch(e){}
+      if(window.scrollTo && document.activeElement === amt){
+        var r = amt.getBoundingClientRect();
+        if(r.top < 80 || r.bottom > window.innerHeight - 120){
+          amt.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+    }, 60);
+  });
+
+  if(itemEl){
+    itemEl.addEventListener('input', function(){ recalc(); });
+  }
+
+  document.getElementById('vat-clear').addEventListener('click', function(){
+    amt.value = '';
+    recalc();
+    try{ amt.focus(); }catch(e){}
+  });
+
+  document.getElementById('vat-reset').addEventListener('click', function(){
+    amt.value = '';
+    if(itemEl) itemEl.value = '';
+    recalc();
+    showToast('전체 초기화했어요');
+    try{ amt.focus(); }catch(e){}
+  });
+
+  /* ---------- 탭 전환 ---------- */
+  function setMode(next){
+    mode = next;
+    var isEx = (mode === 'ex');
+    tabEx.classList.toggle('on', isEx);
+    tabIn.classList.toggle('on', !isEx);
+    tabEx.setAttribute('aria-selected', isEx ? 'true' : 'false');
+    tabIn.setAttribute('aria-selected', isEx ? 'false' : 'true');
+    inputTitle.textContent = isEx ? '공급가액 입력 (부가세 별도)' : '합계금액 입력 (부가세 포함)';
+    amt.setAttribute('aria-label', isEx ? '공급가액 입력' : '부가세 포함 합계금액 입력');
+    recalc();
+  }
+  tabEx.addEventListener('click', function(){ setMode('ex'); });
+  tabIn.addEventListener('click', function(){ setMode('in'); });
+
+  /* ---------- 복사 버튼 ---------- */
+  var copyBtns = modal.querySelectorAll('.vat-cp');
+  for(var i = 0; i < copyBtns.length; i++){
+    (function(btn){
+      btn.addEventListener('click', function(){
+        var key = btn.getAttribute('data-copy');
+        var label = btn.getAttribute('data-label') || '금액';
+        var value = won(nums[key] || 0);
+        copyText(value).then(function(ok){
+          if(ok){
+            showToast(label + ' ' + value + ' 복사했어요');
+            btn.classList.add('done');
+            var old = btn.textContent;
+            btn.textContent = '복사됨';
+            setTimeout(function(){ btn.classList.remove('done'); btn.textContent = old; }, 1500);
+          } else {
+            showToast('복사가 안 됐어요 · 길게 눌러 복사해 주세요');
+          }
+        });
+      });
+    })(copyBtns[i]);
+  }
+
+  document.getElementById('vat-acct').addEventListener('click', function(){
+    copyAndToast(ACCOUNT, '계좌번호 복사했어요');
+  });
+
+  document.getElementById('vat-send').addEventListener('click', function(){
+    copyAndToast(quoteText(), '견적 안내 문구 복사했어요');
+  });
+
+  /* ---------- 열기 / 닫기 ---------- */
+  var lastFocus = null;
+
+  function openModal(){
+    lastFocus = document.activeElement;
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    recalc();
+    setTimeout(function(){
+      /* 사용자가 바로 금액을 칠 수 있게 */
+      try{ amt.focus({ preventScroll: true }); }catch(e){ try{ amt.focus(); }catch(e2){} }
+    }, 120);
+  }
+  function closeModal(){
+    modal.hidden = true;
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
+    if(lastFocus && lastFocus.focus){ try{ lastFocus.focus({ preventScroll: true }); }catch(e){} }
+  }
+
+  var openBtn = document.getElementById('vat-open');
+  if(openBtn) openBtn.addEventListener('click', openModal);
+  var openBtn2 = document.getElementById('vat-open-2');
+  if(openBtn2) openBtn2.addEventListener('click', openModal);
+  document.getElementById('vat-close').addEventListener('click', closeModal);
+
+  document.addEventListener('keydown', function(ev){
+    if(ev.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  /* 테스트 페이지에서는 바로 열어 둡니다 */
+  if(window.VAT_AUTO_OPEN){
+    setTimeout(openModal, 220);
+  }
+
+  recalc();
+})();
+</script>
+<!-- ===== VAT CALC SCRIPT END ===== -->
 </body>
 </html>
