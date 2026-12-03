@@ -1294,9 +1294,12 @@
   function syncWithTemplate(text, oldTpl, newTpl){
     /* 직접 고친 문구는 그대로 두고, 손대지 않은 금액·품목 줄만 새 계산값으로 맞춥니다 */
     if(!text || !oldTpl) return text;
-    var a = text.split('\n'), o = oldTpl.split('\n'), n = newTpl.split('\n');
-    for(var i = 0; i < a.length && i < o.length && i < n.length; i++){
-      if(a[i] === o[i] && n[i] !== o[i]) a[i] = n[i];
+    var o = oldTpl.split('\n'), n = newTpl.split('\n'), a = text.split('\n');
+    for(var i = 0; i < o.length && i < n.length; i++){
+      if(!o[i] || o[i] === n[i]) continue;
+      for(var j = 0; j < a.length; j++){
+        if(a[j] === o[i]) a[j] = n[i];
+      }
     }
     return a.join('\n');
   }
