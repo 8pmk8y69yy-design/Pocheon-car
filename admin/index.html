@@ -593,6 +593,11 @@
 .vat-toast svg{width:14px;height:14px;fill:none;stroke:#ffd200;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 /* ===== VAT CALC STYLE END ===== */
   /* ---------------- 매출 가계부 ---------------- */
+  .lg-page{min-height:100vh;background:var(--bg);padding-bottom:40px}
+  .lg-page[hidden]{display:none}
+  .lg-page-head{background:linear-gradient(160deg,#0f2c4c 0%,#173c64 62%,#1b4573 100%);padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-radius:0 0 22px 22px;box-shadow:0 6px 18px rgba(15,44,76,.18)}
+  .lg-page-head-in{max-width:440px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .lg-page-body{max-width:440px;margin:0 auto;padding:14px 14px 36px}
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
   .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lg-row2 > div{min-width:0}
@@ -895,23 +900,19 @@
 </div>
 
 <!-- ===== SALES LEDGER MODAL START ===== -->
-<div class="vat-modal" id="lg-modal" hidden>
-  <div class="vat-sheet" role="dialog" aria-modal="true" aria-labelledby="lg-modal-title">
-    <div class="vat-head">
-      <div class="vat-head-in">
-        <div class="vat-grab" aria-hidden="true"></div>
-        <div class="vat-head-row">
-          <h2 class="vat-title" id="lg-modal-title">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/><path d="M8 7h8M8 10.5h6"/></svg>
-            <span>포천차유리 매출 가계부</span>
-          </h2>
-          <button type="button" class="vat-close" id="lg-close" aria-label="가계부 닫기">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></svg>
-          </button>
-        </div>
-      </div>
+<div class="lg-page" id="lg-modal" hidden>
+  <div class="lg-page-head">
+    <div class="lg-page-head-in">
+      <h2 class="vat-title" id="lg-modal-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/><path d="M8 7h8M8 10.5h6"/></svg>
+        <span>포천차유리 매출 가계부</span>
+      </h2>
+      <button type="button" class="vat-close" id="lg-close" aria-label="가계부 닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></svg>
+      </button>
     </div>
-    <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 36px;max-width:440px;width:100%;margin:0 auto">
+  </div>
+  <div class="lg-page-body">
       <div class="lg-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <span style="font-size:12px;font-weight:800;color:var(--navy)">오늘 작업 입력</span>
@@ -985,8 +986,7 @@
             </div>
             <div class="lg-sum-r" id="lg-sum-detail">카드 0원<br>이체 0원 · 현금 0원</div>
           </div>
-          <div id="lg-month-list"><div class="lg-empty">이번 달 등록된 작업이 없어요.</div></div>
-        </div>
+        <div id="lg-month-list"><div class="lg-empty">이번 달 등록된 작업이 없어요.</div></div>
       </div>
     </div>
   </div>
@@ -1782,14 +1782,22 @@
   var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdGRiWsor8wnDXfzx3a9by0qdwEWTiZZ1be83SXpgwC4Ih5jg/formResponse';
   var LS_KEY = 'pocheon_ledger_pending_v1';
 
+  var appWrap = document.querySelector('.app');
   var lgModal = document.getElementById('lg-modal');
   var lgOpen = document.getElementById('lg-open');
   var lgClose = document.getElementById('lg-close');
   if(lgOpen && lgModal){
-    lgOpen.addEventListener('click', function(){ lgModal.hidden = false; });
+    lgOpen.addEventListener('click', function(){
+      if(appWrap) appWrap.style.display = 'none';
+      lgModal.hidden = false;
+      window.scrollTo(0, 0);
+    });
   }
   if(lgClose && lgModal){
-    lgClose.addEventListener('click', function(){ lgModal.hidden = true; });
+    lgClose.addEventListener('click', function(){
+      lgModal.hidden = true;
+      if(appWrap) appWrap.style.display = '';
+    });
   }
 
   var dateEl = document.getElementById('lg-date');
