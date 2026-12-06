@@ -1615,39 +1615,5 @@
 })();
 </script>
 <!-- ===== LIVE WEATHER SCRIPT END ===== -->
-
-<!-- ===== LIVE BLOG STATS SCRIPT START ===== -->
-<script>
-(function(){
-  fetch('./live-stats.json?t=' + Date.now()).then(function(r){
-    if(!r.ok) throw new Error('no stats');
-    return r.json();
-  }).then(function(data){
-    if(!data || !data.blog) return;
-    var blogLink = document.querySelector('a.sc[href*="blog.naver.com/dja980"]');
-    if(blogLink){
-      var nums = blogLink.querySelectorAll('.sc-stat b');
-      if(nums.length >= 2){
-        if(typeof data.blog.neighbors === 'number') nums[0].textContent = data.blog.neighbors;
-        if(typeof data.blog.today === 'number') nums[1].textContent = data.blog.today;
-      }
-      var sub = blogLink.querySelector('.sub');
-      if(sub && typeof data.blog.total === 'number'){
-        sub.textContent = '시공 후기 · 누적 ' + data.blog.total + '회';
-      }
-    }
-    if(data.updatedAt){
-      var stamp = document.querySelector('.stamp');
-      if(stamp){
-        var hhmm = data.updatedAt.slice(11, 16);
-        if(stamp.textContent.indexOf('블로그') === -1){
-          stamp.innerHTML = stamp.innerHTML + ' · 블로그 ' + hhmm;
-        }
-      }
-    }
-  }).catch(function(){});
-})();
-</script>
-<!-- ===== LIVE BLOG STATS SCRIPT END ===== -->
 </body>
 </html>
