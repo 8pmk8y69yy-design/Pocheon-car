@@ -609,11 +609,11 @@
   .lg-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
   .lg-chip{border:none;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;background:#eef2f7;color:var(--navy);cursor:pointer;transition:.15s}
   .lg-chip.is-on{background:var(--navy);color:var(--yellow)}
-  .lg-subchips{display:none;align-items:center;gap:6px;margin:-2px 0 8px;padding:6px 8px;border-radius:10px;background:#f3f6fb;border:1px solid #d5e0ee}
+  .lg-subchips{display:none;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 8px;padding:6px 8px;border-radius:10px;background:#f3f6fb;border:1px solid #d5e0ee}
   .lg-subchips.is-open{display:flex}
   .lg-subchips span{font-size:11px;font-weight:700;color:var(--muted);margin-right:2px}
-  .lg-side{border:1px solid #cbd5e1;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:800;background:#fff;color:var(--navy);cursor:pointer}
-  .lg-side.is-on{background:var(--navy);border-color:var(--navy);color:var(--yellow)}
+  .lg-side,.lg-part{border:1px solid #cbd5e1;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:800;background:#fff;color:var(--navy);cursor:pointer}
+  .lg-side.is-on,.lg-part.is-on{background:var(--navy);border-color:var(--navy);color:var(--yellow)}
   .lg-tot{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:#f3f6fb;border:1px solid #d5e0ee;margin-bottom:12px}
   .lg-tot span{font-size:12px;font-weight:700;color:var(--muted)}
   .lg-tot strong{font-size:16px;font-weight:800;color:var(--navy)}
@@ -950,9 +950,23 @@
             <button type="button" class="lg-chip" data-work="탈부착">탈부착</button>
           </div>
           <div class="lg-subchips" id="lg-side-opts">
-            <span>측면 방향:</span>
-            <button type="button" class="lg-side" data-side="R/H">R/H</button>
-            <button type="button" class="lg-side" data-side="L/H">L/H</button>
+            <span>방향:</span>
+            <button type="button" class="lg-side" data-side="R">R/H</button>
+            <button type="button" class="lg-side" data-side="L">L/H</button>
+          </div>
+          <div class="lg-subchips" id="lg-parts-R">
+            <span>R/H 부위:</span>
+            <button type="button" class="lg-part" data-part="운전석 옆유리">운전석 옆유리</button>
+            <button type="button" class="lg-part" data-part="운전석 뒷유리">운전석 뒷유리</button>
+            <button type="button" class="lg-part" data-part="운전석 앞 쪽유리">운전석 앞 쪽유리</button>
+            <button type="button" class="lg-part" data-part="운전석 뒤 쪽유리">운전석 뒤 쪽유리</button>
+          </div>
+          <div class="lg-subchips" id="lg-parts-L">
+            <span>L/H 부위:</span>
+            <button type="button" class="lg-part" data-part="조수석 옆유리">조수석 옆유리</button>
+            <button type="button" class="lg-part" data-part="조수석 뒷유리">조수석 뒷유리</button>
+            <button type="button" class="lg-part" data-part="조수석 앞 쪽유리">조수석 앞 쪽유리</button>
+            <button type="button" class="lg-part" data-part="조수석 뒤 쪽유리">조수석 뒤 쪽유리</button>
           </div>
           <input class="lg-inp" id="lg-work" type="text" placeholder="버튼을 누르거나 직접 입력">
         </div>
@@ -1764,6 +1778,8 @@
   var chipsWrap = document.getElementById('lg-chips');
   var sideChip = document.getElementById('lg-side-chip');
   var sideOpts = document.getElementById('lg-side-opts');
+  var partsR = document.getElementById('lg-parts-R');
+  var partsL = document.getElementById('lg-parts-L');
   var paysWrap = document.getElementById('lg-pays');
   var pendListEl = document.getElementById('lg-pend-list');
   var pendCntEl = document.getElementById('lg-pend-cnt');
@@ -1927,12 +1943,15 @@
   function syncWorkText(){
     var picked = [];
     chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){
-      if(b === sideChip && sideOpts){
-        var sides = [];
-        sideOpts.querySelectorAll('.lg-side.is-on').forEach(function(s){
-          sides.push(s.getAttribute('data-side'));
+      if(b === sideChip){
+        var parts = [];
+        [partsR, partsL].forEach(function(box){
+          if(!box) return;
+          box.querySelectorAll('.lg-part.is-on').forEach(function(p){
+            parts.push(p.getAttribute('data-part'));
+          });
         });
-        picked.push(sides.length ? '측면유리 ' + sides.join('·') + ' 교환' : '측면유리 교환');
+        if(parts.length > 0) picked.push(parts.join('·') + ' 교환');
       } else {
         picked.push(b.getAttribute('data-work'));
       }
@@ -1947,10 +1966,8 @@
     btn.classList.toggle('is-on');
     if(btn === sideChip && sideOpts){
       var on = btn.classList.contains('is-on');
-      sideOpts.classList.toggle('is-open', on);
-      if(!on){
-        sideOpts.querySelectorAll('.lg-side.is-on').forEach(function(s){ s.classList.remove('is-on'); });
-      }
+      if(on) sideOpts.classList.add('is-open');
+      else resetSideMenus();
     }
     syncWorkText();
   });
@@ -1960,9 +1977,28 @@
       var btn = e.target.closest('.lg-side');
       if(!btn) return;
       btn.classList.toggle('is-on');
+      var sd = btn.getAttribute('data-side');
+      var targetBox = sd === 'R' ? partsR : partsL;
+      var on = btn.classList.contains('is-on');
+      if(targetBox){
+        targetBox.classList.toggle('is-open', on);
+        if(!on){
+          targetBox.querySelectorAll('.lg-part.is-on').forEach(function(p){ p.classList.remove('is-on'); });
+        }
+      }
       syncWorkText();
     });
   }
+
+  [partsR, partsL].forEach(function(box){
+    if(!box) return;
+    box.addEventListener('click', function(e){
+      var btn = e.target.closest('.lg-part');
+      if(!btn) return;
+      btn.classList.toggle('is-on');
+      syncWorkText();
+    });
+  });
 
   paysWrap.addEventListener('click', function(e){
     var btn = e.target.closest('.lg-pay');
@@ -1979,6 +2015,18 @@
       pendArrow.textContent = open ? '▴ 접기' : '▾ 펼치기';
     });
   }
+  function resetSideMenus(){
+    if(sideOpts){
+      sideOpts.classList.remove('is-open');
+      sideOpts.querySelectorAll('.lg-side.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+    }
+    [partsR, partsL].forEach(function(box){
+      if(!box) return;
+      box.classList.remove('is-open');
+      box.querySelectorAll('.lg-part.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+    });
+  }
+
   if(resetBtn){
     resetBtn.addEventListener('click', function(){
       dateEl.value = todayStr();
@@ -1995,10 +2043,7 @@
         b.classList.toggle('is-on', b.getAttribute('data-pay') === '카드');
       });
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
-      if(sideOpts){
-        sideOpts.classList.remove('is-open');
-        sideOpts.querySelectorAll('.lg-side.is-on').forEach(function(b){ b.classList.remove('is-on'); });
-      }
+      resetSideMenus();
       if(msgEl) msgEl.textContent = '';
       updateTotal();
       updateQuotePreview(true);
@@ -2166,10 +2211,7 @@
       vatOn = false;
       if(vatBtn){ vatBtn.classList.remove('is-on'); vatBtn.setAttribute('aria-pressed', 'false'); }
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
-      if(sideOpts){
-        sideOpts.classList.remove('is-open');
-        sideOpts.querySelectorAll('.lg-side.is-on').forEach(function(b){ b.classList.remove('is-on'); });
-      }
+      resetSideMenus();
       updateTotal();
       renderAll();
 
