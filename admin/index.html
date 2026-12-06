@@ -637,6 +637,7 @@
   .lg-month-btn{width:100%;display:flex;justify-content:space-between;align-items:center;border:none;background:none;padding:0;font-size:13px;font-weight:800;color:var(--navy);cursor:pointer;text-align:left}
   .lg-month-body{display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
   .lg-month-body.is-open{display:block}
+  .lg-reset{border:1px solid #d5e0ee;background:#f3f6fb;color:var(--navy);font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer}
   .lg-sum{background:linear-gradient(135deg,var(--navy),var(--navy-2));color:#fff;border-radius:12px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
   .lg-sum-l{font-size:11px;color:#cbd8e8}
   .lg-sum-v{font-size:16px;font-weight:800;color:var(--yellow);margin-top:2px}
@@ -913,9 +914,12 @@
   </div>
   <div class="lg-page-body">
       <div class="lg-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
           <span style="font-size:12px;font-weight:800;color:var(--navy)">오늘 작업 입력</span>
-          <span class="lg-badge">구글 시트 자동 전송</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="lg-badge">구글 시트 자동 전송</span>
+            <button type="button" class="lg-reset" id="lg-reset">초기화</button>
+          </div>
         </div>
         <div class="lg-row2">
           <div class="lg-field">
@@ -994,11 +998,13 @@
       </div>
 
       <div class="lg-subcard">
-        <div class="lg-subhead">
+        <button type="button" class="lg-month-btn" id="lg-pend-toggle" aria-expanded="true">
           <span>방금 저장한 내역 (저녁 마감 대기)</span>
-          <span id="lg-pend-cnt">0건</span>
+          <span style="font-size:12px;font-weight:700;color:var(--muted)"><span id="lg-pend-cnt">0건</span> · <span id="lg-pend-arrow">▴ 접기</span></span>
+        </button>
+        <div class="lg-month-body is-open" id="lg-pend-body">
+          <div id="lg-pend-list"><div class="lg-empty">아직 마감 대기 중인 내역이 없어요.</div></div>
         </div>
-        <div id="lg-pend-list"><div class="lg-empty">아직 마감 대기 중인 내역이 없어요.</div></div>
       </div>
 
       <div class="lg-subcard">
@@ -1749,6 +1755,10 @@
   var paysWrap = document.getElementById('lg-pays');
   var pendListEl = document.getElementById('lg-pend-list');
   var pendCntEl = document.getElementById('lg-pend-cnt');
+  var pendBtn = document.getElementById('lg-pend-toggle');
+  var pendBody = document.getElementById('lg-pend-body');
+  var pendArrow = document.getElementById('lg-pend-arrow');
+  var resetBtn = document.getElementById('lg-reset');
   var monthBtn = document.getElementById('lg-month-toggle');
   var monthBody = document.getElementById('lg-month-body');
   var monthArrow = document.getElementById('lg-month-arrow');
@@ -1921,6 +1931,35 @@
     btn.classList.add('is-on');
     selectedPay = btn.getAttribute('data-pay');
   });
+
+  if(pendBtn && pendBody && pendArrow){
+    pendBtn.addEventListener('click', function(){
+      var open = pendBody.classList.toggle('is-open');
+      pendBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      pendArrow.textContent = open ? '▴ 접기' : '▾ 펼치기';
+    });
+  }
+  if(resetBtn){
+    resetBtn.addEventListener('click', function(){
+      dateEl.value = todayStr();
+      if(dateTxtEl) dateTxtEl.textContent = dateEl.value;
+      carEl.value = '';
+      workEl.value = '';
+      glassEl.value = '';
+      tintEl.value = '';
+      if(tripEl) tripEl.value = '';
+      vatOn = false;
+      if(vatBtn){ vatBtn.classList.remove('is-on'); vatBtn.setAttribute('aria-pressed', 'false'); }
+      selectedPay = '카드';
+      paysWrap.querySelectorAll('.lg-pay').forEach(function(b){
+        b.classList.toggle('is-on', b.getAttribute('data-pay') === '카드');
+      });
+      chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+      if(msgEl) msgEl.textContent = '';
+      updateTotal();
+      updateQuotePreview(true);
+    });
+  }
 
   monthBtn.addEventListener('click', function(){
     var open = monthBody.classList.toggle('is-open');
