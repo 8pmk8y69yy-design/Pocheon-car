@@ -601,9 +601,11 @@
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
   .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lg-row2 > div{min-width:0}
+  .lg-row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .lg-row3 > div{min-width:0}
   .lg-field{margin-bottom:12px;min-width:0}
-  .lg-label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px}
-  .lg-inp{display:block;width:100%;max-width:100%;min-width:0;height:44px;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-weight:600;line-height:normal;color:var(--text);background:#f9fbfd;font-family:inherit;outline:none;box-sizing:border-box;-webkit-user-select:text;user-select:text;touch-action:manipulation;position:relative;z-index:2}
+  .lg-label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px;white-space:nowrap}
+  .lg-inp{display:block;width:100%;max-width:100%;min-width:0;height:44px;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-weight:600;letter-spacing:-.02em;line-height:normal;color:var(--text);background:#f9fbfd;font-family:inherit;outline:none;box-sizing:border-box;-webkit-user-select:text;user-select:text;touch-action:manipulation;position:relative;z-index:2}
   input[type="date"].lg-inp{-webkit-appearance:none;appearance:none;line-height:24px}
   .lg-inp:focus{border-color:var(--navy);background:#fff}
   .lg-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
@@ -939,18 +941,22 @@
           </div>
           <input class="lg-inp" id="lg-work" type="text" placeholder="버튼을 누르거나 직접 입력">
         </div>
-        <div class="lg-row2">
+        <div class="lg-row3">
           <div class="lg-field">
-            <label class="lg-label" for="lg-glass">유리 금액 (원)</label>
+            <label class="lg-label" for="lg-glass">유리 (원)</label>
             <input class="lg-inp" id="lg-glass" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
           </div>
           <div class="lg-field">
-            <label class="lg-label" for="lg-tint">썬팅 금액 (원)</label>
+            <label class="lg-label" for="lg-tint">썬팅 (원)</label>
             <input class="lg-inp" id="lg-tint" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
+          </div>
+          <div class="lg-field">
+            <label class="lg-label" for="lg-trip">출장 (원)</label>
+            <input class="lg-inp" id="lg-trip" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
           </div>
         </div>
         <div class="lg-tot">
-          <span>합계 (유리 + 썬팅)</span>
+          <span>합계 (유리 + 썬팅 + 출장)</span>
           <strong id="lg-total">0원</strong>
         </div>
         <div class="lg-field">
@@ -1805,6 +1811,7 @@
   var workEl = document.getElementById('lg-work');
   var glassEl = document.getElementById('lg-glass');
   var tintEl = document.getElementById('lg-tint');
+  var tripEl = document.getElementById('lg-trip');
   var totalEl = document.getElementById('lg-total');
   var saveBtn = document.getElementById('lg-save');
   var msgEl = document.getElementById('lg-msg');
@@ -1845,13 +1852,21 @@
     });
   }
 
+  function numVal(el){
+    if(!el) return 0;
+    var clean = String(el.value || '').replace(/[^0-9]/g, '');
+    if(el.value !== clean) el.value = clean;
+    return parseInt(clean, 10) || 0;
+  }
   function updateTotal(){
-    var g = parseInt(glassEl.value, 10) || 0;
-    var t = parseInt(tintEl.value, 10) || 0;
-    totalEl.textContent = fmt(g + t);
+    var g = numVal(glassEl);
+    var t = numVal(tintEl);
+    var tr = numVal(tripEl);
+    totalEl.textContent = fmt(g + t + tr);
   }
   glassEl.addEventListener('input', updateTotal);
   tintEl.addEventListener('input', updateTotal);
+  if(tripEl) tripEl.addEventListener('input', updateTotal);
 
   chipsWrap.addEventListener('click', function(e){
     var btn = e.target.closest('.lg-chip');
@@ -1904,10 +1919,11 @@
     } else {
       pendListEl.innerHTML = pend.slice().reverse().map(function(it){
         var sub = esc(it.date);
-        if(it.glass || it.tint){
+        if(it.glass || it.tint || it.trip){
           var parts = [];
           if(it.glass) parts.push('유리 ' + Number(it.glass).toLocaleString('ko-KR'));
           if(it.tint) parts.push('썬팅 ' + Number(it.tint).toLocaleString('ko-KR'));
+          if(it.trip) parts.push('출장 ' + Number(it.trip).toLocaleString('ko-KR'));
           sub += ' · ' + parts.join(' + ');
         }
         return '<div class="lg-item">'
@@ -1974,6 +1990,7 @@
     dfd.append('entry.1611322140', '0');
     dfd.append('entry.1609211574', '삭제');
     dfd.append('entry.1353877318', 'DELETE:' + id);
+    dfd.append('entry.696182216', '0');
     fetch(FORM_URL, { method: 'POST', mode: 'no-cors', body: dfd }).catch(function(){});
 
     msgEl.style.color = '#6b7c93';
@@ -1985,13 +2002,14 @@
     var dt = dateEl.value || todayStr();
     var car = (carEl.value || '').trim();
     var work = (workEl.value || '').trim();
-    var g = parseInt(glassEl.value, 10) || 0;
-    var t = parseInt(tintEl.value, 10) || 0;
-    var tot = g + t;
+    var g = numVal(glassEl);
+    var t = numVal(tintEl);
+    var tr = numVal(tripEl);
+    var tot = g + t + tr;
 
     if(!car){ msgEl.style.color = '#d93025'; msgEl.textContent = '차량을 입력해 주세요.'; carEl.focus(); return; }
     if(!work){ msgEl.style.color = '#d93025'; msgEl.textContent = '작업내용을 선택하거나 입력해 주세요.'; workEl.focus(); return; }
-    if(tot <= 0){ msgEl.style.color = '#d93025'; msgEl.textContent = '유리 또는 썬팅 금액을 입력해 주세요.'; glassEl.focus(); return; }
+    if(tot <= 0){ msgEl.style.color = '#d93025'; msgEl.textContent = '금액을 입력해 주세요.'; glassEl.focus(); return; }
 
     saveBtn.disabled = true;
     msgEl.style.color = '#6b7c93';
@@ -2007,6 +2025,7 @@
     fd.append('entry.1611322140', String(tot));
     fd.append('entry.1609211574', selectedPay);
     fd.append('entry.1353877318', 'ID:' + entryId);
+    fd.append('entry.696182216', String(tr));
 
     fetch(FORM_URL, { method: 'POST', mode: 'no-cors', body: fd }).then(function(){
       var pend = loadPending();
@@ -2014,7 +2033,7 @@
         id: entryId,
         createdAt: new Date().toISOString(),
         date: dt, car: car, work: work,
-        glass: g, tint: t, total: tot, pay: selectedPay
+        glass: g, tint: t, trip: tr, total: tot, pay: selectedPay
       });
       savePending(pend);
 
@@ -2022,6 +2041,7 @@
       workEl.value = '';
       glassEl.value = '';
       tintEl.value = '';
+      if(tripEl) tripEl.value = '';
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
       updateTotal();
       renderAll();
