@@ -612,8 +612,8 @@
   .lg-subchips{display:none;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 8px;padding:6px 8px;border-radius:10px;background:#f3f6fb;border:1px solid #d5e0ee}
   .lg-subchips.is-open{display:flex}
   .lg-subchips span{font-size:11px;font-weight:700;color:var(--muted);margin-right:2px}
-  .lg-side,.lg-part{border:1px solid #cbd5e1;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:800;background:#fff;color:var(--navy);cursor:pointer}
-  .lg-side.is-on,.lg-part.is-on{background:var(--navy);border-color:var(--navy);color:var(--yellow)}
+  .lg-side,.lg-part,.lg-opt{border:1px solid #cbd5e1;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:800;background:#fff;color:var(--navy);cursor:pointer}
+  .lg-side.is-on,.lg-part.is-on,.lg-opt.is-on{background:var(--navy);border-color:var(--navy);color:var(--yellow)}
   .lg-tot{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:#f3f6fb;border:1px solid #d5e0ee;margin-bottom:12px}
   .lg-tot span{font-size:12px;font-weight:700;color:var(--muted)}
   .lg-tot strong{font-size:16px;font-weight:800;color:var(--navy)}
@@ -942,12 +942,25 @@
         <div class="lg-field">
           <label class="lg-label" for="lg-work">작업내용 (여러 개 체크 · 직접 수정 가능)</label>
           <div class="lg-chips" id="lg-chips">
-            <button type="button" class="lg-chip" data-work="전면유리 교환">전면유리</button>
+            <button type="button" class="lg-chip" data-work="전면유리 교환" id="lg-front-chip">전면유리</button>
             <button type="button" class="lg-chip" data-work="측면유리 교환" id="lg-side-chip">측면유리</button>
-            <button type="button" class="lg-chip" data-work="후면유리 교환">후면유리</button>
+            <button type="button" class="lg-chip" data-work="후면유리 교환" id="lg-rear-chip">후면유리</button>
             <button type="button" class="lg-chip" data-work="썬팅">썬팅</button>
             <button type="button" class="lg-chip" data-work="출장">출장</button>
             <button type="button" class="lg-chip" data-work="탈부착">탈부착</button>
+          </div>
+          <div class="lg-subchips" id="lg-front-opts">
+            <span>전면 옵션(엑셀용):</span>
+            <button type="button" class="lg-opt" data-opt="쏠라">쏠라</button>
+            <button type="button" class="lg-opt" data-opt="센서">센서</button>
+            <button type="button" class="lg-opt" data-opt="차선">차선</button>
+            <button type="button" class="lg-opt" data-opt="차음">차음</button>
+            <button type="button" class="lg-opt" data-opt="HUD">HUD</button>
+            <button type="button" class="lg-opt" data-opt="열선">열선</button>
+          </div>
+          <div class="lg-subchips" id="lg-rear-opts">
+            <span>후면 옵션(엑셀용):</span>
+            <button type="button" class="lg-opt" data-opt="열선">열선</button>
           </div>
           <div class="lg-subchips" id="lg-side-opts">
             <span>방향:</span>
@@ -1776,6 +1789,10 @@
   var saveBtn = document.getElementById('lg-save');
   var msgEl = document.getElementById('lg-msg');
   var chipsWrap = document.getElementById('lg-chips');
+  var frontChip = document.getElementById('lg-front-chip');
+  var frontOpts = document.getElementById('lg-front-opts');
+  var rearChip = document.getElementById('lg-rear-chip');
+  var rearOpts = document.getElementById('lg-rear-opts');
   var sideChip = document.getElementById('lg-side-chip');
   var sideOpts = document.getElementById('lg-side-opts');
   var partsR = document.getElementById('lg-parts-R');
@@ -1964,12 +1981,29 @@
     var btn = e.target.closest('.lg-chip');
     if(!btn) return;
     btn.classList.toggle('is-on');
+    var on = btn.classList.contains('is-on');
+    if(btn === frontChip && frontOpts){
+      if(on) frontOpts.classList.add('is-open');
+      else resetFrontOpts();
+    }
+    if(btn === rearChip && rearOpts){
+      if(on) rearOpts.classList.add('is-open');
+      else resetRearOpts();
+    }
     if(btn === sideChip && sideOpts){
-      var on = btn.classList.contains('is-on');
       if(on) sideOpts.classList.add('is-open');
       else resetSideMenus();
     }
     syncWorkText();
+  });
+
+  [frontOpts, rearOpts].forEach(function(box){
+    if(!box) return;
+    box.addEventListener('click', function(e){
+      var btn = e.target.closest('.lg-opt');
+      if(!btn) return;
+      btn.classList.toggle('is-on');
+    });
   });
 
   if(sideOpts){
@@ -2015,6 +2049,16 @@
       pendArrow.textContent = open ? '▴ 접기' : '▾ 펼치기';
     });
   }
+  function resetFrontOpts(){
+    if(!frontOpts) return;
+    frontOpts.classList.remove('is-open');
+    frontOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+  }
+  function resetRearOpts(){
+    if(!rearOpts) return;
+    rearOpts.classList.remove('is-open');
+    rearOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+  }
   function resetSideMenus(){
     if(sideOpts){
       sideOpts.classList.remove('is-open');
@@ -2043,6 +2087,8 @@
         b.classList.toggle('is-on', b.getAttribute('data-pay') === '카드');
       });
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+      resetFrontOpts();
+      resetRearOpts();
       resetSideMenus();
       if(msgEl) msgEl.textContent = '';
       updateTotal();
@@ -2166,7 +2212,6 @@
     var car = (carEl.value || '').trim();
     var work = (workEl.value || '').trim();
     var g = numVal(glassEl);
-    var g = numVal(glassEl);
     var t = numVal(tintEl);
     var tr = numVal(tripEl);
     var base = g + t + tr;
@@ -2177,6 +2222,19 @@
     if(!work){ msgEl.style.color = '#d93025'; msgEl.textContent = '작업내용을 선택하거나 입력해 주세요.'; workEl.focus(); return; }
     if(tot <= 0){ msgEl.style.color = '#d93025'; msgEl.textContent = '금액을 입력해 주세요.'; glassEl.focus(); return; }
 
+    var fOpts = [], rOpts = [];
+    if(frontOpts) frontOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ fOpts.push(b.getAttribute('data-opt')); });
+    if(rearOpts) rearOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ rOpts.push(b.getAttribute('data-opt')); });
+    var saveWork = work;
+    if(fOpts.length > 0){
+      if(saveWork.indexOf('전면유리 교환') >= 0) saveWork = saveWork.replace('전면유리 교환', '전면유리 교환(' + fOpts.join('·') + ')');
+      else saveWork += ' [전면: ' + fOpts.join('·') + ']';
+    }
+    if(rOpts.length > 0){
+      if(saveWork.indexOf('후면유리 교환') >= 0) saveWork = saveWork.replace('후면유리 교환', '후면유리 교환(' + rOpts.join('·') + ')');
+      else saveWork += ' [후면: ' + rOpts.join('·') + ']';
+    }
+
     saveBtn.disabled = true;
     msgEl.style.color = '#6b7c93';
     msgEl.textContent = '구글 시트로 보내는 중...';
@@ -2185,7 +2243,7 @@
     var fd = new FormData();
     fd.append('entry.53060160', dt);
     fd.append('entry.2006016725', car);
-    fd.append('entry.779608782', work);
+    fd.append('entry.779608782', saveWork);
     fd.append('entry.1109559956', String(g));
     fd.append('entry.1213297268', String(t));
     fd.append('entry.1611322140', String(tot));
@@ -2198,7 +2256,7 @@
       pend.push({
         id: entryId,
         createdAt: new Date().toISOString(),
-        date: dt, car: car, work: work,
+        date: dt, car: car, work: saveWork,
         glass: g, tint: t, trip: tr, vat: vatOn, total: tot, pay: payLabel
       });
       savePending(pend);
@@ -2211,6 +2269,8 @@
       vatOn = false;
       if(vatBtn){ vatBtn.classList.remove('is-on'); vatBtn.setAttribute('aria-pressed', 'false'); }
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+      resetFrontOpts();
+      resetRearOpts();
       resetSideMenus();
       updateTotal();
       renderAll();
