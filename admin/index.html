@@ -826,7 +826,7 @@
   <!-- ============ 푸터 ============ -->
   <div class="foot">
     <div class="note">
-      이 화면은 기준 시각 기준 정리본입니다 · 자동 갱신되지 않습니다<br>
+      날씨는 열 때마다 실시간 · 나머지는 기준 시각 정리본입니다<br>
       포천차유리 · 경기 포천시 일동면 화동로 1230
     </div>
   </div>
@@ -1531,5 +1531,89 @@
 })();
 </script>
 <!-- ===== VAT CALC SCRIPT END ===== -->
+
+<!-- ===== LIVE WEATHER SCRIPT START ===== -->
+<script>
+(function(){
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=37.969464&longitude=127.329704&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,weather_code&timezone=Asia%2FSeoul&forecast_days=4';
+  var daysEl = document.querySelectorAll('.wx-bar .wx-day');
+  if(!daysEl || daysEl.length < 4) return;
+
+  var yoil = ['일','월','화','수','목','금','토'];
+  var fullYoil = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+
+  function wmoInfo(code){
+    if(code === 0 || code === 1) return { ico: '☀️', txt: '맑음', wet: false };
+    if(code === 2) return { ico: '⛅', txt: '구름조금', wet: false };
+    if(code === 3) return { ico: '☁️', txt: '흐림', wet: false };
+    if(code === 45 || code === 48) return { ico: '🌫️', txt: '안개', wet: false };
+    if((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return { ico: '🌧️', txt: '비', wet: true };
+    if((code >= 71 && code <= 77) || code === 85 || code === 86) return { ico: '❄️', txt: '눈', wet: true };
+    if(code >= 95) return { ico: '⛈️', txt: '뇌우', wet: true };
+    return { ico: '☁️', txt: '흐림', wet: false };
+  }
+
+  function isWetCode(code){
+    return (code >= 51 && code <= 67) || (code >= 71 && code <= 77) || (code >= 80 && code <= 86) || code >= 95;
+  }
+
+  fetch(url).then(function(r){ return r.json(); }).then(function(data){
+    if(!data || !data.daily || !data.daily.time) return;
+    var d = data.daily;
+    var h = data.hourly || {};
+    var now = new Date();
+    var nowKst = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+    var curHour = nowKst.getHours();
+
+    for(var i = 0; i < 4; i++){
+      var dateStr = d.time[i];
+      if(!dateStr) continue;
+      var parts = dateStr.split('-');
+      var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      var wd = dt.getDay();
+      var label = i === 0 ? '오늘(' + yoil[wd] + ')' : i === 1 ? '내일(' + yoil[wd] + ')' : i === 2 ? '모레(' + yoil[wd] + ')' : fullYoil[wd];
+
+      var code = d.weather_code[i];
+      var info = wmoInfo(code);
+      var tMin = Math.round(d.temperature_2m_min[i]);
+      var tMax = Math.round(d.temperature_2m_max[i]);
+      var popMax = d.precipitation_probability_max ? Math.round(d.precipitation_probability_max[i] || 0) : 0;
+
+      var sub = info.txt + (popMax > 0 ? ' ' + popMax + '%' : '');
+      var wet = info.wet || popMax >= 50;
+
+      if((i === 0 || i === 1) && wet && h.time && h.precipitation_probability){
+        var startH = null;
+        for(var j = 0; j < h.time.length; j++){
+          if(h.time[j].indexOf(dateStr) !== 0) continue;
+          var hr = Number(h.time[j].slice(11, 13));
+          if(i === 0 && hr < curHour) continue;
+          var hp = h.precipitation_probability[j] || 0;
+          var hc = h.weather_code ? h.weather_code[j] : 0;
+          if(hp >= 40 || isWetCode(hc)){
+            startH = hr;
+            break;
+          }
+        }
+        if(startH !== null){
+          sub = startH + '시~ ' + (info.wet ? info.txt : '비') + ' ' + popMax + '%';
+        }
+      }
+
+      var card = daysEl[i];
+      if(wet){ card.classList.add('is-rain'); } else { card.classList.remove('is-rain'); }
+      var dEl = card.querySelector('.wx-d');
+      var icoEl = card.querySelector('.wx-ico');
+      var tEl = card.querySelector('.wx-t');
+      var pEl = card.querySelector('.wx-p');
+      if(dEl) dEl.textContent = label;
+      if(icoEl) icoEl.textContent = info.ico;
+      if(tEl) tEl.textContent = tMin + '/' + tMax + '°';
+      if(pEl) pEl.textContent = sub;
+    }
+  }).catch(function(){});
+})();
+</script>
+<!-- ===== LIVE WEATHER SCRIPT END ===== -->
 </body>
 </html>
