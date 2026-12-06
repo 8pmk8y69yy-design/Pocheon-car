@@ -243,6 +243,9 @@
   .trk-srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
   .trk-chip{font-size:11px;font-weight:700;color:#3d536e;background:#eef3f9;border-radius:999px;padding:3px 9px}
   .trk-chip b{color:#0f2c4c;margin-left:3px}
+  .rk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .rk-item{display:flex;align-items:center;justify-content:space-between;background:#f5f8fc;border:1px solid #e6edf6;border-radius:10px;padding:8px 10px;font-size:11.5px;font-weight:700;color:#3d536e}
+  .rk-item b{color:#0f2c4c;font-weight:800}
   .r-box{
     background:#fff;border:1px solid #e8eef6;border-radius:14px;
     padding:11px 10px 10px;box-shadow:0 1px 3px rgba(16,40,70,.05);
@@ -791,7 +794,7 @@
           <span class="sc-stat"><span>이웃 <b>15</b></span><span>오늘 <b>3</b></span></span>
           <span class="ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
           <span class="nm">네이버 블로그</span>
-          <span class="sub">시공 후기 · 누적 83회</span>
+          <span class="sub">누적 83회 · 상위노출 -건</span>
         </a>
         <a class="sc" href="https://open.kakao.com/o/s8goxkZi" target="_blank" rel="noopener">
           <span class="go"><svg class="i"><use href="#i-arrow"/></svg></span>
@@ -824,6 +827,21 @@
           </div>
         </div>
         <div class="trk-srcs" id="trk-srcs"></div>
+      </div>
+
+      <div class="trk-card" id="rk-card" style="margin-top:10px">
+        <div class="trk-head">
+          <div class="trk-title">📍 네이버 플레이스 검색 순위</div>
+          <div class="trk-meta">09:30 · 19:30 갱신</div>
+        </div>
+        <div class="rk-grid">
+          <div class="rk-item"><span>포천 차유리</span><b>확인 대기</b></div>
+          <div class="rk-item"><span>포천자동차유리</span><b>확인 대기</b></div>
+          <div class="rk-item"><span>화물차유리</span><b>확인 대기</b></div>
+          <div class="rk-item"><span>중장비유리</span><b>확인 대기</b></div>
+          <div class="rk-item"><span>굴삭기유리</span><b>확인 대기</b></div>
+          <div class="rk-item"><span>자동차유리교환</span><b>확인 대기</b></div>
+        </div>
       </div>
     </section>
 
