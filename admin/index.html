@@ -594,10 +594,12 @@
 /* ===== VAT CALC STYLE END ===== */
   /* ---------------- 매출 가계부 ---------------- */
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
-  .lg-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .lg-field{margin-bottom:12px}
+  .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .lg-row2 > div{min-width:0}
+  .lg-field{margin-bottom:12px;min-width:0}
   .lg-label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px}
-  .lg-inp{width:100%;padding:10px 11px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;font-weight:600;color:var(--text);background:#f9fbfd;font-family:inherit;outline:none}
+  .lg-inp{display:block;width:100%;max-width:100%;min-width:0;height:42px;padding:0 11px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;font-weight:600;color:var(--text);background:#f9fbfd;font-family:inherit;outline:none;-webkit-appearance:none;appearance:none;box-sizing:border-box}
+  input[type="date"].lg-inp{line-height:40px}
   .lg-inp:focus{border-color:var(--navy);background:#fff}
   .lg-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
   .lg-chip{border:none;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;background:#eef2f7;color:var(--navy);cursor:pointer;transition:.15s}
@@ -621,7 +623,7 @@
   .lg-iright{text-align:right;white-space:nowrap}
   .lg-iamt{font-size:13px;font-weight:800;color:var(--navy)}
   .lg-ipay{font-size:11px;font-weight:700;color:var(--green)}
-  .lg-del{border:none;background:none;color:#9aa7b8;font-size:15px;cursor:pointer;padding:2px 4px;margin-left:4px}
+  .lg-del{border:1px solid #f5c2c7;background:#fff5f5;color:#c92a2a;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;cursor:pointer;margin-left:6px;vertical-align:middle}
   .lg-empty{font-size:12px;color:var(--muted);padding:6px 0;text-align:center}
   .lg-month-btn{width:100%;display:flex;justify-content:space-between;align-items:center;border:none;background:none;padding:0;font-size:13px;font-weight:800;color:var(--navy);cursor:pointer;text-align:left}
   .lg-month-body{display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
@@ -929,7 +931,8 @@
           <label class="lg-label" for="lg-work">작업내용 (여러 개 체크 · 직접 수정 가능)</label>
           <div class="lg-chips" id="lg-chips">
             <button type="button" class="lg-chip" data-work="전면유리 교환">전면유리</button>
-            <button type="button" class="lg-chip" data-work="측·후면유리 교환">측·후면</button>
+            <button type="button" class="lg-chip" data-work="측면유리 교환">측면유리</button>
+            <button type="button" class="lg-chip" data-work="후면유리 교환">후면유리</button>
             <button type="button" class="lg-chip" data-work="썬팅">썬팅</button>
             <button type="button" class="lg-chip" data-work="출장 탈부착">출장 탈부착</button>
           </div>
@@ -1903,7 +1906,7 @@
           + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(it.work) + '</div>'
           + '<div class="lg-isub">' + sub + '</div></div>'
           + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total)
-          + '<button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="대기 목록에서 제거">×</button></div>'
+          + '<button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button></div>'
           + '<div class="lg-ipay">' + esc(it.pay) + '</div></div></div>';
       }).join('');
     }
@@ -1949,9 +1952,25 @@
     var del = e.target.closest('.lg-del');
     if(!del) return;
     var id = del.getAttribute('data-id');
-    var pend = loadPending().filter(function(it){ return it.id !== id; });
-    savePending(pend);
+    var pend = loadPending();
+    var target = pend.filter(function(it){ return it.id === id; })[0];
+    savePending(pend.filter(function(it){ return it.id !== id; }));
     renderAll();
+
+    var dfd = new FormData();
+    dfd.append('entry.53060160', target ? target.date : todayStr());
+    dfd.append('entry.2006016725', target ? '[삭제] ' + target.car : '[삭제]');
+    dfd.append('entry.779608782', '삭제 요청');
+    dfd.append('entry.1109559956', '0');
+    dfd.append('entry.1213297268', '0');
+    dfd.append('entry.1611322140', '0');
+    dfd.append('entry.1609211574', '삭제');
+    dfd.append('entry.1353877318', 'DELETE:' + id);
+    fetch(FORM_URL, { method: 'POST', mode: 'no-cors', body: dfd }).catch(function(){});
+
+    msgEl.style.color = '#6b7c93';
+    msgEl.textContent = '삭제했어요. 저녁 마감 정리에서도 빠집니다.';
+    setTimeout(function(){ if(msgEl.textContent.indexOf('삭제했어요') >= 0) msgEl.textContent = ''; }, 3000);
   });
 
   saveBtn.addEventListener('click', function(){
@@ -1970,6 +1989,7 @@
     msgEl.style.color = '#6b7c93';
     msgEl.textContent = '구글 시트로 보내는 중...';
 
+    var entryId = 'lg_' + Date.now();
     var fd = new FormData();
     fd.append('entry.53060160', dt);
     fd.append('entry.2006016725', car);
@@ -1978,11 +1998,12 @@
     fd.append('entry.1213297268', String(t));
     fd.append('entry.1611322140', String(tot));
     fd.append('entry.1609211574', selectedPay);
+    fd.append('entry.1353877318', 'ID:' + entryId);
 
     fetch(FORM_URL, { method: 'POST', mode: 'no-cors', body: fd }).then(function(){
       var pend = loadPending();
       pend.push({
-        id: 'lg_' + Date.now(),
+        id: entryId,
         createdAt: new Date().toISOString(),
         date: dt, car: car, work: work,
         glass: g, tint: t, total: tot, pay: selectedPay
