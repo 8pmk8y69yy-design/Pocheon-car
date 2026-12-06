@@ -603,8 +603,8 @@
   .lg-row2 > div{min-width:0}
   .lg-field{margin-bottom:12px;min-width:0}
   .lg-label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px}
-  .lg-inp{display:block;width:100%;max-width:100%;min-width:0;height:44px;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-weight:600;line-height:normal;color:var(--text);background:#f9fbfd;font-family:inherit;outline:none;-webkit-appearance:none;appearance:none;box-sizing:border-box;-webkit-user-select:text;user-select:text;touch-action:manipulation;position:relative;z-index:2}
-  input[type="date"].lg-inp{line-height:24px}
+  .lg-inp{display:block;width:100%;max-width:100%;min-width:0;height:44px;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-weight:600;line-height:normal;color:var(--text);background:#f9fbfd;font-family:inherit;outline:none;box-sizing:border-box;-webkit-user-select:text;user-select:text;touch-action:manipulation;position:relative;z-index:2}
+  input[type="date"].lg-inp{-webkit-appearance:none;appearance:none;line-height:24px}
   .lg-inp:focus{border-color:var(--navy);background:#fff}
   .lg-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
   .lg-chip{border:none;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;background:#eef2f7;color:var(--navy);cursor:pointer;transition:.15s}
@@ -942,11 +942,11 @@
         <div class="lg-row2">
           <div class="lg-field">
             <label class="lg-label" for="lg-glass">유리 금액 (원)</label>
-            <input class="lg-inp" id="lg-glass" type="number" inputmode="numeric" placeholder="0">
+            <input class="lg-inp" id="lg-glass" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
           </div>
           <div class="lg-field">
             <label class="lg-label" for="lg-tint">썬팅 금액 (원)</label>
-            <input class="lg-inp" id="lg-tint" type="number" inputmode="numeric" placeholder="0">
+            <input class="lg-inp" id="lg-tint" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
           </div>
         </div>
         <div class="lg-tot">
