@@ -1902,7 +1902,8 @@
 
   var selectedPay = '카드';
   var vatOn = false;
-  var closedState = { month: curYM, lastClosedAt: '', closedItems: [] };
+  var LS_DEL_KEY = 'pc_ledger_deleted_v1';
+  var closedState = { month: curYM, lastClosedAt: '', closedItems: [], pendingItems: [] };
 
   function fmt(n){
     return (Number(n)||0).toLocaleString('ko-KR') + '원';
@@ -2180,9 +2181,16 @@
   function savePending(arr){
     try { localStorage.setItem(LS_KEY, JSON.stringify(arr)); } catch(e){}
   }
+  function loadDeleted(){
+    try { return JSON.parse(localStorage.getItem(LS_DEL_KEY) || '[]'); } catch(e){ return []; }
+  }
+  function saveDeleted(arr){
+    try { localStorage.setItem(LS_DEL_KEY, JSON.stringify(arr)); } catch(e){}
+  }
 
   function renderAll(){
     var pend = loadPending();
+    var delIds = loadDeleted();
     if(closedState.lastClosedAt){
       var filtered = pend.filter(function(it){
         return (it.createdAt || '') > closedState.lastClosedAt;
@@ -2192,12 +2200,18 @@
         savePending(pend);
       }
     }
+    var aiPend = Array.isArray(closedState.pendingItems) ? closedState.pendingItems.filter(function(it){
+      if(delIds.indexOf(it.id) >= 0) return false;
+      if(closedState.lastClosedAt && (it.createdAt || '') <= closedState.lastClosedAt) return false;
+      return !pend.some(function(p){ return p.id === it.id; });
+    }) : [];
+    var allPend = pend.concat(aiPend);
 
-    pendCntEl.textContent = pend.length + '건';
-    if(pend.length === 0){
+    pendCntEl.textContent = allPend.length + '건';
+    if(allPend.length === 0){
       pendListEl.innerHTML = '<div class="lg-empty">아직 마감 대기 중인 내역이 없어요.</div>';
     } else {
-      pendListEl.innerHTML = pend.slice().reverse().map(function(it){
+      pendListEl.innerHTML = allPend.slice().reverse().map(function(it){
         var sub = esc(it.date);
         if(it.glass || it.tint || it.trip){
           var parts = [];
@@ -2219,7 +2233,7 @@
     if(closedState.month === curYM && Array.isArray(closedState.closedItems)){
       monthItems = closedState.closedItems.slice();
     }
-    pend.forEach(function(it){
+    allPend.forEach(function(it){
       if((it.date || '').slice(0, 7) === curYM){
         monthItems.push(it);
       }
@@ -2231,10 +2245,11 @@
     var sumAll = 0, sumCard = 0, sumBank = 0, sumCash = 0;
     monthItems.forEach(function(it){
       var amt = Number(it.total) || 0;
+      var p = it.pay || '';
       sumAll += amt;
-      if(it.pay === '카드') sumCard += amt;
-      else if(it.pay === '계좌이체') sumBank += amt;
-      else if(it.pay === '현금') sumCash += amt;
+      if(p.indexOf('카드') === 0) sumCard += amt;
+      else if(p.indexOf('계좌이체') === 0) sumBank += amt;
+      else if(p.indexOf('현금') === 0) sumCash += amt;
     });
     sumTotalEl.textContent = fmt(sumAll);
     sumDetailEl.innerHTML = '카드 ' + fmt(sumCard) + '<br>이체 ' + fmt(sumBank) + ' · 현금 ' + fmt(sumCash);
@@ -2257,8 +2272,14 @@
     if(!del) return;
     var id = del.getAttribute('data-id');
     var pend = loadPending();
-    var target = pend.filter(function(it){ return it.id === id; })[0];
+    var aiPend = Array.isArray(closedState.pendingItems) ? closedState.pendingItems : [];
+    var target = pend.concat(aiPend).filter(function(it){ return it.id === id; })[0];
     savePending(pend.filter(function(it){ return it.id !== id; }));
+    var delIds = loadDeleted();
+    if(delIds.indexOf(id) < 0){
+      delIds.push(id);
+      saveDeleted(delIds);
+    }
     renderAll();
 
     var dfd = new FormData();
