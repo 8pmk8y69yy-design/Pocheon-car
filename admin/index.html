@@ -612,9 +612,13 @@
   .lg-tot{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:#f3f6fb;border:1px solid #d5e0ee;margin-bottom:12px}
   .lg-tot span{font-size:12px;font-weight:700;color:var(--muted)}
   .lg-tot strong{font-size:16px;font-weight:800;color:var(--navy)}
-  .lg-pays{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .lg-pay{padding:10px 6px;border-radius:10px;border:1.5px solid var(--line);background:#f9fbfd;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;text-align:center}
+  .lg-pays{display:grid;grid-template-columns:1fr 1.12fr 1fr 1.25fr;gap:6px}
+  .lg-pay,.lg-vat-btn{padding:10px 4px;border-radius:10px;border:1.5px solid var(--line);background:#f9fbfd;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;text-align:center;white-space:nowrap}
   .lg-pay.is-on{background:#fffbeb;border-color:var(--yellow);color:var(--navy);box-shadow:0 0 0 1px var(--yellow) inset}
+  .lg-vat-btn.is-on{background:#0f2c4c;border-color:#0f2c4c;color:var(--yellow)}
+  .lg-date-wrap{position:relative;display:flex;align-items:center;height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:#f9fbfd;box-sizing:border-box}
+  .lg-date-txt{font-size:16px;font-weight:600;color:var(--text);letter-spacing:-.02em}
+  .lg-date-native{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:none}
   .lg-save{width:100%;padding:13px;border:none;border-radius:12px;background:var(--navy);color:var(--yellow);font-size:15px;font-weight:800;cursor:pointer;margin-top:4px}
   .lg-save:disabled{opacity:.6;cursor:wait}
   .lg-msg{margin-top:8px;font-size:12px;font-weight:700;text-align:center;min-height:18px;color:var(--green)}
@@ -921,7 +925,10 @@
         <div class="lg-row2">
           <div class="lg-field">
             <label class="lg-label" for="lg-date">날짜</label>
-            <input class="lg-inp" id="lg-date" type="date">
+            <div class="lg-date-wrap">
+              <span class="lg-date-txt" id="lg-date-txt"></span>
+              <input class="lg-date-native" id="lg-date" type="date">
+            </div>
           </div>
           <div class="lg-field">
             <label class="lg-label" for="lg-car">차량</label>
@@ -955,15 +962,16 @@
           </div>
         </div>
         <div class="lg-tot">
-          <span>합계 (유리 + 썬팅 + 출장)</span>
+          <span id="lg-total-label">합계 (유리 + 썬팅 + 출장)</span>
           <strong id="lg-total">0원</strong>
         </div>
         <div class="lg-field">
-          <span class="lg-label">결제수단</span>
+          <span class="lg-label">결제수단 · 부가세</span>
           <div class="lg-pays" id="lg-pays">
             <button type="button" class="lg-pay is-on" data-pay="카드">💳 카드</button>
-            <button type="button" class="lg-pay" data-pay="계좌이체">🏦 계좌이체</button>
+            <button type="button" class="lg-pay" data-pay="계좌이체">🏦 이체</button>
             <button type="button" class="lg-pay" data-pay="현금">💵 현금</button>
+            <button type="button" class="lg-vat-btn" id="lg-vat-btn" aria-pressed="false">+ 부가세10%</button>
           </div>
         </div>
         <button type="button" class="lg-save" id="lg-save">구글 시트에 저장하기</button>
@@ -1806,12 +1814,15 @@
   }
 
   var dateEl = document.getElementById('lg-date');
+  var dateTxtEl = document.getElementById('lg-date-txt');
   var carEl = document.getElementById('lg-car');
   var workEl = document.getElementById('lg-work');
   var glassEl = document.getElementById('lg-glass');
   var tintEl = document.getElementById('lg-tint');
   var tripEl = document.getElementById('lg-trip');
   var totalEl = document.getElementById('lg-total');
+  var totalLabelEl = document.getElementById('lg-total-label');
+  var vatBtn = document.getElementById('lg-vat-btn');
   var saveBtn = document.getElementById('lg-save');
   var msgEl = document.getElementById('lg-msg');
   var chipsWrap = document.getElementById('lg-chips');
@@ -1836,10 +1847,15 @@
     return y + '-' + m + '-' + day;
   }
   dateEl.value = todayStr();
+  if(dateTxtEl) dateTxtEl.textContent = dateEl.value;
+  dateEl.addEventListener('change', function(){
+    if(dateTxtEl) dateTxtEl.textContent = dateEl.value || todayStr();
+  });
   var curYM = todayStr().slice(0, 7);
   monthTitleEl.textContent = '이번 달 작업 (' + (new Date().getMonth()+1) + '월)';
 
   var selectedPay = '카드';
+  var vatOn = false;
   var closedState = { month: curYM, lastClosedAt: '', closedItems: [] };
 
   function fmt(n){
@@ -1861,11 +1877,22 @@
     var g = numVal(glassEl);
     var t = numVal(tintEl);
     var tr = numVal(tripEl);
-    totalEl.textContent = fmt(g + t + tr);
+    var base = g + t + tr;
+    var tot = vatOn ? Math.round(base * 1.1) : base;
+    totalEl.textContent = fmt(tot);
+    if(totalLabelEl) totalLabelEl.textContent = vatOn ? '합계 (부가세 10% 포함)' : '합계 (유리 + 썬팅 + 출장)';
   }
   glassEl.addEventListener('input', updateTotal);
   tintEl.addEventListener('input', updateTotal);
   if(tripEl) tripEl.addEventListener('input', updateTotal);
+  if(vatBtn){
+    vatBtn.addEventListener('click', function(){
+      vatOn = !vatOn;
+      vatBtn.classList.toggle('is-on', vatOn);
+      vatBtn.setAttribute('aria-pressed', vatOn ? 'true' : 'false');
+      updateTotal();
+    });
+  }
 
   chipsWrap.addEventListener('click', function(e){
     var btn = e.target.closest('.lg-chip');
@@ -2002,9 +2029,12 @@
     var car = (carEl.value || '').trim();
     var work = (workEl.value || '').trim();
     var g = numVal(glassEl);
+    var g = numVal(glassEl);
     var t = numVal(tintEl);
     var tr = numVal(tripEl);
-    var tot = g + t + tr;
+    var base = g + t + tr;
+    var tot = vatOn ? Math.round(base * 1.1) : base;
+    var payLabel = vatOn ? selectedPay + '(부가세)' : selectedPay;
 
     if(!car){ msgEl.style.color = '#d93025'; msgEl.textContent = '차량을 입력해 주세요.'; carEl.focus(); return; }
     if(!work){ msgEl.style.color = '#d93025'; msgEl.textContent = '작업내용을 선택하거나 입력해 주세요.'; workEl.focus(); return; }
@@ -2022,7 +2052,7 @@
     fd.append('entry.1109559956', String(g));
     fd.append('entry.1213297268', String(t));
     fd.append('entry.1611322140', String(tot));
-    fd.append('entry.1609211574', selectedPay);
+    fd.append('entry.1609211574', payLabel);
     fd.append('entry.1353877318', 'ID:' + entryId);
     fd.append('entry.696182216', String(tr));
 
@@ -2032,7 +2062,7 @@
         id: entryId,
         createdAt: new Date().toISOString(),
         date: dt, car: car, work: work,
-        glass: g, tint: t, trip: tr, total: tot, pay: selectedPay
+        glass: g, tint: t, trip: tr, vat: vatOn, total: tot, pay: payLabel
       });
       savePending(pend);
 
@@ -2041,6 +2071,8 @@
       glassEl.value = '';
       tintEl.value = '';
       if(tripEl) tripEl.value = '';
+      vatOn = false;
+      if(vatBtn){ vatBtn.classList.remove('is-on'); vatBtn.setAttribute('aria-pressed', 'false'); }
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
       updateTotal();
       renderAll();
