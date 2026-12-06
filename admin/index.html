@@ -227,6 +227,22 @@
 
   /* ---------------- 2. 이번 주 실제 반응 ---------------- */
   .reach{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .trk-card{background:#fff;border:1px solid #e3eaf3;border-radius:16px;padding:13px 14px;box-shadow:0 3px 12px rgba(15,44,76,.05)}
+  .trk-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+  .trk-title{font-size:12.5px;font-weight:800;color:#0f2c4c;display:flex;align-items:center;gap:6px}
+  .trk-dot{width:7px;height:7px;border-radius:50%;background:#1f9d63;display:inline-block}
+  .trk-meta{font-size:10.5px;font-weight:700;color:#8fa0b5;display:flex;align-items:center;gap:6px}
+  .trk-ref{border:1px solid #dbe4f0;background:#f5f8fc;color:#4a617d;border-radius:7px;padding:2px 7px;font-size:10.5px;font-weight:700;cursor:pointer}
+  .trk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .trk-box{background:#f5f8fc;border:1px solid #e6edf6;border-radius:11px;padding:9px 8px;text-align:center}
+  .trk-box.is-hi{background:#0f2c4c;border-color:#0f2c4c;color:#fff}
+  .trk-l{font-size:10.5px;font-weight:700;color:#7a8da5}
+  .trk-box.is-hi .trk-l{color:#cbd8e8}
+  .trk-v{font-size:17px;font-weight:900;color:#0f2c4c;margin-top:2px}
+  .trk-box.is-hi .trk-v{color:#ffd13b}
+  .trk-srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .trk-chip{font-size:11px;font-weight:700;color:#3d536e;background:#eef3f9;border-radius:999px;padding:3px 9px}
+  .trk-chip b{color:#0f2c4c;margin-left:3px}
   .r-box{
     background:#fff;border:1px solid #e8eef6;border-radius:14px;
     padding:11px 10px 10px;box-shadow:0 1px 3px rgba(16,40,70,.05);
@@ -784,6 +800,31 @@
           <span class="nm">카카오 오픈채팅</span>
           <span class="sub">문의 응대</span>
         </a>
+      </div>
+
+      <div class="trk-card" id="trk-card" style="margin-top:10px">
+        <div class="trk-head">
+          <div class="trk-title"><span class="trk-dot"></span>실시간 플레이스 유입 클릭</div>
+          <div class="trk-meta">
+            <span id="trk-time">불러오는 중...</span>
+            <button type="button" class="trk-ref" id="trk-ref">새로고침</button>
+          </div>
+        </div>
+        <div class="trk-grid">
+          <div class="trk-box is-hi">
+            <div class="trk-l">오늘 클릭</div>
+            <div class="trk-v" id="trk-today">-</div>
+          </div>
+          <div class="trk-box">
+            <div class="trk-l">이번 달</div>
+            <div class="trk-v" id="trk-month">-</div>
+          </div>
+          <div class="trk-box">
+            <div class="trk-l">전체 누적</div>
+            <div class="trk-v" id="trk-total">-</div>
+          </div>
+        </div>
+        <div class="trk-srcs" id="trk-srcs"></div>
       </div>
     </section>
 
@@ -2296,5 +2337,58 @@
 })();
 </script>
 <!-- ===== SALES LEDGER SCRIPT END ===== -->
+
+<!-- ===== PLACE CLICK TRACKER SCRIPT START ===== -->
+<script>
+(function(){
+  var STATS_URL = 'https://script.google.com/macros/s/AKfycbw4jUMYQ49mIwXCP_iU422ZJlptkqjlqxkYlnfyJ2F5ntIV4uH_6J9H0N8rbXbNwWcO/exec?mode=stats';
+  var todayEl = document.getElementById('trk-today');
+  var monthEl = document.getElementById('trk-month');
+  var totalEl = document.getElementById('trk-total');
+  var srcsEl = document.getElementById('trk-srcs');
+  var timeEl = document.getElementById('trk-time');
+  var refBtn = document.getElementById('trk-ref');
+  var SRC_NAMES = {
+    insta_bio: '인스타 프로필',
+    insta_story: '인스타 스토리',
+    daangn: '당근',
+    direct: '직접 접속'
+  };
+
+  function loadStats(){
+    if(!todayEl) return;
+    if(timeEl) timeEl.textContent = '불러오는 중...';
+    fetch(STATS_URL + '&t=' + Date.now(), { redirect: 'follow' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        todayEl.textContent = (d.today || 0) + '회';
+        monthEl.textContent = (d.month || 0) + '회';
+        totalEl.textContent = (d.total || 0) + '회';
+        if(timeEl && d.updatedAt){
+          timeEl.textContent = d.updatedAt.slice(11, 16) + ' 기준';
+        }
+        if(srcsEl){
+          var by = d.bySrc || {};
+          var keys = Object.keys(by);
+          if(keys.length === 0){
+            srcsEl.innerHTML = '<span class="trk-chip">아직 클릭 기록이 없어요</span>';
+          } else {
+            srcsEl.innerHTML = keys.map(function(k){
+              var label = SRC_NAMES[k] || k;
+              return '<span class="trk-chip">' + label + '<b>' + by[k] + '</b></span>';
+            }).join('');
+          }
+        }
+      })
+      .catch(function(){
+        if(timeEl) timeEl.textContent = '연결 확인 필요';
+      });
+  }
+
+  if(refBtn) refBtn.addEventListener('click', loadStats);
+  loadStats();
+})();
+</script>
+<!-- ===== PLACE CLICK TRACKER SCRIPT END ===== -->
 </body>
 </html>
