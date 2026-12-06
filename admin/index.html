@@ -649,33 +649,33 @@
 
   <main>
 
-    <!-- ============ 포천 일동 4일 날씨 ============ -->
+    <!-- ============ 포천시 4일 날씨 ============ -->
     <div class="wx-wrap">
-      <a class="wx-bar" href="https://m.search.naver.com/search.naver?query=%EA%B2%BD%EA%B8%B0%EB%8F%84+%ED%8F%AC%EC%B2%9C%EC%8B%9C+%EC%9D%BC%EB%8F%99%EB%A9%B4+%EB%82%A0%EC%94%A8" target="_blank" rel="noopener">
+      <a class="wx-bar" href="https://m.search.naver.com/search.naver?query=%EA%B2%BD%EA%B8%B0%EB%8F%84+%ED%8F%AC%EC%B2%9C%EC%8B%9C+%EB%82%A0%EC%94%A8" target="_blank" rel="noopener">
         <div class="wx-day is-rain">
           <div class="wx-d">오늘(일)</div>
           <div class="wx-mid"><span class="wx-ico">🌧️</span><span class="wx-t">9/11°</span></div>
-          <div class="wx-p">23시~ 비 98%</div>
+          <div class="wx-p">23시~ 비 99%</div>
         </div>
         <div class="wx-day is-rain">
           <div class="wx-d">내일(월)</div>
-          <div class="wx-mid"><span class="wx-ico">🌧️</span><span class="wx-t">7/10°</span></div>
+          <div class="wx-mid"><span class="wx-ico">🌧️</span><span class="wx-t">7/11°</span></div>
           <div class="wx-p">비 98%</div>
         </div>
         <div class="wx-day is-rain">
           <div class="wx-d">모레(화)</div>
-          <div class="wx-mid"><span class="wx-ico">🌧️</span><span class="wx-t">5/7°</span></div>
+          <div class="wx-mid"><span class="wx-ico">🌧️</span><span class="wx-t">6/8°</span></div>
           <div class="wx-p">비 98%</div>
         </div>
         <div class="wx-day is-rain">
           <div class="wx-d">수요일</div>
-          <div class="wx-mid"><span class="wx-ico">🌧️</span><span class="wx-t">3/7°</span></div>
-          <div class="wx-p">비 93%</div>
+          <div class="wx-mid"><span class="wx-ico">🌧️</span><span class="wx-t">4/7°</span></div>
+          <div class="wx-p">비 94%</div>
         </div>
       </a>
       <div class="wx-foot">
         <span>눌러서 시간별 예보 보기 ↗</span>
-        <span>포천 일동 · <a href="https://developer.apple.com/weatherkit/data-source-attribution/" target="_blank" rel="noopener">&#xF8FF; Weather</a></span>
+        <span>포천시 · <a href="https://developer.apple.com/weatherkit/data-source-attribution/" target="_blank" rel="noopener">&#xF8FF; Weather</a></span>
       </div>
     </div>
 
@@ -1535,7 +1535,7 @@
 <!-- ===== LIVE WEATHER SCRIPT START ===== -->
 <script>
 (function(){
-  var url = 'https://api.open-meteo.com/v1/forecast?latitude=37.969464&longitude=127.329704&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,weather_code&timezone=Asia%2FSeoul&forecast_days=4';
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=37.8949&longitude=127.2003&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability,weather_code&timezone=Asia%2FSeoul&forecast_days=4';
   var daysEl = document.querySelectorAll('.wx-bar .wx-day');
   if(!daysEl || daysEl.length < 4) return;
 
