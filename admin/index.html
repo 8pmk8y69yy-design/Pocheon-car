@@ -795,9 +795,9 @@
               <span class="ci"><svg class="i"><use href="#i-doc"/></svg></span>
               <div class="ct">
                 <div class="cl">계좌번호</div>
-                <div class="cv">국민은행 21780104203769 (엄서훈)</div>
+                <div class="cv">국민은행 217-801-04-203769 (엄서훈)</div>
               </div>
-              <button class="copy-btn" data-copy="국민은행 : 21780104203769&#10;엄서훈 (포천차유리) 입니다&#10;감사합니다" data-label="계좌번호">복사</button>
+              <button class="copy-btn" data-copy="국민은행  엄서훈(포천차유리)&#10;217-801-04-203769 입니다&#10;감사합니다" data-label="계좌번호">복사</button>
             </div>
             <div class="copy-row">
               <span class="ci"><svg class="i"><use href="#i-pin"/></svg></span>
@@ -988,8 +988,8 @@
 
 총 합계금액: 0원
 
-국민은행 (엄서훈)(포천차유리)
-21780104203769 입니다
+국민은행  엄서훈(포천차유리)
+217-801-04-203769 입니다
 감사합니다</textarea>
         <button type="button" class="vat-send" id="lg-quote-copy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
@@ -1821,8 +1821,8 @@
     if(vatOn) lines.push('부가세(10%): ' + fmt(vatAmt));
     lines.push('총 합계금액: ' + fmt(tot));
     lines.push('');
-    lines.push('국민은행 (엄서훈)(포천차유리)');
-    lines.push('21780104203769 입니다');
+    lines.push('국민은행  엄서훈(포천차유리)');
+    lines.push('217-801-04-203769 입니다');
     lines.push('감사합니다');
     return lines.join('\n');
   }
@@ -1881,7 +1881,7 @@
   }
   if(quoteAcctBtn){
     quoteAcctBtn.addEventListener('click', function(){
-      copyText('국민은행 (엄서훈)(포천차유리)\n21780104203769 입니다', '계좌번호 복사 완료!');
+      copyText('국민은행  엄서훈(포천차유리)\n217-801-04-203769 입니다\n감사합니다', '계좌번호 복사 완료!');
     });
   }
   if(quoteDefBtn){
