@@ -1106,6 +1106,20 @@
         </button>
       </div>
 
+      <div class="vat-quote" style="margin-top:10px">
+        <div class="vat-quote-head">
+          <span class="vat-dot" aria-hidden="true" style="background:#10b981"></span>
+          <h3>출고 안내 + 리뷰 부탁 복사</h3>
+          <button type="button" class="vat-default" id="lg-out-tint" title="썬팅 안내 줄 포함/제외">썬팅 포함</button>
+          <button type="button" class="vat-acct" id="lg-out-link">리뷰 링크만</button>
+        </div>
+        <textarea class="vat-preview" id="lg-out-preview" rows="8" aria-label="출고 안내 및 리뷰 부탁 문구 (직접 수정 가능)" spellcheck="false"></textarea>
+        <button type="button" class="vat-send" id="lg-out-copy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
+          <span>출고 안내 + 리뷰 문구 복사하기</span>
+        </button>
+      </div>
+
       <div class="lg-subcard">
         <button type="button" class="lg-month-btn" id="lg-pend-toggle" aria-expanded="true">
           <span>방금 저장한 내역 (저녁 마감 대기)</span>
@@ -2006,6 +2020,67 @@
     quoteDefBtn.addEventListener('click', function(){ updateQuotePreview(true); });
   }
 
+  var outEl = document.getElementById('lg-out-preview');
+  var outCopyBtn = document.getElementById('lg-out-copy');
+  var outLinkBtn = document.getElementById('lg-out-link');
+  var outTintBtn = document.getElementById('lg-out-tint');
+  var outTintOn = false;
+  var outEdited = false;
+  function hasTintWork(){
+    var w = (workEl && workEl.value) ? workEl.value : '';
+    var t = numVal(tintEl);
+    return t > 0 || w.indexOf('썬팅') !== -1;
+  }
+  function buildOutText(){
+    var lines = [
+      '오늘 시공 맡겨 주셔서 감사합니다. 포천차유리입니다.',
+      '',
+      '[출고 후 주의사항]',
+      '• 고정 테이프는 내일(24시간 뒤) 천천히 떼어 주세요.',
+      '• 실리콘이 완전히 굳기 전(2~3일)에는 자동·고압 세차, 문 세게 닫기, 창문을 연 고속주행(공기압으로 유리가 밀릴 수 있음)을 피해 주세요.'
+    ];
+    if(outTintOn){
+      lines.push('• 썬팅 함께 하신 경우 2~3일간 창문을 내리지 말아 주세요.');
+    }
+    lines.push('');
+    lines.push('사용하시면서 불편한 점 있으시면 편하게 연락 주세요.');
+    lines.push('☎ 0507-1449-2844');
+    lines.push('');
+    lines.push('작업 만족하셨다면 짧은 리뷰 한 줄 부탁드립니다.');
+    lines.push('▶ https://naver.me/5Ol2CpOj');
+    return lines.join('\n');
+  }
+  function updateOutPreview(force){
+    if(!outEl) return;
+    if(force) outEdited = false;
+    if(outTintBtn){
+      outTintBtn.textContent = outTintOn ? '썬팅 포함 ON' : '썬팅 제외';
+      outTintBtn.style.background = outTintOn ? '#ecfdf5' : '';
+      outTintBtn.style.color = outTintOn ? '#047857' : '';
+    }
+    if(!outEdited) outEl.value = buildOutText();
+  }
+  if(outEl){
+    outEl.addEventListener('input', function(){ outEdited = true; });
+    updateOutPreview(true);
+  }
+  if(outTintBtn){
+    outTintBtn.addEventListener('click', function(){
+      outTintOn = !outTintOn;
+      updateOutPreview(true);
+    });
+  }
+  if(outCopyBtn){
+    outCopyBtn.addEventListener('click', function(){
+      copyText(outEl ? outEl.value : buildOutText(), '출고 안내 + 리뷰 문구 복사 완료!');
+    });
+  }
+  if(outLinkBtn){
+    outLinkBtn.addEventListener('click', function(){
+      copyText('https://naver.me/5Ol2CpOj', '플레이스 리뷰 링크 복사 완료!');
+    });
+  }
+
   function updateTotal(){
     var g = numVal(glassEl);
     var t = numVal(tintEl);
@@ -2015,6 +2090,11 @@
     totalEl.textContent = fmt(tot);
     if(totalLabelEl) totalLabelEl.textContent = vatOn ? '합계 (부가세 10% 포함)' : '합계 (유리 + 썬팅 + 출장)';
     updateQuotePreview(false);
+    var autoTint = hasTintWork();
+    if(autoTint !== outTintOn){
+      outTintOn = autoTint;
+      updateOutPreview(false);
+    }
   }
   glassEl.addEventListener('input', updateTotal);
   tintEl.addEventListener('input', updateTotal);
