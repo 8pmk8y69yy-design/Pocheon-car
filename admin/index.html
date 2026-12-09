@@ -172,6 +172,38 @@
   }
   .sc-stat span b{color:#4a6f96;font-weight:900}
   .sc-dt{font-size:8px;font-weight:700;color:#b0becf;margin-top:2px}
+
+  /* 메모장 카드 */
+  .memo-card{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:11px 13px;margin-top:12px;box-shadow:0 2px 8px rgba(15,44,76,.04)}
+  .memo-card.is-closed .memo-body{display:none}
+  .memo-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .memo-title{font-size:12.5px;font-weight:800;color:#0f2c4c;display:flex;align-items:center;gap:6px}
+  .memo-cnt{font-size:11px;font-weight:700;color:#627892;margin-left:2px}
+  .memo-body{margin-top:9px}
+  .memo-form{display:flex;gap:6px}
+  .memo-inp{
+    flex:1;min-width:0;border:1px solid #dbe4f0;border-radius:9px;
+    padding:8px 10px;font-size:12px;font-family:inherit;color:#0f2c4c;
+    background:#f8fafd;outline:none;
+  }
+  .memo-inp:focus{border-color:#0f2c4c;background:#fff}
+  .memo-add{
+    flex-shrink:0;border:0;border-radius:9px;background:#0f2c4c;color:#ffd200;
+    font-size:12px;font-weight:800;padding:0 13px;cursor:pointer;
+  }
+  .memo-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+  .memo-item{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+    background:#f6f9fd;border:1px solid #e8eef6;border-radius:9px;padding:7px 9px;
+    font-size:12px;color:#1b3554;line-height:1.4;word-break:break-word;
+  }
+  .memo-txt{flex:1;min-width:0;white-space:pre-wrap}
+  .memo-del{
+    flex-shrink:0;border:0;background:transparent;color:#93a3b8;
+    font-size:14px;font-weight:700;line-height:1;padding:2px 4px;cursor:pointer;
+  }
+  .memo-del:active{color:#d93838}
+  .memo-empty{font-size:11px;color:#9aabbf;text-align:center;padding:8px 0 2px}
   .ic-place{background:#e8f7ec;color:#17915a}
   .ic-insta{background:#ffe9f1;color:#d6396c}
   .ic-blog{background:#e7f6f1;color:#0c9d7a}
@@ -798,7 +830,7 @@
         <a class="sc" href="https://blog.naver.com/dja980" target="_blank" rel="noopener">
           <span class="ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
           <span class="nm">블로그</span>
-          <span class="sub">상위노출 6건</span>
+          <span class="sc-stat"><span>상위노출 <b>6건</b></span><span>오늘 방문 <b>1</b></span></span>
           <span class="sc-dt">최근 12/08</span>
         </a>
         <a class="sc" href="https://open.kakao.com/o/s8goxkZi" target="_blank" rel="noopener">
@@ -809,6 +841,22 @@
       </div>
 
     </section>
+
+    <!-- ============ 메모장 ============ -->
+    <div class="memo-card" id="memo-card">
+      <div class="memo-head">
+        <div class="memo-title">📝 메모장<span class="memo-cnt" id="memo-cnt">0건</span></div>
+        <button type="button" class="trk-fold" data-card-fold="memo-card" aria-expanded="true">▴ 접기</button>
+      </div>
+      <div class="memo-body">
+        <form class="memo-form" id="memo-form">
+          <input type="text" class="memo-inp" id="memo-inp" placeholder="메모 입력 후 추가..." maxlength="200" autocomplete="off">
+          <button type="submit" class="memo-add">추가</button>
+        </form>
+        <ul class="memo-list" id="memo-list"></ul>
+        <div class="memo-empty" id="memo-empty">저장된 메모가 없습니다</div>
+      </div>
+    </div>
 
     <!-- ============ 2. 자주 쓰는 정보 (접기/더보기) ============ -->
     <section class="fold is-closed" data-fold>
@@ -2422,5 +2470,66 @@
 })();
 </script>
 <!-- ===== PLACE CLICK TRACKER SCRIPT END ===== -->
+<!-- ===== MEMO PAD SCRIPT START ===== -->
+<script>
+(function(){
+  var KEY = 'pocheon_admin_memos_v1';
+  var form = document.getElementById('memo-form');
+  var inp = document.getElementById('memo-inp');
+  var listEl = document.getElementById('memo-list');
+  var emptyEl = document.getElementById('memo-empty');
+  var cntEl = document.getElementById('memo-cnt');
+  if(!form || !inp || !listEl) return;
+
+  function load(){
+    try{ return JSON.parse(localStorage.getItem(KEY) || '[]'); }
+    catch(e){ return []; }
+  }
+  function save(arr){
+    try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){}
+  }
+  function render(){
+    var arr = load();
+    if(cntEl) cntEl.textContent = arr.length + '건';
+    if(emptyEl) emptyEl.style.display = arr.length ? 'none' : 'block';
+    listEl.innerHTML = '';
+    arr.forEach(function(item, idx){
+      var li = document.createElement('li');
+      li.className = 'memo-item';
+      var span = document.createElement('span');
+      span.className = 'memo-txt';
+      span.textContent = item.text;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'memo-del';
+      btn.setAttribute('aria-label', '삭제');
+      btn.textContent = '×';
+      btn.addEventListener('click', function(){
+        var cur = load();
+        cur.splice(idx, 1);
+        save(cur);
+        render();
+      });
+      li.appendChild(span);
+      li.appendChild(btn);
+      listEl.appendChild(li);
+    });
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var v = (inp.value || '').trim();
+    if(!v) return;
+    var arr = load();
+    arr.unshift({ text: v, at: Date.now() });
+    save(arr);
+    inp.value = '';
+    render();
+  });
+
+  render();
+})();
+</script>
+<!-- ===== MEMO PAD SCRIPT END ===== -->
 </body>
 </html>
