@@ -1026,9 +1026,9 @@
         <div class="lg-field">
           <label class="lg-label" for="lg-work">작업내용 (여러 개 체크 · 직접 수정 가능)</label>
           <div class="lg-chips" id="lg-chips">
-            <button type="button" class="lg-chip" data-work="전면유리 교환" id="lg-front-chip">전면유리</button>
-            <button type="button" class="lg-chip" data-work="측면유리 교환" id="lg-side-chip">측면유리</button>
-            <button type="button" class="lg-chip" data-work="후면유리 교환" id="lg-rear-chip">후면유리</button>
+            <button type="button" class="lg-chip" data-work="전면유리" id="lg-front-chip">전면유리</button>
+            <button type="button" class="lg-chip" data-work="측면유리" id="lg-side-chip">측면유리</button>
+            <button type="button" class="lg-chip" data-work="후면유리" id="lg-rear-chip">후면유리</button>
             <button type="button" class="lg-chip" data-work="썬팅" id="lg-tint-chip">썬팅</button>
             <button type="button" class="lg-chip" data-work="출장">출장</button>
             <button type="button" class="lg-chip" data-work="탈부착">탈부착</button>
@@ -2713,11 +2713,11 @@
     if(rearOpts) rearOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ rOpts.push(b.getAttribute('data-opt')); });
     var saveWork = work;
     if(fOpts.length > 0){
-      if(saveWork.indexOf('전면유리 교환') >= 0) saveWork = saveWork.replace('전면유리 교환', '전면유리 교환(' + fOpts.join('·') + ')');
+      if(saveWork.indexOf('전면유리') >= 0) saveWork = saveWork.replace('전면유리', '전면유리(' + fOpts.join('·') + ')');
       else saveWork += ' [전면: ' + fOpts.join('·') + ']';
     }
     if(rOpts.length > 0){
-      if(saveWork.indexOf('후면유리 교환') >= 0) saveWork = saveWork.replace('후면유리 교환', '후면유리 교환(' + rOpts.join('·') + ')');
+      if(saveWork.indexOf('후면유리') >= 0) saveWork = saveWork.replace('후면유리', '후면유리(' + rOpts.join('·') + ')');
       else saveWork += ' [후면: ' + rOpts.join('·') + ']';
     }
     var wsChipSave = document.getElementById('lg-ws-chip');
