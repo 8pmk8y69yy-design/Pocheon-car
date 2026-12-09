@@ -204,6 +204,7 @@
   }
   .memo-del:active{color:#d93838}
   .memo-empty{font-size:11px;color:#9aabbf;text-align:center;padding:8px 0 2px}
+  .memo-sync{font-size:10.5px;font-weight:600;color:#627892;margin-top:7px;text-align:right;letter-spacing:-.2px}
 
   .shortcuts{margin-top:10px}
   .info-card{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:10px 12px;margin-top:8px !important;box-shadow:0 2px 8px rgba(15,44,76,.04)}
@@ -913,6 +914,7 @@
         </form>
         <ul class="memo-list" id="memo-list"></ul>
         <div class="memo-empty" id="memo-empty">저장된 메모가 없습니다</div>
+        <div class="memo-sync" id="memo-sync"></div>
       </div>
     </div>
 
@@ -2818,27 +2820,108 @@
 <!-- ===== MEMO PAD SCRIPT START ===== -->
 <script>
 (function(){
-  var KEY = 'pocheon_admin_memos_v1';
+  // 메모는 폰(localStorage) + 구글 설문(응답 보관) + admin/memos.json 세 곳에 남긴다.
+  // 페이지가 새로 배포되거나 인앱 브라우저 캐시가 지워져도 memos.json에서 다시 불러온다.
+  var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfh402_F9blK1B7JtRe81zPSYbuaI-nN2ANp9fI2T7n7TCO3w/formResponse';
+  var E_ACT = 'entry.870925923';   // 구분(추가/삭제)
+  var E_ID = 'entry.956834861';    // 번호
+  var E_TXT = 'entry.639609122';   // 메모
+  var MEMOS_URL = './memos.json';
+  var RETRY_MS = 15 * 60 * 1000;
+
+  var K_OPS = 'pocheon_admin_memos_v2_ops';     // 아직 구글에 반영 안 된 변경
+  var K_OLD = 'pocheon_admin_memos_v1';         // 예전 방식(텍스트만 저장)
+  var K_CACHE = 'pocheon_admin_memos_v2_cache'; // 마지막으로 받아 둔 서버 목록
+
   var form = document.getElementById('memo-form');
   var inp = document.getElementById('memo-inp');
   var listEl = document.getElementById('memo-list');
   var emptyEl = document.getElementById('memo-empty');
   var cntEl = document.getElementById('memo-cnt');
+  var syncEl = document.getElementById('memo-sync');
   if(!form || !inp || !listEl) return;
 
-  function load(){
-    try{ return JSON.parse(localStorage.getItem(KEY) || '[]'); }
-    catch(e){ return []; }
+  var remoteMemos = [];
+  var remoteDel = [];
+  var remoteFresh = false;
+
+  function rd(k, fb){
+    try{
+      var v = JSON.parse(localStorage.getItem(k) || 'null');
+      return (v === null || v === undefined) ? fb : v;
+    }catch(e){ return fb; }
   }
-  function save(arr){
-    try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){}
+  function wr(k, v){
+    try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){}
   }
+  function loadOps(){ var a = rd(K_OPS, []); return Array.isArray(a) ? a : []; }
+  function saveOps(a){ wr(K_OPS, a); }
+  function uid(){ return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function iso(){ return new Date().toISOString(); }
+
+  // 옛 버전에 저장돼 있던 메모를 새 형식으로 옮겨 한 번 올린다
+  (function migrate(){
+    var old = rd(K_OLD, null);
+    if(!Array.isArray(old) || !old.length) return;
+    var ops = loadOps();
+    old.forEach(function(it){
+      if(!it || !it.text) return;
+      var at = '';
+      try{ at = it.at ? new Date(it.at).toISOString() : iso(); }catch(e){ at = iso(); }
+      ops.push({ type:'add', id: uid(), text: String(it.text), at: at, sentAt: '' });
+    });
+    saveOps(ops);
+    try{ localStorage.removeItem(K_OLD); }catch(e){}
+  })();
+
+  function mergedList(){
+    var map = {}, del = {}, i, m;
+    for(i = 0; i < remoteMemos.length; i++){
+      m = remoteMemos[i];
+      if(!m || !m.id) continue;
+      map[m.id] = { id: m.id, text: String(m.text || ''), at: m.at || '' };
+    }
+    for(i = 0; i < remoteDel.length; i++){ del[remoteDel[i]] = 1; }
+    Object.keys(del).forEach(function(k){ delete map[k]; });
+    loadOps().forEach(function(op){
+      if(!op || !op.id) return;
+      if(op.type === 'add'){
+        if(!map[op.id] && !del[op.id]) map[op.id] = { id: op.id, text: String(op.text || ''), at: op.at || '' };
+      }else if(op.type === 'del'){
+        delete map[op.id];
+        del[op.id] = 1;
+      }
+    });
+    var arr = [];
+    Object.keys(map).forEach(function(k){ arr.push(map[k]); });
+    arr.sort(function(a, b){
+      if(a.at === b.at) return 0;
+      return a.at < b.at ? 1 : -1;
+    });
+    return arr;
+  }
+
+  function renderSync(){
+    if(!syncEl) return;
+    var pending = loadOps().length;
+    if(pending){
+      syncEl.textContent = '☁️ 저장 대기 ' + pending + '건 · 연결되면 자동 저장';
+      syncEl.style.color = '#b26a00';
+    }else if(remoteFresh){
+      syncEl.textContent = '☁️ 구글에 저장됨';
+      syncEl.style.color = '#627892';
+    }else{
+      syncEl.textContent = '📴 오프라인 · 폰에 저장된 목록';
+      syncEl.style.color = '#627892';
+    }
+  }
+
   function render(){
-    var arr = load();
+    var arr = mergedList();
     if(cntEl) cntEl.textContent = arr.length + '건';
     if(emptyEl) emptyEl.style.display = arr.length ? 'none' : 'block';
     listEl.innerHTML = '';
-    arr.forEach(function(item, idx){
+    arr.forEach(function(item){
       var li = document.createElement('li');
       li.className = 'memo-item';
       var span = document.createElement('span');
@@ -2849,30 +2932,114 @@
       btn.className = 'memo-del';
       btn.setAttribute('aria-label', '삭제');
       btn.textContent = '×';
-      btn.addEventListener('click', function(){
-        var cur = load();
-        cur.splice(idx, 1);
-        save(cur);
-        render();
-      });
+      btn.addEventListener('click', function(){ removeMemo(item.id); });
       li.appendChild(span);
       li.appendChild(btn);
       listEl.appendChild(li);
     });
+    renderSync();
+  }
+
+  function post(op){
+    var fd = new FormData();
+    fd.append(E_ACT, op.type === 'del' ? '삭제' : '추가');
+    fd.append(E_ID, op.id);
+    fd.append(E_TXT, op.type === 'del' ? '' : op.text);
+    return fetch(FORM_URL, { method: 'POST', mode: 'no-cors', body: fd });
+  }
+
+  function flush(){
+    var ops = loadOps();
+    var now = Date.now();
+    var changed = false;
+    ops.forEach(function(op){
+      if(!op || !op.id) return;
+      var last = op.sentAt ? Date.parse(op.sentAt) : 0;
+      if(last && (now - last) < RETRY_MS) return;
+      try{
+        var p = post(op);
+        if(p && p.catch) p.catch(function(){});
+        op.sentAt = new Date(now).toISOString();
+        changed = true;
+      }catch(e){}
+    });
+    if(changed) saveOps(ops);
+  }
+
+  // 구글 쪽에 이미 반영된 변경은 대기 목록에서 지운다
+  function prune(){
+    if(!remoteFresh) return;
+    var have = {}, gone = {};
+    remoteMemos.forEach(function(m){ if(m && m.id) have[m.id] = 1; });
+    remoteDel.forEach(function(id){ gone[id] = 1; });
+    var ops = loadOps();
+    var pendAdd = {};
+    ops.forEach(function(op){ if(op && op.type === 'add' && op.id) pendAdd[op.id] = 1; });
+    var keep = ops.filter(function(op){
+      if(!op || !op.id) return false;
+      if(op.type === 'add') return !have[op.id] && !gone[op.id];
+      if(op.type === 'del') return !gone[op.id] && (have[op.id] || pendAdd[op.id]);
+      return false;
+    });
+    if(keep.length !== ops.length) saveOps(keep);
+  }
+
+  function refresh(){
+    fetch(MEMOS_URL + '?v=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function(d){
+        remoteMemos = (d && Array.isArray(d.memos)) ? d.memos : [];
+        remoteDel = (d && Array.isArray(d.deleted)) ? d.deleted : [];
+        remoteFresh = true;
+        wr(K_CACHE, { memos: remoteMemos, deleted: remoteDel });
+        prune();
+        render();
+        flush();
+      })
+      .catch(function(){
+        remoteFresh = false;
+        render();
+        flush();
+      });
+  }
+
+  function addMemo(text){
+    var ops = loadOps();
+    ops.push({ type: 'add', id: uid(), text: text, at: iso(), sentAt: '' });
+    saveOps(ops);
+    render();
+    flush();
+  }
+  function removeMemo(id){
+    var ops = loadOps();
+    ops.push({ type: 'del', id: id, at: iso(), sentAt: '' });
+    saveOps(ops);
+    render();
+    flush();
   }
 
   form.addEventListener('submit', function(e){
     e.preventDefault();
     var v = (inp.value || '').trim();
     if(!v) return;
-    var arr = load();
-    arr.unshift({ text: v, at: Date.now() });
-    save(arr);
+    addMemo(v);
     inp.value = '';
-    render();
   });
 
-  render();
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden) refresh();
+  });
+  window.addEventListener('online', function(){ refresh(); });
+
+  (function boot(){
+    var c = rd(K_CACHE, null);
+    if(c && Array.isArray(c.memos)){
+      remoteMemos = c.memos;
+      remoteDel = Array.isArray(c.deleted) ? c.deleted : [];
+    }
+    render();
+    refresh();
+  })();
 })();
 </script>
 <!-- ===== MEMO PAD SCRIPT END ===== -->
