@@ -1032,7 +1032,11 @@
             <button type="button" class="lg-chip" data-work="썬팅" id="lg-tint-chip">썬팅</button>
             <button type="button" class="lg-chip" data-work="출장">출장</button>
             <button type="button" class="lg-chip" data-work="탈부착">탈부착</button>
-            <button type="button" class="lg-chip" data-work="공업사">공업사</button>
+            <button type="button" class="lg-chip" data-work="공업사" id="lg-ws-chip">공업사</button>
+          </div>
+          <div class="lg-subbox" id="lg-ws-box" hidden style="margin-top:2px;margin-bottom:6px">
+            <div class="lg-sub-ttl">🏭 공업사 이름 (보험 미체크 시 공업사 소개 손님)</div>
+            <input type="text" class="lg-sub-inp" id="lg-ws-name" placeholder="공업사 이름 입력" autocomplete="off" style="margin-bottom:0">
           </div>
           <div class="lg-subchips" id="lg-front-opts">
             <span>전면 옵션(엑셀용):</span>
@@ -1117,11 +1121,15 @@
             </div>
             <input type="text" class="lg-sub-inp" id="lg-ins-comp" placeholder="보험사 이름 (직접 입력 가능)" autocomplete="off">
             <input type="text" class="lg-sub-inp" id="lg-ins-claim" placeholder="접수번호" autocomplete="off">
-            <input type="text" class="lg-sub-inp" id="lg-ins-name" placeholder="고객/담당자 이름" autocomplete="off">
-            <input type="tel" class="lg-sub-inp" id="lg-ins-tel" placeholder="담당자 전화번호" autocomplete="off">
+            <input type="text" class="lg-sub-inp" id="lg-ins-carno" placeholder="차량번호 (예: 12가 3456)" autocomplete="off">
+            <input type="text" class="lg-sub-inp" id="lg-ins-contact" placeholder="담당자 이름 / 전화번호" autocomplete="off">
+            <label id="lg-ins-ws-self-wrap" hidden style="display:none;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1b4f8c;margin:4px 0 6px;cursor:pointer">
+              <input type="checkbox" id="lg-ins-ws-self" style="width:16px;height:16px;accent-color:#1b6ec2">
+              <span>자기부담금 내가 직접 받음 (체크 안 하면 공업사 수금)</span>
+            </label>
             <div class="lg-ins-calc">
-              <div class="lg-ins-row"><span>자기부담금 (100만↓ 20만 · 초과 20% · 최대 50만)</span><b id="lg-ins-self">0원</b></div>
-              <div class="lg-ins-row"><span>현장 수금 (자기부담 + 썬팅 + 출장)</span><b id="lg-ins-spot">0원</b></div>
+              <div class="lg-ins-row"><span id="lg-ins-self-lbl">자기부담금 (100만↓ 20만 · 초과 20% · 최대 50만)</span><b id="lg-ins-self">0원</b></div>
+              <div class="lg-ins-row"><span id="lg-ins-spot-lbl">현장 수금 (자기부담 + 썬팅 + 출장)</span><b id="lg-ins-spot">0원</b></div>
               <div class="lg-ins-row hi"><span>보험사 입금 예정 (수정 가능)</span><span style="display:inline-flex;align-items:center;gap:4px"><input type="number" inputmode="numeric" id="lg-ins-claim-amt-inp" class="lg-sub-inp" style="width:118px;margin:0;padding:5px 8px;text-align:right;font-weight:800;color:#1b6ec2" placeholder="0"><b style="color:#1b6ec2">원</b></span></div>
             </div>
           </div>
@@ -2339,6 +2347,14 @@
         tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
       }
     }
+    if(btn.id === 'lg-ws-chip'){
+      var wsBox = document.getElementById('lg-ws-box');
+      if(wsBox) wsBox.hidden = !on;
+      if(selectedPay === '보험'){
+        claimManual = false;
+        updateInsCalc(true);
+      }
+    }
     syncWorkText();
     refreshOut();
   });
@@ -2393,7 +2409,20 @@
     });
   });
 
+  function isWsInsNoSelf(){
+    var wsChip = document.getElementById('lg-ws-chip');
+    var wsSelf = document.getElementById('lg-ins-ws-self');
+    return !!(wsChip && wsChip.classList.contains('is-on') && !(wsSelf && wsSelf.checked));
+  }
+  var wsSelfEl = document.getElementById('lg-ins-ws-self');
+  if(wsSelfEl){
+    wsSelfEl.addEventListener('change', function(){
+      claimManual = false;
+      if(selectedPay === '보험') updateInsCalc(true);
+    });
+  }
   function calcInsSelf(g){
+    if(isWsInsNoSelf()) return 0;
     if(g <= 0) return 0;
     if(g <= 1000000) return Math.min(g, 200000);
     return Math.min(500000, Math.round(g * 0.2));
@@ -2408,9 +2437,21 @@
     var selfPay = calcInsSelf(g);
     var spot = selfPay + t + tr;
     var claimAmt = Math.max(0, g - selfPay);
+    var wsChip = document.getElementById('lg-ws-chip');
+    var wsWrap = document.getElementById('lg-ins-ws-self-wrap');
+    var wsShow = !!(wsChip && wsChip.classList.contains('is-on'));
+    if(wsWrap){
+      wsWrap.hidden = !wsShow;
+      wsWrap.style.display = wsShow ? 'flex' : 'none';
+    }
+    var noSelf = isWsInsNoSelf();
     var elSelf = document.getElementById('lg-ins-self');
     var elSpot = document.getElementById('lg-ins-spot');
-    if(elSelf) elSelf.textContent = selfPay.toLocaleString('ko-KR') + '원';
+    var elSelfLbl = document.getElementById('lg-ins-self-lbl');
+    var elSpotLbl = document.getElementById('lg-ins-spot-lbl');
+    if(elSelfLbl) elSelfLbl.textContent = noSelf ? '자기부담금 (공업사 수금)' : '자기부담금 (100만↓ 20만 · 초과 20% · 최대 50만)';
+    if(elSpotLbl) elSpotLbl.textContent = noSelf ? '내 현장 수금 (썬팅 + 출장)' : '현장 수금 (자기부담 + 썬팅 + 출장)';
+    if(elSelf) elSelf.textContent = noSelf ? '0원 (공업사 수금)' : (selfPay.toLocaleString('ko-KR') + '원');
     if(elSpot) elSpot.textContent = spot.toLocaleString('ko-KR') + '원';
     if(claimAmtInp && (forceAuto || !claimManual)){
       claimAmtInp.value = claimAmt > 0 ? String(claimAmt) : '';
@@ -2501,6 +2542,9 @@
         b.classList.toggle('is-on', b.getAttribute('data-pay') === '카드');
       });
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+      var wsBoxR = document.getElementById('lg-ws-box'); if(wsBoxR) wsBoxR.hidden = true;
+      var wsNameR = document.getElementById('lg-ws-name'); if(wsNameR) wsNameR.value = '';
+      var wsSelfR = document.getElementById('lg-ins-ws-self'); if(wsSelfR) wsSelfR.checked = false;
       resetFrontOpts();
       resetRearOpts();
       resetSideMenus();
@@ -2675,6 +2719,11 @@
       if(saveWork.indexOf('후면유리 교환') >= 0) saveWork = saveWork.replace('후면유리 교환', '후면유리 교환(' + rOpts.join('·') + ')');
       else saveWork += ' [후면: ' + rOpts.join('·') + ']';
     }
+    var wsChipSave = document.getElementById('lg-ws-chip');
+    var wsNameVal = (document.getElementById('lg-ws-name') && document.getElementById('lg-ws-name').value || '').trim();
+    if(wsChipSave && wsChipSave.classList.contains('is-on') && wsNameVal){
+      saveWork = saveWork.replace('공업사', '공업사(' + wsNameVal + ')');
+    }
 
     saveBtn.disabled = true;
     msgEl.style.color = '#6b7c93';
@@ -2718,23 +2767,28 @@
         if(typeof window.__addReceivable === 'function'){
           var compV = (document.getElementById('lg-ins-comp') && document.getElementById('lg-ins-comp').value || '').trim();
           var claimV = (document.getElementById('lg-ins-claim') && document.getElementById('lg-ins-claim').value || '').trim();
-          var insNameV = (document.getElementById('lg-ins-name') && document.getElementById('lg-ins-name').value || '').trim();
-          var insTelV = (document.getElementById('lg-ins-tel') && document.getElementById('lg-ins-tel').value || '').trim();
+          var carNoV = (document.getElementById('lg-ins-carno') && document.getElementById('lg-ins-carno').value || '').trim();
+          var contactV = (document.getElementById('lg-ins-contact') && document.getElementById('lg-ins-contact').value || '').trim();
           var crNameV = (document.getElementById('lg-cr-name') && document.getElementById('lg-cr-name').value || '').trim();
           var crTelV = (document.getElementById('lg-cr-tel') && document.getElementById('lg-cr-tel').value || '').trim();
           var selfP = calcInsSelf(g);
           var editedClaim = claimAmtInp ? Number(String(claimAmtInp.value || '').replace(/[^0-9]/g, '')) : 0;
           var recAmt = (selectedPay === '보험') ? (editedClaim > 0 ? editedClaim : Math.max(0, g - selfP)) : tot;
+          var telMatch = contactV.match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/);
+          var insPersonV = telMatch ? contactV.replace(telMatch[0], '').replace(/[\s·,/]+/g, ' ').trim() : contactV;
           window.__addReceivable({
             id: entryId,
             kind: selectedPay,
             date: dt,
             car: car,
+            carNo: carNoV,
+            workshop: wsNameVal,
+            wsNoSelf: isWsInsNoSelf(),
             work: saveWork,
             company: compV,
             claimNo: claimV,
-            name: (selectedPay === '보험') ? insNameV : crNameV,
-            tel: (selectedPay === '보험') ? insTelV : crTelV,
+            name: (selectedPay === '보험') ? insPersonV : crNameV,
+            tel: (selectedPay === '보험') ? (telMatch ? telMatch[0] : '') : crTelV,
             glass: g,
             selfPay: selfP,
             tint: t,
@@ -2742,14 +2796,19 @@
             amount: recAmt
           });
         }
-        ['lg-ins-comp','lg-ins-claim','lg-ins-name','lg-ins-tel','lg-cr-name','lg-cr-tel'].forEach(function(id){
+        ['lg-ins-comp','lg-ins-claim','lg-ins-carno','lg-ins-contact','lg-ws-name','lg-cr-name','lg-cr-tel'].forEach(function(id){
           var el = document.getElementById(id); if(el) el.value = '';
         });
+        var wsBoxClr = document.getElementById('lg-ws-box'); if(wsBoxClr) wsBoxClr.hidden = true;
+        var wsSelfClr = document.getElementById('lg-ins-ws-self'); if(wsSelfClr) wsSelfClr.checked = false;
+        var wsWrapClr = document.getElementById('lg-ins-ws-self-wrap');
+        if(wsWrapClr){ wsWrapClr.hidden = true; wsWrapClr.style.display = 'none'; }
         if(insChips) insChips.querySelectorAll('.lg-ins-chip.is-on').forEach(function(x){ x.classList.remove('is-on'); });
         claimManual = false;
         updateInsCalc(true);
       }
 
+      var wsNameClear = document.getElementById('lg-ws-name'); if(wsNameClear) wsNameClear.value = '';
       carEl.value = '';
       workEl.value = '';
       glassEl.value = '';
@@ -3169,7 +3228,7 @@
 
       var car = document.createElement('div');
       car.className = 'ins-car';
-      car.textContent = it.car + ' · ' + it.work + (it.name ? ' · ' + it.name : '');
+      car.textContent = it.car + (it.carNo ? ' (' + it.carNo + ')' : '') + ' · ' + it.work + (it.name ? ' · ' + it.name : '');
 
       var meta = document.createElement('div');
       meta.className = 'ins-meta';
@@ -3186,7 +3245,7 @@
       var note = document.createElement('div');
       note.className = 'ins-note';
       if(it.kind === '보험'){
-        note.textContent = '유리 ' + Number(it.glass||0).toLocaleString('ko-KR') + '원 (자기부담 ' + Number(it.selfPay||0).toLocaleString('ko-KR') + '원' + (it.tint ? ' · 썬팅 ' + Number(it.tint).toLocaleString('ko-KR') + '원' : '') + ' 현장수금)';
+        note.textContent = '유리 ' + Number(it.glass||0).toLocaleString('ko-KR') + '원 (' + (it.wsNoSelf ? '공업사 수금 · 자기부담 0원' : ('자기부담 ' + Number(it.selfPay||0).toLocaleString('ko-KR') + '원')) + (it.tint ? ' · 썬팅 ' + Number(it.tint).toLocaleString('ko-KR') + '원' : '') + ' 현장수금)';
       }else{
         note.textContent = isPaid ? '외상 입금 확인됨' : '외상 입금 대기';
       }
