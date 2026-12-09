@@ -805,7 +805,7 @@
         <a class="sc" href="https://naver.me/5Ol2CpOj" target="_blank" rel="noopener">
           <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
           <span class="nm">플레이스</span>
-          <span class="sub">예약·리뷰</span>
+          <span class="sc-stat"><span>인스타 <b id="trk-insta-num">7</b></span><span>블로그 <b id="trk-blog-num">0</b></span></span>
         </a>
         <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
           <span class="ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
@@ -822,33 +822,6 @@
           <span class="nm">카톡</span>
           <span class="sub">문의 응대</span>
         </a>
-      </div>
-
-      <div class="trk-card is-closed" id="trk-card" style="margin-top:8px">
-        <div class="trk-head">
-          <div class="trk-title"><span class="trk-dot"></span>플레이스 유입<span class="trk-sum" id="trk-sum">오늘 0 · 이번 달 0</span></div>
-          <div class="trk-meta">
-            <span id="trk-time"></span>
-            <button type="button" class="trk-fold" data-card-fold="trk-card" aria-expanded="false">▾ 펴기</button>
-          </div>
-        </div>
-        <div class="trk-body">
-          <div class="trk-grid">
-            <div class="trk-box is-hi">
-              <div class="trk-l">오늘 클릭</div>
-              <div class="trk-v" id="trk-today">-</div>
-            </div>
-            <div class="trk-box">
-              <div class="trk-l">이번 달</div>
-              <div class="trk-v" id="trk-month">-</div>
-            </div>
-            <div class="trk-box">
-              <div class="trk-l">전체 누적</div>
-              <div class="trk-v" id="trk-total">-</div>
-            </div>
-          </div>
-          <div class="trk-srcs" id="trk-srcs"></div>
-        </div>
       </div>
 
       <div class="trk-card is-closed" id="rk-card" style="margin-top:8px">
@@ -2486,20 +2459,8 @@
 <script>
 (function(){
   var STATS_URL = 'https://script.google.com/macros/s/AKfycbw4jUMYQ49mIwXCP_iU422ZJlptkqjlqxkYlnfyJ2F5ntIV4uH_6J9H0N8rbXbNwWcO/exec?mode=stats';
-  var todayEl = document.getElementById('trk-today');
-  var monthEl = document.getElementById('trk-month');
-  var totalEl = document.getElementById('trk-total');
-  var sumEl = document.getElementById('trk-sum');
-  var srcsEl = document.getElementById('trk-srcs');
-  var timeEl = document.getElementById('trk-time');
-  var BASE_SRCS = ['insta_bio', 'naver_blog'];
-  var SRC_NAMES = {
-    insta_bio: '인스타',
-    insta_story: '인스타 스토리',
-    naver_blog: '네이버 블로그',
-    daangn: '당근',
-    direct: '직접 접속'
-  };
+  var instaEl = document.getElementById('trk-insta-num');
+  var blogEl = document.getElementById('trk-blog-num');
 
   document.querySelectorAll('[data-card-fold]').forEach(function(btn){
     btn.addEventListener('click', function(){
@@ -2512,36 +2473,15 @@
   });
 
   function loadStats(){
-    if(!todayEl) return;
-    if(timeEl) timeEl.textContent = '...';
+    if(!instaEl && !blogEl) return;
     fetch(STATS_URL + '&t=' + Date.now(), { redirect: 'follow' })
       .then(function(r){ return r.json(); })
       .then(function(d){
-        var td = d.today || 0;
-        var mo = d.month || 0;
-        var tt = d.total || 0;
-        todayEl.textContent = td + '회';
-        monthEl.textContent = mo + '회';
-        totalEl.textContent = tt + '회';
-        if(sumEl) sumEl.textContent = '오늘 ' + td + ' · 이번 달 ' + mo;
-        if(timeEl && d.updatedAt){
-          timeEl.textContent = d.updatedAt.slice(11, 16);
-        }
-        if(srcsEl){
-          var by = d.bySrc || {};
-          var keys = BASE_SRCS.slice();
-          Object.keys(by).forEach(function(k){
-            if(keys.indexOf(k) === -1) keys.push(k);
-          });
-          srcsEl.innerHTML = keys.map(function(k){
-            var label = SRC_NAMES[k] || k;
-            return '<span class="trk-chip">' + label + '<b>' + (by[k] || 0) + '</b></span>';
-          }).join('');
-        }
+        var by = d.bySrc || {};
+        if(instaEl) instaEl.textContent = (by.insta_bio || 0) + (by.insta_story || 0);
+        if(blogEl) blogEl.textContent = (by.naver_blog || 0);
       })
-      .catch(function(){
-        if(timeEl) timeEl.textContent = '오류';
-      });
+      .catch(function(){});
   }
 
   loadStats();
