@@ -1043,7 +1043,7 @@
             <button type="button" class="lg-chip" data-work="전면유리 교환" id="lg-front-chip">전면유리</button>
             <button type="button" class="lg-chip" data-work="측면유리 교환" id="lg-side-chip">측면유리</button>
             <button type="button" class="lg-chip" data-work="후면유리 교환" id="lg-rear-chip">후면유리</button>
-            <button type="button" class="lg-chip" data-work="썬팅">썬팅</button>
+            <button type="button" class="lg-chip" data-work="썬팅" id="lg-tint-chip">썬팅</button>
             <button type="button" class="lg-chip" data-work="출장">출장</button>
             <button type="button" class="lg-chip" data-work="탈부착">탈부착</button>
           </div>
@@ -1062,6 +1062,13 @@
           <div class="lg-subchips" id="lg-rear-opts">
             <span>후면 옵션(엑셀용):</span>
             <button type="button" class="lg-opt" data-opt="열선">열선</button>
+          </div>
+          <div class="lg-subchips" id="lg-tint-opts">
+            <span>썬팅 부위:</span>
+            <button type="button" class="lg-opt lg-tpart" data-tpart="전면">전면</button>
+            <button type="button" class="lg-opt lg-tpart" data-tpart="측면">측면</button>
+            <button type="button" class="lg-opt lg-tpart" data-tpart="후면">후면</button>
+            <button type="button" class="lg-opt lg-tpart" data-tpart="전체">전체</button>
           </div>
           <div class="lg-subchips" id="lg-side-opts">
             <span>방향:</span>
@@ -1168,7 +1175,11 @@
           <button type="button" class="vat-default" id="lg-out-tint" title="썬팅 안내 줄 포함/제외">썬팅 포함</button>
           <button type="button" class="vat-acct" id="lg-out-link">리뷰 링크만</button>
         </div>
-        <textarea class="vat-preview" id="lg-out-preview" rows="8" aria-label="출고 안내 및 리뷰 부탁 문구 (직접 수정 가능)" spellcheck="false"></textarea>
+        <div style="display:flex;gap:6px;align-items:center;margin-bottom:7px">
+          <input type="tel" id="lg-out-tel" class="lg-sub-inp" style="margin:0;flex:1;min-width:0" placeholder="손님 번호 (선택 · 적으면 바로 문자 앱 열림)" autocomplete="off">
+          <button type="button" id="lg-out-sms" style="border:0;background:#10b981;color:#fff;border-radius:8px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">📩 문자 보내기</button>
+        </div>
+        <textarea class="vat-preview" id="lg-out-preview" rows="9" aria-label="출고 안내 및 리뷰 부탁 문구 (직접 수정 가능)" spellcheck="false"></textarea>
         <button type="button" class="vat-send" id="lg-out-copy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
           <span>출고 안내 + 리뷰 문구 복사하기</span>
@@ -1934,6 +1945,8 @@
   var frontOpts = document.getElementById('lg-front-opts');
   var rearChip = document.getElementById('lg-rear-chip');
   var rearOpts = document.getElementById('lg-rear-opts');
+  var tintChip = document.getElementById('lg-tint-chip');
+  var tintOpts = document.getElementById('lg-tint-opts');
   var sideChip = document.getElementById('lg-side-chip');
   var sideOpts = document.getElementById('lg-side-opts');
   var partsR = document.getElementById('lg-parts-R');
@@ -2079,6 +2092,8 @@
   var outCopyBtn = document.getElementById('lg-out-copy');
   var outLinkBtn = document.getElementById('lg-out-link');
   var outTintBtn = document.getElementById('lg-out-tint');
+  var outTelEl = document.getElementById('lg-out-tel');
+  var outSmsBtn = document.getElementById('lg-out-sms');
   var outTintOn = false;
   var outEdited = false;
   function hasTintWork(){
@@ -2086,18 +2101,57 @@
     var t = numVal(tintEl);
     return t > 0 || w.indexOf('썬팅') !== -1;
   }
-  function buildOutText(){
-    var lines = [
-      '오늘 시공 맡겨 주셔서 감사합니다. 포천차유리입니다.',
-      '',
-      '[출고 후 주의사항]',
-      '• 테이프는 내일(24시간 뒤) 천천히 떼어 주세요.',
-      '• 실리콘이 굳기 전(2~3일)에는 자동·고압 세차, 문 세게 닫기, 창문을 연 고속주행(공기압으로 유리가 밀릴 수 있음)을 피해 주세요.'
-    ];
-    if(outTintOn){
-      lines.push('• 썬팅 시공 시 하루 정도 앞유리 히터 켜기·창문 열고 운전하기는 주의 바랍니다.');
+  function getTintPart(){
+    if(tintOpts){
+      var onBtn = tintOpts.querySelector('.lg-tpart.is-on');
+      if(onBtn) return onBtn.getAttribute('data-tpart');
     }
-    lines.push('');
+    var w = (workEl && workEl.value) ? workEl.value : '';
+    if(w.indexOf('전면유리') !== -1 && w.indexOf('후면유리') === -1 && w.indexOf('측면유리') === -1) return '전면';
+    if(w.indexOf('후면유리') !== -1 && w.indexOf('전면유리') === -1 && w.indexOf('측면유리') === -1) return '후면';
+    if(w.indexOf('측면유리') !== -1 && w.indexOf('전면유리') === -1 && w.indexOf('후면유리') === -1) return '측면';
+    return '전체';
+  }
+  function buildOutText(){
+    var w = (workEl && workEl.value) ? workEl.value : '';
+    var isFront = w.indexOf('전면유리') !== -1;
+    var isRear = w.indexOf('후면유리') !== -1;
+    var isSide = w.indexOf('측면유리') !== -1;
+    var lines = ['오늘 시공 맡겨 주셔서 감사합니다. 포천차유리입니다.', ''];
+
+    if(isFront || isRear){
+      lines.push('[출고 후 주의사항]');
+      lines.push('• 테이프는 내일(24시간 뒤) 천천히 떼어 주세요.');
+      if(isFront){
+        lines.push('• 실리콘이 굳기 전(2~3일)에는 자동·고압 세차, 문 세게 닫기, 창문을 연 고속주행(공기압으로 유리가 밀릴 수 있음)을 피해 주세요.');
+      }else{
+        lines.push('• 실리콘이 굳기 전(2~3일)에는 자동·고압 세차, 창문을 연 주행(공기 흐름으로 유리가 밀리거나 떨어질 수 있음)을 피해 주세요.');
+      }
+      lines.push('');
+    }else if(isSide && !outTintOn){
+      lines.push('바로 정상 운행 및 창문 사용 가능하시며, 혹시 주행 중 소리나 불편한 점 있으시면 언제든 연락 주세요.');
+      lines.push('');
+    }
+
+    if(outTintOn){
+      var tp = getTintPart();
+      lines.push('[썬팅 후 주의사항]');
+      if(tp === '측면' || tp === '전체'){
+        lines.push('• 2~3일(겨울철 3~5일)간은 창문을 여닫을 때 필름 끝부분이 꺾이지 않는지 보면서 닫아 주세요.');
+      }
+      if(tp === '전면' || tp === '전체'){
+        lines.push('• 앞유리 썬팅 시 2일간은 유리 방향 히터·에어컨 바람을 피해 주세요(필름 들뜸 주의).');
+      }
+      lines.push('• 마르는 동안 뿌옇게 보이거나 작은 물방울이 보일 수 있는데, 시간이 지나면 자연스럽게 사라집니다.');
+      if(tp === '후면' || tp === '전체'){
+        lines.push('• 뒷유리 열선은 2~3일 뒤부터 사용해 주세요.');
+      }
+      lines.push('');
+    }
+
+    if(isSide && outTintOn && !isFront && !isRear){
+      lines.push('혹시 주행 중 소리나 불편한 점 있으시면 언제든 연락 주세요.');
+    }
     lines.push('작업 만족하셨다면 짧은 리뷰 한 줄 부탁드립니다.');
     lines.push('▶ https://naver.me/5Ol2CpOj');
     return lines.join('\n');
@@ -2130,6 +2184,19 @@
   if(outLinkBtn){
     outLinkBtn.addEventListener('click', function(){
       copyText('https://naver.me/5Ol2CpOj', '플레이스 리뷰 링크 복사 완료!');
+    });
+  }
+  if(outSmsBtn){
+    outSmsBtn.addEventListener('click', function(){
+      var raw = outTelEl ? (outTelEl.value || '') : '';
+      var digits = raw.replace(/[^0-9+]/g, '');
+      if(!digits){
+        if(outTelEl){ outTelEl.focus(); outTelEl.placeholder = '먼저 손님 번호를 입력해 주세요!'; }
+        return;
+      }
+      var body = outEl ? outEl.value : buildOutText();
+      var sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? '&' : '?';
+      window.location.href = 'sms:' + digits + sep + 'body=' + encodeURIComponent(body);
     });
   }
 
@@ -2206,9 +2273,36 @@
       if(on) sideOpts.classList.add('is-open');
       else resetSideMenus();
     }
+    if(btn === tintChip && tintOpts){
+      if(on){
+        tintOpts.classList.add('is-open');
+        if(!tintOpts.querySelector('.lg-tpart.is-on')){
+          var defPart = (frontChip && frontChip.classList.contains('is-on')) ? '전면'
+                      : (rearChip && rearChip.classList.contains('is-on')) ? '후면'
+                      : (sideChip && sideChip.classList.contains('is-on')) ? '측면' : '전체';
+          var defBtn = tintOpts.querySelector('.lg-tpart[data-tpart="' + defPart + '"]');
+          if(defBtn) defBtn.classList.add('is-on');
+        }
+      }else{
+        tintOpts.classList.remove('is-open');
+        tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+      }
+    }
     syncWorkText();
+    outTintOn = hasTintWork();
+    updateOutPreview(false);
   });
 
+  if(tintOpts){
+    tintOpts.addEventListener('click', function(e){
+      var btn = e.target.closest('.lg-tpart');
+      if(!btn) return;
+      var wasOn = btn.classList.contains('is-on');
+      tintOpts.querySelectorAll('.lg-tpart').forEach(function(b){ b.classList.remove('is-on'); });
+      if(!wasOn) btn.classList.add('is-on');
+      updateOutPreview(false);
+    });
+  }
   [frontOpts, rearOpts].forEach(function(box){
     if(!box) return;
     box.addEventListener('click', function(e){
