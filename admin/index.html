@@ -69,7 +69,9 @@
   .top-queue{display:flex;flex-direction:column;gap:2px;align-items:flex-end;flex-shrink:0}
   .tq-item{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:#b8cde2;line-height:1.25}
   .tq-item b{color:var(--yellow);font-weight:900}
-  .top-in h1{margin-top:14px}
+  .top-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+  .top-row .stamp{margin-top:0}
+  .top-row .lg-open-btn{position:static;right:auto;bottom:auto;box-shadow:none}
   .lock-mark svg{width:62%;height:62%;display:block}
   h1{margin:0;font-size:20.5px;line-height:1.32;font-weight:800;letter-spacing:-.03em;color:#fff}
   h1 b{color:var(--yellow);font-weight:800}
@@ -751,13 +753,13 @@
           <span class="tq-item">목소리 <b>2건</b></span>
         </div>
       </div>
-      <h1>포천차유리 <b>사장님</b><br>한눈에 보기</h1>
-      <div class="stamp"><i></i>2026-12-09 09:44 기준</div>
-
-      <button type="button" class="lg-open-btn" id="lg-open" aria-label="매출 가계부 열기">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/><path d="M8 7h8M8 10.5h6"/></svg>
-        <span>가계부</span>
-      </button>
+      <div class="top-row">
+        <div class="stamp"><i></i>2026-12-09 09:44 기준</div>
+        <button type="button" class="lg-open-btn" id="lg-open" aria-label="매출 가계부 열기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/><path d="M8 7h8M8 10.5h6"/></svg>
+          <span>가계부</span>
+        </button>
+      </div>
     </div>
   </header>
 
