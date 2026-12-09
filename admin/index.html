@@ -3508,6 +3508,44 @@
 })();
 </script>
 
+<script>
+(function(){
+  if(!window.fetch) return;
+  function tsFromId(id){ var m = String(id || '').match(/^lg_(\d{10,})$/); return m ? Number(m[1]) : 0; }
+  fetch('./ledger-state.json?v=' + Date.now()).then(function(r){ return r.ok ? r.json() : null; }).then(function(st){
+    if(!st || !st.localResetBefore) return;
+    var cut = Date.parse(st.localResetBefore);
+    if(!cut) return;
+    var changed = false;
+    function purge(key, getTs){
+      var raw;
+      try{ raw = JSON.parse(localStorage.getItem(key) || '[]'); }catch(e){ return; }
+      if(!Array.isArray(raw) || !raw.length) return;
+      var kept = raw.filter(function(it){ var t = getTs(it); return !t || t >= cut; });
+      if(kept.length !== raw.length){
+        try{ localStorage.setItem(key, JSON.stringify(kept)); }catch(e){}
+        changed = true;
+      }
+    }
+    purge('pocheon_admin_receivables_v1', function(it){ return typeof it === 'string' ? tsFromId(it) : tsFromId(it && it.id); });
+    purge('pocheon_admin_sms_queue_v1', function(it){ return typeof it === 'string' ? tsFromId(it) : tsFromId(it && it.id); });
+    purge('pocheon_ledger_pending_v1', function(it){
+      if(typeof it === 'string') return tsFromId(it);
+      return Date.parse((it && it.createdAt) || '') || tsFromId(it && it.id);
+    });
+    purge('pc_ledger_deleted_v1', function(it){ return typeof it === 'string' ? tsFromId(it) : tsFromId(it && it.id); });
+    if(changed){
+      var done = false;
+      try{ done = sessionStorage.getItem('pc_local_purge_reload') === '1'; }catch(e){}
+      if(!done){
+        try{ sessionStorage.setItem('pc_local_purge_reload', '1'); }catch(e){}
+        setTimeout(function(){ location.reload(); }, 60);
+      }
+    }
+  }).catch(function(){});
+})();
+</script>
+
 <div class="test-clean-wrap" style="text-align:center;margin:24px 0 40px">
   <button type="button" id="test-clean-btn" style="background:none;border:0;padding:6px 10px;color:#9aa7b4;font-size:12px;text-decoration:underline;cursor:pointer">테스트로 넣은 내역 모두 지우기</button>
 </div>
