@@ -246,6 +246,7 @@
   .ins-item.is-paid{background:#f5f8fa;border-color:#dce5ef;opacity:.76}
   .ins-tag.is-paid{background:#e3f5ec;color:#177e4e}
   .ins-undo{border:1px solid #cbd9e8;background:#fff;color:#2b4a6f;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
+  .ins-edit{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
   .ins-it-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
   .ins-tag{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:#e8f2fc;color:#1b6ec2}
   .ins-tag.is-cr{background:#fff4df;color:#b86b00}
@@ -1918,8 +1919,103 @@
   var lgModal = document.getElementById('lg-modal');
   var lgOpen = document.getElementById('lg-open');
   var lgClose = document.getElementById('lg-close');
+  var editingRecId = null;
+  window.__editReceivable = function(it){
+    if(!it) return;
+    editingRecId = it.id || null;
+    if(saveBtn) saveBtn.textContent = '구글 시트에 수정 저장하기';
+
+    dateEl.value = it.date || todayStr();
+    if(dateTxtEl) dateTxtEl.textContent = dateEl.value;
+    carEl.value = it.car || '';
+    workEl.value = it.work || '';
+
+    chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+    resetFrontOpts(); resetRearOpts(); resetSideMenus();
+    if(tintOpts){
+      tintOpts.classList.remove('is-open');
+      tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+    }
+    var wStr = it.work || '';
+    chipsWrap.querySelectorAll('.lg-chip').forEach(function(b){
+      var dw = b.getAttribute('data-work') || '';
+      if(dw && wStr.indexOf(dw) >= 0) b.classList.add('is-on');
+    });
+    if(frontChip && frontChip.classList.contains('is-on') && frontOpts){
+      frontOpts.classList.add('is-open');
+      frontOpts.querySelectorAll('.lg-opt').forEach(function(o){
+        if(wStr.indexOf(o.getAttribute('data-opt') || '') >= 0) o.classList.add('is-on');
+      });
+    }
+    if(rearChip && rearChip.classList.contains('is-on') && rearOpts){
+      rearOpts.classList.add('is-open');
+      if(wStr.indexOf('열선') >= 0){
+        var ro = rearOpts.querySelector('.lg-opt[data-opt="열선"]');
+        if(ro) ro.classList.add('is-on');
+      }
+    }
+    var wsChipE = document.getElementById('lg-ws-chip');
+    var wsBoxE = document.getElementById('lg-ws-box');
+    var wsNameE = document.getElementById('lg-ws-name');
+    if(it.workshop || (wsChipE && wsChipE.classList.contains('is-on'))){
+      if(wsChipE) wsChipE.classList.add('is-on');
+      if(wsBoxE) wsBoxE.hidden = false;
+      if(wsNameE) wsNameE.value = it.workshop || '';
+    }else{
+      if(wsBoxE) wsBoxE.hidden = true;
+      if(wsNameE) wsNameE.value = '';
+    }
+
+    glassEl.value = it.glass ? String(it.glass) : '';
+    tintEl.value = it.tint ? String(it.tint) : '';
+    if(tripEl) tripEl.value = it.trip ? String(it.trip) : '';
+    vatOn = !!it.vat;
+    if(vatBtn){ vatBtn.classList.toggle('is-on', vatOn); vatBtn.setAttribute('aria-pressed', vatOn ? 'true' : 'false'); }
+
+    var payTarget = (it.kind === '외상') ? '외상' : '보험';
+    paysWrap.querySelectorAll('.lg-pay').forEach(function(b){ b.classList.remove('is-on'); });
+    var pBtn = paysWrap.querySelector('.lg-pay[data-pay="' + payTarget + '"]');
+    if(pBtn) pBtn.classList.add('is-on');
+    if(payTarget === '외상'){
+      var trBtn = paysWrap.querySelector('.lg-pay[data-pay="계좌이체"]');
+      if(trBtn) trBtn.classList.add('is-on');
+    }
+    selectedPay = payTarget;
+
+    var setV = function(id, val){ var el = document.getElementById(id); if(el) el.value = val || ''; };
+    if(payTarget === '보험'){
+      setV('lg-ins-comp', it.company);
+      setV('lg-ins-claim', it.claimNo);
+      setV('lg-ins-carno', it.carNo);
+      setV('lg-ins-owner-tel', it.ownerTel);
+      var contactJoined = [it.name || '', it.tel || ''].filter(Boolean).join(' ');
+      setV('lg-ins-contact', contactJoined);
+      var wsSelfE = document.getElementById('lg-ins-ws-self');
+      if(wsSelfE) wsSelfE.checked = !it.wsNoSelf;
+      if(insChips){
+        insChips.querySelectorAll('.lg-ins-chip').forEach(function(c){
+          c.classList.toggle('is-on', (c.getAttribute('data-comp') || '') === (it.company || ''));
+        });
+      }
+      claimManual = true;
+      if(claimAmtInp) claimAmtInp.value = it.amount ? String(it.amount) : '';
+    }else{
+      setV('lg-cr-name', it.name);
+      setV('lg-cr-tel', it.tel);
+      claimManual = false;
+    }
+    toggleSubBoxes();
+    updateTotal();
+
+    if(appWrap) appWrap.style.display = 'none';
+    lgModal.hidden = false;
+    window.scrollTo(0, 0);
+  };
+
   if(lgOpen && lgModal){
     lgOpen.addEventListener('click', function(){
+      editingRecId = null;
+      if(saveBtn) saveBtn.textContent = '구글 시트에 저장하기';
       if(appWrap) appWrap.style.display = 'none';
       lgModal.hidden = false;
       window.scrollTo(0, 0);
@@ -1927,6 +2023,8 @@
   }
   if(lgClose && lgModal){
     lgClose.addEventListener('click', function(){
+      editingRecId = null;
+      if(saveBtn) saveBtn.textContent = '구글 시트에 저장하기';
       lgModal.hidden = true;
       if(appWrap) appWrap.style.display = '';
     });
@@ -2730,6 +2828,22 @@
     msgEl.style.color = '#6b7c93';
     msgEl.textContent = '구글 시트로 보내는 중...';
 
+    if(editingRecId){
+      var delFd = new FormData();
+      delFd.append('entry.53060160', dt);
+      delFd.append('entry.2006016725', car);
+      delFd.append('entry.779608782', '수정교체');
+      delFd.append('entry.1109559956', '0');
+      delFd.append('entry.1213297268', '0');
+      delFd.append('entry.1611322140', '0');
+      delFd.append('entry.1609211574', '');
+      delFd.append('entry.1353877318', 'DELETE:' + editingRecId);
+      delFd.append('entry.696182216', '0');
+      fetch(FORM_URL, { method: 'POST', mode: 'no-cors', body: delFd }).catch(function(){});
+      var prevPend = loadPending().filter(function(x){ return x.id !== editingRecId; });
+      savePending(prevPend);
+    }
+
     var entryId = 'lg_' + Date.now();
     var fd = new FormData();
     fd.append('entry.53060160', dt);
@@ -2778,7 +2892,7 @@
           var recAmt = (selectedPay === '보험') ? (editedClaim > 0 ? editedClaim : Math.max(0, g - selfP)) : tot;
           var telMatch = contactV.match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/);
           var insPersonV = telMatch ? contactV.replace(telMatch[0], '').replace(/[\s·,/]+/g, ' ').trim() : contactV;
-          window.__addReceivable({
+          var recPayload = {
             id: entryId,
             kind: selectedPay,
             date: dt,
@@ -2796,8 +2910,14 @@
             selfPay: selfP,
             tint: t,
             trip: tr,
+            vat: vatOn,
             amount: recAmt
-          });
+          };
+          if(editingRecId && typeof window.__updateReceivable === 'function'){
+            window.__updateReceivable(editingRecId, recPayload);
+          }else{
+            window.__addReceivable(recPayload);
+          }
         }
         ['lg-ins-comp','lg-ins-claim','lg-ins-carno','lg-ins-owner-tel','lg-ins-contact','lg-ws-name','lg-cr-name','lg-cr-tel'].forEach(function(id){
           var el = document.getElementById(id); if(el) el.value = '';
@@ -2826,6 +2946,8 @@
       updateTotal();
       renderAll();
 
+      editingRecId = null;
+      if(saveBtn) saveBtn.textContent = '구글 시트에 저장하기';
       msgEl.style.color = '#1f9d63';
       msgEl.textContent = '저장 완료! 저녁 마감 때 엑셀로 정리할게요.';
       saveBtn.disabled = false;
@@ -3273,6 +3395,13 @@
         var cur = load(); cur.splice(idx, 1); save(cur); render();
       });
       acts.appendChild(delBtn);
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button'; editBtn.className = 'ins-edit'; editBtn.textContent = '수정';
+      editBtn.addEventListener('click', function(){
+        modal.hidden = true;
+        if(typeof window.__editReceivable === 'function') window.__editReceivable(it);
+      });
+      acts.appendChild(editBtn);
       if(isPaid){
         var undoBtn = document.createElement('button');
         undoBtn.type = 'button'; undoBtn.className = 'ins-undo'; undoBtn.textContent = '되돌리기';
@@ -3296,7 +3425,7 @@
 
       card.appendChild(top);
       card.appendChild(car);
-      if(it.claimNo || it.tel) card.appendChild(meta);
+      if(it.claimNo || it.ownerTel || it.tel) card.appendChild(meta);
       card.appendChild(note);
       card.appendChild(bot);
       listEl.appendChild(card);
@@ -3306,6 +3435,17 @@
   window.__addReceivable = function(item){
     var cur = load();
     cur.unshift(item);
+    save(cur);
+    render();
+  };
+  window.__updateReceivable = function(oldId, item){
+    var cur = load();
+    var idx = -1;
+    for(var i = 0; i < cur.length; i++){
+      if(cur[i] && cur[i].id === oldId){ idx = i; break; }
+    }
+    if(idx >= 0) cur[idx] = item;
+    else cur.unshift(item);
     save(cur);
     render();
   };
