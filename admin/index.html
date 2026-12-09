@@ -1993,7 +1993,7 @@
     var g = numVal(glassEl);
     var t = numVal(tintEl);
     var tr = numVal(tripEl);
-    var base = g + t + tr;
+    var base = calcEffectiveBase(g, t, tr);
     var vatAmt = vatOn ? Math.round(base * 0.1) : 0;
     var tot = base + vatAmt;
     var lines = ['[포천 차유리 견적 안내]', ''];
@@ -2130,11 +2130,18 @@
     });
   }
 
+  function calcEffectiveBase(g, t, tr){
+    if(selectedPay === '보험' && claimManual && claimAmtInp){
+      var edited = Number(String(claimAmtInp.value || '').replace(/[^0-9]/g, ''));
+      if(edited > 0) return calcInsSelf(g) + t + tr + edited;
+    }
+    return g + t + tr;
+  }
   function updateTotal(){
     var g = numVal(glassEl);
     var t = numVal(tintEl);
     var tr = numVal(tripEl);
-    var base = g + t + tr;
+    var base = calcEffectiveBase(g, t, tr);
     var tot = vatOn ? Math.round(base * 1.1) : base;
     totalEl.textContent = fmt(tot);
     if(totalLabelEl) totalLabelEl.textContent = vatOn ? '합계 (부가세 10% 포함)' : '합계 (유리 + 썬팅 + 출장)';
@@ -2244,7 +2251,7 @@
   var claimAmtInp = document.getElementById('lg-ins-claim-amt-inp');
   var claimManual = false;
   if(claimAmtInp){
-    claimAmtInp.addEventListener('input', function(){ claimManual = true; });
+    claimAmtInp.addEventListener('input', function(){ claimManual = true; if(typeof updateTotal === 'function') updateTotal(); });
   }
   function updateInsCalc(forceAuto){
     var g = numVal(glassEl), t = numVal(tintEl), tr = numVal(tripEl);
@@ -2258,6 +2265,7 @@
     if(claimAmtInp && (forceAuto || !claimManual)){
       claimAmtInp.value = claimAmt > 0 ? String(claimAmt) : '';
     }
+    if(typeof updateTotal === 'function') updateTotal();
   }
   function toggleSubBoxes(){
     var insBox = document.getElementById('lg-ins-box');
@@ -2265,6 +2273,7 @@
     if(insBox) insBox.hidden = (selectedPay !== '보험');
     if(crBox) crBox.hidden = (selectedPay !== '외상');
     if(selectedPay === '보험') updateInsCalc(false);
+    else if(typeof updateTotal === 'function') updateTotal();
   }
   [glassEl, tintEl, tripEl].forEach(function(el){
     if(el) el.addEventListener('input', function(){
@@ -2489,7 +2498,7 @@
     var g = numVal(glassEl);
     var t = numVal(tintEl);
     var tr = numVal(tripEl);
-    var base = g + t + tr;
+    var base = calcEffectiveBase(g, t, tr);
     var tot = vatOn ? Math.round(base * 1.1) : base;
     var basePay = (selectedPay === '외상') ? '계좌이체(외상)' : selectedPay;
     var payLabel = vatOn ? (selectedPay === '외상' ? '계좌이체(외상·부가세)' : selectedPay + '(부가세)') : basePay;
