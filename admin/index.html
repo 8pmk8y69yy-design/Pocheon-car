@@ -204,6 +204,13 @@
   }
   .memo-del:active{color:#d93838}
   .memo-empty{font-size:11px;color:#9aabbf;text-align:center;padding:8px 0 2px}
+
+  .shortcuts{margin-top:10px}
+  .info-card{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:10px 12px;margin-top:8px !important;box-shadow:0 2px 8px rgba(15,44,76,.04)}
+  .info-card .sec-head.is-fold{margin:0;padding:0;border:0}
+  .info-card .sec-head h2{font-size:12px;font-weight:800;color:#0f2c4c;gap:6px}
+  .info-card .fold-body .fold-in{padding-top:8px}
+  .memo-card{margin-top:8px;padding:10px 12px}
   .ic-place{background:#e8f7ec;color:#17915a}
   .ic-insta{background:#ffe9f1;color:#d6396c}
   .ic-blog{background:#e7f6f1;color:#0c9d7a}
@@ -810,10 +817,6 @@
 
     <!-- ============ 1. 내 채널 바로가기 ============ -->
     <section>
-      <div class="sec-head">
-        <h2><span class="bar"></span><span class="num">1</span>내 채널 바로가기</h2>
-        <span>눌러서 바로 열기</span>
-      </div>
       <div class="shortcuts">
         <a class="sc" href="https://naver.me/5Ol2CpOj" target="_blank" rel="noopener">
           <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
@@ -859,10 +862,10 @@
     </div>
 
     <!-- ============ 2. 자주 쓰는 정보 (접기/더보기) ============ -->
-    <section class="fold is-closed" data-fold>
+    <section class="fold is-closed info-card" data-fold>
       <div class="sec-head is-fold">
-        <h2><span class="bar"></span><span class="num">2</span>자주 쓰는 정보<span class="sum">계좌 · 주소 · 응대 멘트</span></h2>
-        <button class="fold-btn" type="button" aria-expanded="false" aria-controls="fold-info">+ 더보기</button>
+        <h2>📋 자주 쓰는 정보</h2>
+        <button class="fold-btn trk-fold" type="button" aria-expanded="false" aria-controls="fold-info">+ 더보기</button>
       </div>
       <div class="fold-body" id="fold-info">
         <div class="fold-in">
