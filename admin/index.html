@@ -919,6 +919,23 @@
       </div>
     </div>
 
+    <!-- ============ 고객 발송용 견적 ============ -->
+    <div class="memo-card" id="quote-card" hidden>
+      <div class="memo-head">
+        <div class="memo-title">💬 고객 발송용 견적</div>
+        <button type="button" class="trk-fold" data-card-fold="quote-card" aria-expanded="true">▴ 접기</button>
+      </div>
+      <div class="memo-body">
+        <div class="memo-sync" id="quote-card-meta" style="text-align:left;margin:0 0 7px"></div>
+        <input type="tel" class="memo-inp" id="quote-card-tel" placeholder="손님 번호 (전송용)" autocomplete="off" style="width:100%;box-sizing:border-box">
+        <textarea class="vat-preview" id="quote-card-text" rows="7" style="margin-top:7px;font-size:12px" spellcheck="false"></textarea>
+        <div style="display:flex;gap:6px;margin-top:7px">
+          <button type="button" class="vat-acct" id="quote-card-copy" style="flex:0 0 auto;padding:0 14px">복사</button>
+          <button type="button" class="vat-send" id="quote-card-send" style="flex:1 1 auto;margin:0">📩 문자로 전송</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ============ 2. 자주 쓰는 정보 (접기/더보기) ============ -->
     <section class="fold is-closed info-card" data-fold>
       <div class="sec-head is-fold">
@@ -2895,6 +2912,17 @@
         glass: g, tint: t, trip: tr, vat: vatOn, total: tot, pay: payLabel
       });
       savePending(pend);
+      try{
+        var qPrevEl2 = document.getElementById('lg-quote-preview');
+        localStorage.setItem('pocheon_last_quote_v1', JSON.stringify({
+          id: entryId,
+          savedAt: new Date().toISOString(),
+          tel: (lgTelEl && lgTelEl.value || '').trim(),
+          car: car, work: saveWork, total: tot, pay: payLabel,
+          text: qPrevEl2 ? qPrevEl2.value : ''
+        }));
+        if(typeof window.__renderQuoteCard === 'function') window.__renderQuoteCard();
+      }catch(e){}
       if(lgTelEl && (lgTelEl.value || '').trim()){
         var sq = loadSmsQueue();
         sq.unshift({
@@ -2983,7 +3011,7 @@
       editingRecId = null;
       if(saveBtn) saveBtn.textContent = '구글 시트에 저장하기';
       msgEl.style.color = '#1f9d63';
-      msgEl.textContent = '저장 완료! 저녁 마감 때 엑셀로 정리할게요.';
+      msgEl.textContent = '저장 완료! 견적 문자는 메모장 밑에서 바로 보낼 수 있어요.';
       saveBtn.disabled = false;
       setTimeout(function(){ if(msgEl.textContent.indexOf('저장 완료') >= 0) msgEl.textContent = ''; }, 4000);
     }).catch(function(){
@@ -3520,6 +3548,60 @@
       sb.textContent = '📷 공유';
     });
   });
+})();
+</script>
+
+<script>
+(function(){
+  var KEY = 'pocheon_last_quote_v1';
+  var card = document.getElementById('quote-card');
+  if(!card) return;
+  var metaEl = document.getElementById('quote-card-meta');
+  var telEl = document.getElementById('quote-card-tel');
+  var txtEl = document.getElementById('quote-card-text');
+  var sendBtn = document.getElementById('quote-card-send');
+  var copyBtn = document.getElementById('quote-card-copy');
+  var toastEl = document.getElementById('toast');
+  var toastTxt = document.getElementById('toast-txt');
+  var timer = null;
+  function showToast(msg){
+    if(!toastEl || !toastTxt) return;
+    toastTxt.textContent = msg;
+    toastEl.classList.add('show');
+    if(timer) clearTimeout(timer);
+    timer = setTimeout(function(){ toastEl.classList.remove('show'); }, 1700);
+  }
+  function fmt(n){ return Number(n || 0).toLocaleString('ko-KR'); }
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ return null; } }
+  function save(it){ try{ localStorage.setItem(KEY, JSON.stringify(it)); }catch(e){} }
+  function render(){
+    var it = load();
+    if(!it){ card.hidden = true; return; }
+    card.hidden = false;
+    if(metaEl) metaEl.textContent = (it.car || '') + ' · ' + (it.work || '') + ' · ' + fmt(it.total) + '원' + (it.pay ? ' · ' + it.pay : '');
+    if(telEl && document.activeElement !== telEl) telEl.value = it.tel || '';
+    if(txtEl && document.activeElement !== txtEl) txtEl.value = it.text || '';
+  }
+  window.__renderQuoteCard = render;
+  if(telEl) telEl.addEventListener('input', function(){ var it = load(); if(it){ it.tel = telEl.value.trim(); save(it); } });
+  if(txtEl) txtEl.addEventListener('input', function(){ var it = load(); if(it){ it.text = txtEl.value; save(it); } });
+  if(copyBtn) copyBtn.addEventListener('click', function(){
+    var t = txtEl ? txtEl.value : '';
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){ showToast('견적 문구 복사했어요'); }).catch(function(){ showToast('복사가 안 됐어요'); });
+    }else{
+      try{ txtEl.select(); document.execCommand('copy'); showToast('견적 문구 복사했어요'); }catch(e){ showToast('복사가 안 됐어요'); }
+    }
+  });
+  if(sendBtn) sendBtn.addEventListener('click', function(){
+    var it = load();
+    if(!it) return;
+    var digits = String((telEl && telEl.value) || '').replace(/[^0-9+]/g, '');
+    if(!digits){ showToast('손님 번호를 먼저 적어 주세요'); if(telEl) telEl.focus(); return; }
+    var sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? '&' : '?';
+    window.location.href = 'sms:' + digits + sep + 'body=' + encodeURIComponent(txtEl ? txtEl.value : (it.text || ''));
+  });
+  render();
 })();
 </script>
 
