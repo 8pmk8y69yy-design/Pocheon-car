@@ -75,6 +75,9 @@
     font-variant-numeric:tabular-nums;
   }
   .stamp i{width:6px;height:6px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 3px rgba(255,210,0,.16)}
+  .top-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px}
+  .top-row .stamp{margin-top:0}
+  .top-row .lg-open-btn{position:static;right:auto;bottom:auto;box-shadow:none}
 
   /* ---------------- 날씨 바 ---------------- */
   .wx-wrap{margin-bottom:11px}
@@ -253,6 +256,21 @@
   .trk-srcs{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
   .trk-chip{font-size:10.5px;font-weight:700;color:#3d536e;background:#eef3f9;border-radius:999px;padding:3px 8px}
   .trk-chip b{color:#0f2c4c;margin-left:3px}
+  /* 헤더 안 플레이스 유입 */
+  .top .trk-card{margin-top:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.17);box-shadow:none;padding:10px 12px 11px}
+  .top .trk-title{color:#fff}
+  .top .trk-dot{background:var(--yellow);box-shadow:none}
+  .top .trk-sum{color:#b9cde2}
+  .top .trk-meta{color:#9db4cc}
+  .top .trk-fold{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#d5e4f3}
+  .top .trk-box{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.15)}
+  .top .trk-l{color:#a8c0da}
+  .top .trk-v{color:#fff}
+  .top .trk-box.is-hi{background:var(--yellow);border-color:var(--yellow)}
+  .top .trk-box.is-hi .trk-l{color:#6a5600}
+  .top .trk-box.is-hi .trk-v{color:#0f2c4c}
+  .top .trk-chip{background:rgba(255,255,255,.10);color:#c8d9ea}
+  .top .trk-chip b{color:#fff}
   .rk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
   .rk-item{display:flex;align-items:center;justify-content:space-between;background:#f5f8fc;border:1px solid #e6edf6;border-radius:9px;padding:6px 9px;font-size:11px;font-weight:700;color:#3d536e}
   .rk-item b{color:#0f2c4c;font-weight:800}
@@ -738,13 +756,40 @@
         <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18.6c-1.1 0-1.9-.9-1.8-2l.9-9.4c.1-1 .9-1.8 1.9-1.8h10c1 0 1.8.8 1.9 1.8l.9 9.4c.1 1.1-.7 2-1.8 2H6Z" fill="currentColor"/><path d="M7.6 9.4 12 5.9" stroke="#ffd200" stroke-width="1.5" stroke-linecap="round"/><path d="M9.4 11.6 14.6 7.4" stroke="#ffd200" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg></span>
         <span class="brand-txt"><span class="nm">포천차유리</span><span class="sub">차량·중장비 유리 교환 · 일동면</span></span>
       </div>
-      <h1>포천차유리 <b>사장님</b><br>한눈에 보기</h1>
-      <div class="stamp"><i></i>2026-12-09 09:44 기준</div>
+      <div class="top-row">
+        <div class="stamp"><i></i>2026-12-09 09:44 기준</div>
+        <button type="button" class="lg-open-btn" id="lg-open" aria-label="매출 가계부 열기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/><path d="M8 7h8M8 10.5h6"/></svg>
+          <span>가계부</span>
+        </button>
+      </div>
 
-      <button type="button" class="lg-open-btn" id="lg-open" aria-label="매출 가계부 열기">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/><path d="M8 7h8M8 10.5h6"/></svg>
-        <span>가계부</span>
-      </button>
+      <div class="trk-card" id="trk-card">
+        <div class="trk-head">
+          <div class="trk-title"><span class="trk-dot"></span>플레이스 유입<span class="trk-sum" id="trk-sum">오늘 0 · 이번 달 0</span></div>
+          <div class="trk-meta">
+            <span id="trk-time"></span>
+            <button type="button" class="trk-fold" data-card-fold="trk-card" aria-expanded="true">▴ 접기</button>
+          </div>
+        </div>
+        <div class="trk-body">
+          <div class="trk-grid">
+            <div class="trk-box is-hi">
+              <div class="trk-l">오늘 클릭</div>
+              <div class="trk-v" id="trk-today">-</div>
+            </div>
+            <div class="trk-box">
+              <div class="trk-l">이번 달</div>
+              <div class="trk-v" id="trk-month">-</div>
+            </div>
+            <div class="trk-box">
+              <div class="trk-l">전체 누적</div>
+              <div class="trk-v" id="trk-total">-</div>
+            </div>
+          </div>
+          <div class="trk-srcs" id="trk-srcs"></div>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -807,33 +852,6 @@
           <span class="nm">카톡</span>
           <span class="sub">문의 응대</span>
         </a>
-      </div>
-
-      <div class="trk-card is-closed" id="trk-card" style="margin-top:8px">
-        <div class="trk-head">
-          <div class="trk-title"><span class="trk-dot"></span>플레이스 유입<span class="trk-sum" id="trk-sum">오늘 0 · 이번 달 0</span></div>
-          <div class="trk-meta">
-            <span id="trk-time"></span>
-            <button type="button" class="trk-fold" data-card-fold="trk-card" aria-expanded="false">▾ 펴기</button>
-          </div>
-        </div>
-        <div class="trk-body">
-          <div class="trk-grid">
-            <div class="trk-box is-hi">
-              <div class="trk-l">오늘 클릭</div>
-              <div class="trk-v" id="trk-today">-</div>
-            </div>
-            <div class="trk-box">
-              <div class="trk-l">이번 달</div>
-              <div class="trk-v" id="trk-month">-</div>
-            </div>
-            <div class="trk-box">
-              <div class="trk-l">전체 누적</div>
-              <div class="trk-v" id="trk-total">-</div>
-            </div>
-          </div>
-          <div class="trk-srcs" id="trk-srcs"></div>
-        </div>
       </div>
 
       <div class="trk-card is-closed" id="rk-card" style="margin-top:8px">
