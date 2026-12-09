@@ -1,6 +1,7 @@
 {
   "month": "2026-12",
   "lastClosedAt": "2026-12-09T12:03:22.000Z",
+  "localResetBefore": "2026-12-09T12:15:00.000Z",
   "closedItems": [],
   "pendingItems": []
 }
