@@ -1974,11 +1974,14 @@
 
     var payTarget = (it.kind === '외상') ? '외상' : '보험';
     paysWrap.querySelectorAll('.lg-pay').forEach(function(b){ b.classList.remove('is-on'); });
-    var pBtn = paysWrap.querySelector('.lg-pay[data-pay="' + payTarget + '"]');
-    if(pBtn) pBtn.classList.add('is-on');
-    if(payTarget === '외상'){
-      var trBtn = paysWrap.querySelector('.lg-pay[data-pay="계좌이체"]');
-      if(trBtn) trBtn.classList.add('is-on');
+    if(it.pays && it.pays.length){
+      it.pays.forEach(function(pv){
+        var pb = paysWrap.querySelector('.lg-pay[data-pay="' + pv + '"]');
+        if(pb) pb.classList.add('is-on');
+      });
+    }else{
+      var pBtn = paysWrap.querySelector('.lg-pay[data-pay="' + payTarget + '"]');
+      if(pBtn) pBtn.classList.add('is-on');
     }
     selectedPay = payTarget;
 
@@ -2091,6 +2094,17 @@
   monthTitleEl.textContent = '이번 달 작업 (' + (new Date().getMonth()+1) + '월)';
 
   var selectedPay = '카드';
+  function getSelectedPays(){
+    var arr = [];
+    paysWrap.querySelectorAll('.lg-pay.is-on').forEach(function(b){
+      var v = b.getAttribute('data-pay');
+      if(v) arr.push(v);
+    });
+    return arr;
+  }
+  function hasPay(name){
+    return getSelectedPays().indexOf(name) >= 0;
+  }
   var vatOn = false;
   var LS_DEL_KEY = 'pc_ledger_deleted_v1';
   var closedState = { month: curYM, lastClosedAt: '', closedItems: [], pendingItems: [] };
@@ -2355,7 +2369,7 @@
   renderSmsQueue();
 
   function calcEffectiveBase(g, t, tr){
-    if(selectedPay === '보험' && claimManual && claimAmtInp){
+    if(hasPay('보험') && claimManual && claimAmtInp){
       var edited = Number(String(claimAmtInp.value || '').replace(/[^0-9]/g, ''));
       if(edited > 0) return calcInsSelf(g) + t + tr + edited;
     }
@@ -2449,7 +2463,7 @@
     if(btn.id === 'lg-ws-chip'){
       var wsBox = document.getElementById('lg-ws-box');
       if(wsBox) wsBox.hidden = !on;
-      if(selectedPay === '보험'){
+      if(hasPay('보험')){
         claimManual = false;
         updateInsCalc(true);
       }
@@ -2517,7 +2531,7 @@
   if(wsSelfEl){
     wsSelfEl.addEventListener('change', function(){
       claimManual = false;
-      if(selectedPay === '보험') updateInsCalc(true);
+      if(hasPay('보험')) updateInsCalc(true);
     });
   }
   function calcInsSelf(g){
@@ -2560,15 +2574,17 @@
   function toggleSubBoxes(){
     var insBox = document.getElementById('lg-ins-box');
     var crBox = document.getElementById('lg-cr-box');
-    if(insBox) insBox.hidden = (selectedPay !== '보험');
-    if(crBox) crBox.hidden = (selectedPay !== '외상');
-    if(selectedPay === '보험') updateInsCalc(false);
+    var onIns = hasPay('보험');
+    var onCr = hasPay('외상');
+    if(insBox) insBox.hidden = !onIns;
+    if(crBox) crBox.hidden = !onCr;
+    if(onIns) updateInsCalc(false);
     else if(typeof updateTotal === 'function') updateTotal();
   }
   [glassEl, tintEl, tripEl].forEach(function(el){
     if(el) el.addEventListener('input', function(){
       if(el === glassEl) claimManual = false;
-      if(selectedPay === '보험') updateInsCalc(false);
+      if(hasPay('보험')) updateInsCalc(false);
     });
   });
   var insChips = document.getElementById('lg-ins-chips');
@@ -2586,13 +2602,11 @@
     var btn = e.target.closest('.lg-pay');
     if(!btn) return;
     var pVal = btn.getAttribute('data-pay');
-    paysWrap.querySelectorAll('.lg-pay').forEach(function(b){ b.classList.remove('is-on'); });
-    btn.classList.add('is-on');
-    if(pVal === '외상'){
-      var trBtn = paysWrap.querySelector('.lg-pay[data-pay="계좌이체"]');
-      if(trBtn) trBtn.classList.add('is-on');
-    }
-    selectedPay = pVal;
+    var wasOn = btn.classList.contains('is-on');
+    if(wasOn && getSelectedPays().length <= 1) return;
+    btn.classList.toggle('is-on', !wasOn);
+    var curPays = getSelectedPays();
+    selectedPay = curPays[0] || '카드';
     toggleSubBoxes();
   });
 
@@ -2799,8 +2813,9 @@
     var tr = numVal(tripEl);
     var base = calcEffectiveBase(g, t, tr);
     var tot = vatOn ? Math.round(base * 1.1) : base;
-    var basePay = (selectedPay === '외상') ? '계좌이체(외상)' : selectedPay;
-    var payLabel = vatOn ? (selectedPay === '외상' ? '계좌이체(외상·부가세)' : selectedPay + '(부가세)') : basePay;
+    var selPays = getSelectedPays();
+    var basePay = selPays.length ? selPays.join('+') : '카드';
+    var payLabel = vatOn ? basePay + '(부가세)' : basePay;
 
     if(!car){ msgEl.style.color = '#d93025'; msgEl.textContent = '차량을 입력해 주세요.'; carEl.focus(); return; }
     if(!work){ msgEl.style.color = '#d93025'; msgEl.textContent = '작업내용을 선택하거나 입력해 주세요.'; workEl.focus(); return; }
@@ -2878,8 +2893,11 @@
         renderSmsQueue();
         lgTelEl.value = '';
       }
-      if(selectedPay === '보험' || selectedPay === '외상'){
+      if(hasPay('보험') || hasPay('외상')){
         if(typeof window.__addReceivable === 'function'){
+          var onInsS = hasPay('보험');
+          var onCrS = hasPay('외상');
+          var recKind = onInsS ? '보험' : '외상';
           var compV = (document.getElementById('lg-ins-comp') && document.getElementById('lg-ins-comp').value || '').trim();
           var claimV = (document.getElementById('lg-ins-claim') && document.getElementById('lg-ins-claim').value || '').trim();
           var carNoV = (document.getElementById('lg-ins-carno') && document.getElementById('lg-ins-carno').value || '').trim();
@@ -2889,12 +2907,13 @@
           var crTelV = (document.getElementById('lg-cr-tel') && document.getElementById('lg-cr-tel').value || '').trim();
           var selfP = calcInsSelf(g);
           var editedClaim = claimAmtInp ? Number(String(claimAmtInp.value || '').replace(/[^0-9]/g, '')) : 0;
-          var recAmt = (selectedPay === '보험') ? (editedClaim > 0 ? editedClaim : Math.max(0, g - selfP)) : tot;
+          var recAmt = onInsS ? (editedClaim > 0 ? editedClaim : Math.max(0, g - selfP)) : tot;
           var telMatch = contactV.match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/);
           var insPersonV = telMatch ? contactV.replace(telMatch[0], '').replace(/[\s·,/]+/g, ' ').trim() : contactV;
           var recPayload = {
             id: entryId,
-            kind: selectedPay,
+            kind: recKind,
+            pays: selPays,
             date: dt,
             car: car,
             carNo: carNoV,
@@ -2904,8 +2923,8 @@
             work: saveWork,
             company: compV,
             claimNo: claimV,
-            name: (selectedPay === '보험') ? insPersonV : crNameV,
-            tel: (selectedPay === '보험') ? (telMatch ? telMatch[0] : '') : crTelV,
+            name: onInsS ? insPersonV : crNameV,
+            tel: onInsS ? (telMatch ? telMatch[0] : '') : crTelV,
             glass: g,
             selfPay: selfP,
             tint: t,
