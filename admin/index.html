@@ -142,29 +142,27 @@
   .fold.is-closed{margin-bottom:11px}
 
   /* ---------------- 1. 채널 바로가기 ---------------- */
-  .shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
   .sc{
-    display:flex;flex-direction:column;gap:7px;
-    background:#fff;border:1px solid #e8eef6;border-radius:15px;
-    padding:12px 12px 11px;
-    box-shadow:0 1px 3px rgba(16,40,70,.05);
+    display:flex;flex-direction:column;align-items:center;gap:4px;
+    background:#fff;border:1px solid #e8eef6;border-radius:13px;
+    padding:9px 3px 8px;text-align:center;
+    box-shadow:0 1px 2px rgba(16,40,70,.04);
     transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease;
     position:relative;overflow:hidden;
   }
-  .sc:active{transform:scale(.975);border-color:#cddcee;box-shadow:0 0 0 3px rgba(15,44,76,.06)}
-  .sc .ic{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center}
-  .sc .ic svg.i{width:18px;height:18px}
-  .sc .nm{font-size:13.5px;font-weight:800;color:var(--navy);letter-spacing:-.02em}
-  .sc .sub{font-size:10.5px;font-weight:600;color:#93a3b8;margin-top:-3px}
-  .sc .go{position:absolute;right:10px;top:10px;color:#c8d5e4}
-  .sc .go svg.i{width:12px;height:12px;stroke-width:2.2}
+  .sc:active{transform:scale(.97);border-color:#cddcee;box-shadow:0 0 0 3px rgba(15,44,76,.05)}
+  .sc .ic{width:26px;height:26px;border-radius:9px;display:flex;align-items:center;justify-content:center}
+  .sc .ic svg.i{width:15px;height:15px}
+  .sc .nm{font-size:9.5px;font-weight:800;color:#33506f;letter-spacing:-.02em;line-height:1.2}
+  .sc .sub{font-size:8.5px;font-weight:700;color:#9aabbf;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sc .go{display:none}
   .sc-stat{
-    position:absolute;right:26px;top:11px;
-    display:flex;flex-direction:column;align-items:flex-end;gap:2px;
-    font-size:10.5px;font-weight:700;color:#627892;line-height:1.25;
-    font-variant-numeric:tabular-nums;text-align:right;
+    display:flex;flex-direction:column;align-items:center;gap:0;
+    font-size:8.5px;font-weight:700;color:#9aabbf;line-height:1.25;
+    font-variant-numeric:tabular-nums;text-align:center;position:static;
   }
-  .sc-stat span b{color:var(--navy);font-weight:900}
+  .sc-stat span b{color:#4a6f96;font-weight:900}
   .ic-place{background:#e8f7ec;color:#17915a}
   .ic-insta{background:#ffe9f1;color:#d6396c}
   .ic-blog{background:#e7f6f1;color:#0c9d7a}
@@ -304,8 +302,8 @@
   /* 아주 좁은 화면(구형 SE 등) */
   @media (max-width:350px){
     .copy-row .cv{font-size:12px}
-    .sc .nm{font-size:13px}
-    .sc{padding:11px 10px 10px}
+    .sc .nm{font-size:9px}
+    .sc{padding:8px 2px 7px}
     .chk .d{min-width:48px;padding:5px 6px}
     .sec-head h2{font-size:13px}
   }
@@ -790,29 +788,23 @@
       </div>
       <div class="shortcuts">
         <a class="sc" href="https://naver.me/5Ol2CpOj" target="_blank" rel="noopener">
-          <span class="go"><svg class="i"><use href="#i-arrow"/></svg></span>
           <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
-          <span class="nm">네이버 플레이스</span>
-          <span class="sub">예약·리뷰 · 바로 열기</span>
+          <span class="nm">플레이스</span>
+          <span class="sub">예약·리뷰</span>
         </a>
         <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
-          <span class="go"><svg class="i"><use href="#i-arrow"/></svg></span>
-          <span class="sc-stat"><span>팔로워 <b>68</b></span><span>팔로우 <b>152</b></span></span>
           <span class="ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
-          <span class="nm">인스타그램</span>
-          <span class="sub">@pocheon_car · 30일 2,263회</span>
+          <span class="nm">인스타</span>
+          <span class="sc-stat"><span>팔로워 <b>68</b></span><span>팔로우 <b>152</b></span></span>
         </a>
         <a class="sc" href="https://blog.naver.com/dja980" target="_blank" rel="noopener">
-          <span class="go"><svg class="i"><use href="#i-arrow"/></svg></span>
-          <span class="sc-stat"><span>이웃 <b>15</b></span><span>오늘 <b>0</b></span></span>
           <span class="ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
-          <span class="nm">네이버 블로그</span>
+          <span class="nm">블로그</span>
           <span class="sub">상위노출 6건</span>
         </a>
         <a class="sc" href="https://open.kakao.com/o/s8goxkZi" target="_blank" rel="noopener">
-          <span class="go"><svg class="i"><use href="#i-arrow"/></svg></span>
           <span class="ic ic-kakao"><svg class="i"><use href="#i-chat"/></svg></span>
-          <span class="nm">카카오 오픈채팅</span>
+          <span class="nm">카톡</span>
           <span class="sub">문의 응대</span>
         </a>
       </div>
