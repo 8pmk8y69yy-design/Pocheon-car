@@ -171,6 +171,7 @@
     font-variant-numeric:tabular-nums;text-align:center;position:static;
   }
   .sc-stat span b{color:#4a6f96;font-weight:900}
+  .sc-dt{font-size:8px;font-weight:700;color:#b0becf;margin-top:2px}
   .ic-place{background:#e8f7ec;color:#17915a}
   .ic-insta{background:#ffe9f1;color:#d6396c}
   .ic-blog{background:#e7f6f1;color:#0c9d7a}
@@ -274,26 +275,6 @@
   .r-val em{font-style:normal;font-size:11px;font-weight:700;color:#627892;margin-left:1px}
   .r-sub{margin-top:2px;font-size:10px;font-weight:700;color:#17915a}
   .r-sub.muted{color:#8fa0b5;font-weight:600}
-
-  /* ---------------- 3. 예약 시간표 ---------------- */
-  .sched{padding:4px 14px 12px}
-  .s-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #eef2f8}
-  .s-row:last-child{border-bottom:0}
-  .s-ic{width:26px;height:26px;flex:0 0 auto;border-radius:8px;background:#f2f6fb;color:#5c7592;display:flex;align-items:center;justify-content:center}
-  .s-ic svg.i{width:14px;height:14px}
-  .s-body{flex:1 1 auto;min-width:0}
-  .s-name{font-size:12.5px;font-weight:700;color:var(--navy);letter-spacing:-.02em;line-height:1.35}
-  .s-name span{color:#9aabbf;font-weight:600}
-  .s-when{margin-top:3px;font-size:11px;font-weight:700;color:#5c7592;font-variant-numeric:tabular-nums;letter-spacing:.01em}
-  .s-when b{color:var(--navy);font-weight:800}
-  .s-when .sep{color:#c3d0e0;margin:0 4px}
-  .s-when .note{font-weight:600;color:#93a3b8}
-  .s-cnt{
-    flex:0 0 auto;background:#f2f6fb;border:1px solid #e3ebf5;border-radius:9px;
-    padding:4px 8px;font-size:11px;font-weight:900;color:var(--navy);
-    font-variant-numeric:tabular-nums;white-space:nowrap;
-  }
-  .s-cnt em{font-style:normal;font-weight:700;color:#7a8da5;font-size:10px}
 
   /* ---------------- 푸터 ---------------- */
   .foot{padding:6px 18px 10px;text-align:center}
@@ -806,16 +787,19 @@
           <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
           <span class="nm">플레이스</span>
           <span class="sc-stat"><span>인스타 <b id="trk-insta-num">7</b></span><span>블로그 <b id="trk-blog-num">0</b></span></span>
+          <span class="sc-dt">최근 12/08</span>
         </a>
         <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
           <span class="ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
           <span class="nm">인스타</span>
           <span class="sc-stat"><span>팔로워 <b>68</b></span><span>팔로우 <b>152</b></span></span>
+          <span class="sc-dt">최근 12/09</span>
         </a>
         <a class="sc" href="https://blog.naver.com/dja980" target="_blank" rel="noopener">
           <span class="ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
           <span class="nm">블로그</span>
           <span class="sub">상위노출 6건</span>
+          <span class="sc-dt">최근 12/08</span>
         </a>
         <a class="sc" href="https://open.kakao.com/o/s8goxkZi" target="_blank" rel="noopener">
           <span class="ic ic-kakao"><svg class="i"><use href="#i-chat"/></svg></span>
@@ -824,25 +808,6 @@
         </a>
       </div>
 
-      <div class="trk-card is-closed" id="rk-card" style="margin-top:8px">
-        <div class="trk-head">
-          <div class="trk-title">📍 플레이스 순위<span class="trk-sum">1위 3건 · 3위 1건</span></div>
-          <div class="trk-meta">
-            <button type="button" class="trk-fold" data-card-fold="rk-card" aria-expanded="false">▾ 펴기</button>
-          </div>
-        </div>
-        <div class="trk-body">
-          <div class="rk-grid">
-            <div class="rk-item"><span>포천 차유리</span><b>6위</b></div>
-            <div class="rk-item"><span>포천자동차유리</span><b>6위</b></div>
-            <div class="rk-item"><span>포천 중장비유리</span><b>1위</b></div>
-            <div class="rk-item"><span>포천 화물차유리</span><b>1위</b></div>
-            <div class="rk-item"><span>포천 굴삭기유리</span><b>1위</b></div>
-            <div class="rk-item"><span>포천 자동차유리교환</span><b>3위</b></div>
-          </div>
-          <div class="rk-note">매일 09:30 자동 갱신</div>
-        </div>
-      </div>
     </section>
 
     <!-- ============ 2. 자주 쓰는 정보 (접기/더보기) ============ -->
@@ -899,56 +864,25 @@
       </div>
     </section>
 
-    <!-- ============ 3. 예약 시간표 (접기/더보기) ============ -->
-    <section class="fold is-closed" data-fold>
-      <div class="sec-head is-fold">
-        <h2><span class="bar"></span><span class="num">3</span>예약 시간표<span class="sum">3개 자동 실행 중</span></h2>
-        <button class="fold-btn" type="button" aria-expanded="false" aria-controls="fold-sched">+ 더보기</button>
-      </div>
-      <div class="fold-body" id="fold-sched">
-        <div class="fold-in">
-          <div class="card sched">
-
-            <div class="s-row">
-              <span class="s-ic"><svg class="i"><use href="#i-doc"/></svg></span>
-              <div class="s-body">
-                <div class="s-name">블로그 받을 목록</div>
-                <div class="s-when">메일로 몰아 받기 <span class="note">· 그랜드 카니발 외 2건 대기</span></div>
-              </div>
-              <span class="s-cnt">3건</span>
-            </div>
-
-            <div class="s-row">
-              <span class="s-ic"><svg class="i"><use href="#i-reel"/></svg></span>
-              <div class="s-body">
-                <div class="s-name">인스타 릴스 전환</div>
-                <div class="s-when">매일 <b>09:00</b> <span class="note">· 다음 두산 DX300LC-5</span></div>
-              </div>
-              <span class="s-cnt">13 <em>/ 14건</em></span>
-            </div>
-
-            <div class="s-row">
-              <span class="s-ic"><svg class="i"><use href="#i-follow"/></svg></span>
-              <div class="s-body">
-                <div class="s-name">인스타 팔로우·좋아요·맞팔</div>
-                <div class="s-when">매일 <b>09:15</b><span class="sep">·</span><b>12:30</b><span class="sep">·</span><b>15:45</b><span class="sep">·</span><b>19:00</b></div>
-              </div>
-              <span class="s-cnt">68 <em>/ 500명</em></span>
-            </div>
-
-            <div class="s-row">
-              <span class="s-ic"><svg class="i"><use href="#i-chat"/></svg></span>
-              <div class="s-body">
-                <div class="s-name">인스타 DM · 당근 채팅 응대</div>
-                <div class="s-when">인스타 DM <b>08~20시</b> <span class="sep">·</span> 당근 <b>09:30·14:00·18:30</b></div>
-              </div>
-              <span class="s-cnt">오늘 0건</span>
-            </div>
-
+    <div class="trk-card is-closed" id="rk-card" style="margin-top:8px">
+        <div class="trk-head">
+          <div class="trk-title">📍 플레이스 순위<span class="trk-sum">1위 3건 · 3위 1건</span></div>
+          <div class="trk-meta">
+            <button type="button" class="trk-fold" data-card-fold="rk-card" aria-expanded="false">▾ 펴기</button>
           </div>
         </div>
+        <div class="trk-body">
+          <div class="rk-grid">
+            <div class="rk-item"><span>포천 차유리</span><b>6위</b></div>
+            <div class="rk-item"><span>포천자동차유리</span><b>6위</b></div>
+            <div class="rk-item"><span>포천 중장비유리</span><b>1위</b></div>
+            <div class="rk-item"><span>포천 화물차유리</span><b>1위</b></div>
+            <div class="rk-item"><span>포천 굴삭기유리</span><b>1위</b></div>
+            <div class="rk-item"><span>포천 자동차유리교환</span><b>3위</b></div>
+          </div>
+          <div class="rk-note">매일 09:30 자동 갱신</div>
+        </div>
       </div>
-    </section>
 
   </main>
 
