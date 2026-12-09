@@ -1,6 +1,12 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-09T08:05:33Z",
-  "memos": [],
+  "updatedAt": "2026-12-09T08:40:10Z",
+  "memos": [
+    {
+      "id": "mmxfulsqr0nuy",
+      "text": "14일 이후 철원 레미콘 as",
+      "at": "2026-12-09T08:10:25.992Z"
+    }
+  ],
   "deleted": []
 }
