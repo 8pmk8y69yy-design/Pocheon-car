@@ -242,6 +242,9 @@
   .ins-sum-v{font-size:21px;font-weight:900;color:var(--yellow);margin-top:2px}
   .ins-sum-r{text-align:right;font-size:11px;color:#cbd8e8;line-height:1.55}
   .ins-item{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:12px 13px;box-shadow:0 2px 6px rgba(15,44,76,.04)}
+  .ins-item.is-paid{background:#f5f8fa;border-color:#dce5ef;opacity:.76}
+  .ins-tag.is-paid{background:#e3f5ec;color:#177e4e}
+  .ins-undo{border:1px solid #cbd9e8;background:#fff;color:#2b4a6f;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
   .ins-it-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
   .ins-tag{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:#e8f2fc;color:#1b6ec2}
   .ins-tag.is-cr{background:#fff4df;color:#b86b00}
@@ -2739,6 +2742,7 @@
 <script>
 (function(){
   var KEY = 'pocheon_admin_receivables_v1';
+  var TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
   var openBtn = document.getElementById('ins-open');
   var closeBtn = document.getElementById('ins-close');
   var modal = document.getElementById('ins-modal');
@@ -2751,8 +2755,16 @@
   if(!openBtn || !modal || !listEl) return;
 
   function load(){
-    try{ return JSON.parse(localStorage.getItem(KEY) || '[]'); }
-    catch(e){ return []; }
+    var arr = [];
+    try{ arr = JSON.parse(localStorage.getItem(KEY) || '[]'); }
+    catch(e){ arr = []; }
+    var now = Date.now();
+    var filtered = arr.filter(function(it){
+      if(!it.paidAt) return true;
+      return (now - Number(it.paidAt)) < TWO_DAYS_MS;
+    });
+    if(filtered.length !== arr.length) save(filtered);
+    return filtered;
   }
   function save(arr){
     try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){}
@@ -2766,19 +2778,31 @@
     var d2 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.max(0, Math.round((d2 - d1) / 86400000));
   }
+  function remainLabel(paidAt){
+    var leftMs = Math.max(0, TWO_DAYS_MS - (Date.now() - Number(paidAt)));
+    var hrs = Math.ceil(leftMs / 3600000);
+    if(hrs >= 24) return Math.ceil(hrs / 24) + '일 후 자동삭제';
+    return hrs + '시간 후 자동삭제';
+  }
   function render(){
-    var arr = load();
+    var raw = load();
+    // 미수금(위) → 입금완료(아래) 정렬
+    var unpaid = raw.filter(function(it){ return !it.paidAt; });
+    var paid = raw.filter(function(it){ return !!it.paidAt; });
+    var arr = unpaid.concat(paid);
+    if(arr.length !== raw.length || JSON.stringify(arr) !== JSON.stringify(raw)) save(arr);
+
     if(badge){
-      badge.textContent = String(arr.length);
-      badge.hidden = (arr.length === 0);
+      badge.textContent = String(unpaid.length);
+      badge.hidden = (unpaid.length === 0);
     }
     var totAll = 0, totIns = 0, totCr = 0;
-    arr.forEach(function(it){
+    unpaid.forEach(function(it){
       var a = Number(it.amount || 0);
       totAll += a;
       if(it.kind === '보험') totIns += a; else totCr += a;
     });
-    if(sumCnt) sumCnt.textContent = '들어올 총 금액 (' + arr.length + '건)';
+    if(sumCnt) sumCnt.textContent = '들어올 총 금액 (' + unpaid.length + '건)';
     if(sumTot) sumTot.textContent = totAll.toLocaleString('ko-KR') + '원';
     if(sumIns) sumIns.textContent = totIns.toLocaleString('ko-KR') + '원';
     if(sumCr) sumCr.textContent = totCr.toLocaleString('ko-KR') + '원';
@@ -2792,16 +2816,21 @@
       return;
     }
     arr.forEach(function(it, idx){
+      var isPaid = !!it.paidAt;
       var card = document.createElement('div');
-      card.className = 'ins-item';
+      card.className = 'ins-item' + (isPaid ? ' is-paid' : '');
 
       var top = document.createElement('div');
       top.className = 'ins-it-top';
       var tag = document.createElement('span');
-      tag.className = 'ins-tag' + (it.kind === '외상' ? ' is-cr' : '');
-      var dDay = daysDiff(it.date);
-      var tagTxt = it.kind + (it.company ? ' · ' + it.company : '') + ' · D+' + dDay;
-      tag.textContent = tagTxt;
+      if(isPaid){
+        tag.className = 'ins-tag is-paid';
+        tag.textContent = '입금완료 · ' + remainLabel(it.paidAt);
+      }else{
+        tag.className = 'ins-tag' + (it.kind === '외상' ? ' is-cr' : '');
+        var dDay = daysDiff(it.date);
+        tag.textContent = it.kind + (it.company ? ' · ' + it.company : '') + ' · D+' + dDay;
+      }
       var dt = document.createElement('span');
       dt.className = 'ins-dt';
       dt.textContent = (it.date || '') + ' 시공';
@@ -2828,7 +2857,7 @@
       if(it.kind === '보험'){
         note.textContent = '유리 ' + Number(it.glass||0).toLocaleString('ko-KR') + '원 (자기부담 ' + Number(it.selfPay||0).toLocaleString('ko-KR') + '원' + (it.tint ? ' · 썬팅 ' + Number(it.tint).toLocaleString('ko-KR') + '원' : '') + ' 현장수금)';
       }else{
-        note.textContent = '외상 입금 대기';
+        note.textContent = isPaid ? '외상 입금 확인됨' : '외상 입금 대기';
       }
 
       var bot = document.createElement('div');
@@ -2836,7 +2865,7 @@
       var amtBox = document.createElement('div');
       var amtL = document.createElement('span');
       amtL.className = 'ins-amt-l';
-      amtL.textContent = (it.kind === '보험') ? '보험사 입금 예정' : '받을 금액';
+      amtL.textContent = isPaid ? '입금 완료 금액' : ((it.kind === '보험') ? '보험사 입금 예정' : '받을 금액');
       var amtV = document.createElement('div');
       amtV.className = 'ins-amt-v';
       amtV.textContent = Number(it.amount||0).toLocaleString('ko-KR') + '원';
@@ -2849,12 +2878,26 @@
       delBtn.addEventListener('click', function(){
         var cur = load(); cur.splice(idx, 1); save(cur); render();
       });
-      var doneBtn = document.createElement('button');
-      doneBtn.type = 'button'; doneBtn.className = 'ins-done'; doneBtn.textContent = '입금완료';
-      doneBtn.addEventListener('click', function(){
-        var cur = load(); cur.splice(idx, 1); save(cur); render();
-      });
-      acts.appendChild(delBtn); acts.appendChild(doneBtn);
+      acts.appendChild(delBtn);
+      if(isPaid){
+        var undoBtn = document.createElement('button');
+        undoBtn.type = 'button'; undoBtn.className = 'ins-undo'; undoBtn.textContent = '되돌리기';
+        undoBtn.addEventListener('click', function(){
+          var cur = load();
+          if(cur[idx]) delete cur[idx].paidAt;
+          save(cur); render();
+        });
+        acts.appendChild(undoBtn);
+      }else{
+        var doneBtn = document.createElement('button');
+        doneBtn.type = 'button'; doneBtn.className = 'ins-done'; doneBtn.textContent = '입금완료';
+        doneBtn.addEventListener('click', function(){
+          var cur = load();
+          if(cur[idx]) cur[idx].paidAt = Date.now();
+          save(cur); render();
+        });
+        acts.appendChild(doneBtn);
+      }
       bot.appendChild(amtBox); bot.appendChild(acts);
 
       card.appendChild(top);
