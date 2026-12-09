@@ -1,12 +1,8 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-09T08:03:38Z",
-  "memos": [
-    {
-      "id": "mmxfubbp3w8ph",
-      "text": "쏘렌토 앞유리 재고 확인 (테스트)",
-      "at": "2026-12-09T08:02:17.720Z"
-    }
-  ],
-  "deleted": []
+  "updatedAt": "2026-12-09T08:04:26Z",
+  "memos": [],
+  "deleted": [
+    "mmxfubbp3w8ph"
+  ]
 }
