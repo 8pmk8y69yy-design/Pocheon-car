@@ -9,7 +9,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex,nofollow">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f2c4c'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23ffd200' font-family='sans-serif' font-weight='bold'%3E%EC%B0%A8%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f2c4c'/%3E%3Cpath d='M16 50c-3 0-5.2-2.4-4.9-5.4l2.4-25.2c.3-2.7 2.4-4.8 5.1-4.8h27c2.7 0 4.8 2.1 5.1 4.8l2.4 25.2c.3 3-1.9 5.4-4.9 5.4H16Z' fill='%23ffd200'/%3E%3Cpath d='M26 24 36 17M30 28 42 20' stroke='%230f2c4c' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root{
     --navy:#0f2c4c;
@@ -56,6 +56,15 @@
     font-size:12px;font-weight:900;color:var(--navy);letter-spacing:-.06em;
   }
   .brandline .shop{font-size:11.5px;font-weight:700;color:#b7cbe2;letter-spacing:.04em}
+  .brandline .logo{
+    width:30px;height:30px;border-radius:9px;background:var(--yellow);
+    display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--navy);
+  }
+  .brandline .logo svg{width:74%;height:74%;display:block}
+  .brandline .brand-txt{display:flex;flex-direction:column;min-width:0;gap:1px}
+  .brandline .brand-txt .nm{font-size:14px;font-weight:800;color:#fff;letter-spacing:-.01em;line-height:1.15}
+  .brandline .brand-txt .sub{font-size:9.5px;font-weight:700;color:#9fb5cc;letter-spacing:0}
+  .lock-mark svg{width:62%;height:62%;display:block}
   h1{margin:0;font-size:20.5px;line-height:1.32;font-weight:800;letter-spacing:-.03em;color:#fff}
   h1 b{color:var(--yellow);font-weight:800}
   .stamp{
@@ -677,7 +686,7 @@
 <!-- ---------- 잠금 오버레이 ---------- -->
 <div class="lock" id="lock" hidden>
   <div class="lock-box">
-    <div class="lock-mark">차</div>
+    <div class="lock-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18.6c-1.1 0-1.9-.9-1.8-2l.9-9.4c.1-1 .9-1.8 1.9-1.8h10c1 0 1.8.8 1.9 1.8l.9 9.4c.1 1.1-.7 2-1.8 2H6Z" fill="currentColor"/><path d="M7.6 9.4 12 5.9" stroke="#ffd200" stroke-width="1.5" stroke-linecap="round"/><path d="M9.4 11.6 14.6 7.4" stroke="#ffd200" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg></div>
     <h2>포천차유리 관리 화면</h2>
     <p>비밀번호 4자리를 눌러 주세요</p>
     <div class="lock-dots" id="lock-dots"><i></i><i></i><i></i><i></i></div>
@@ -728,8 +737,8 @@
   <header class="top">
     <div class="top-in">
       <div class="brandline">
-        <span class="mark">차</span>
-        <span class="shop">포천차유리 · 관리 화면</span>
+        <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18.6c-1.1 0-1.9-.9-1.8-2l.9-9.4c.1-1 .9-1.8 1.9-1.8h10c1 0 1.8.8 1.9 1.8l.9 9.4c.1 1.1-.7 2-1.8 2H6Z" fill="currentColor"/><path d="M7.6 9.4 12 5.9" stroke="#ffd200" stroke-width="1.5" stroke-linecap="round"/><path d="M9.4 11.6 14.6 7.4" stroke="#ffd200" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg></span>
+        <span class="brand-txt"><span class="nm">포천차유리</span><span class="sub">차량·중장비 유리 교환 · 일동면</span></span>
       </div>
       <h1>포천차유리 <b>사장님</b><br>한눈에 보기</h1>
       <div class="stamp"><i></i>2026-12-09 09:44 기준</div>
