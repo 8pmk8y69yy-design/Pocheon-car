@@ -2260,6 +2260,10 @@
     workEl.value = picked.join(' + ');
     updateQuotePreview(false);
   }
+  function refreshOut(){
+    outTintOn = hasTintWork();
+    updateOutPreview(false);
+  }
 
   chipsWrap.addEventListener('click', function(e){
     var btn = e.target.closest('.lg-chip');
@@ -2294,8 +2298,7 @@
       }
     }
     syncWorkText();
-    outTintOn = hasTintWork();
-    updateOutPreview(false);
+    refreshOut();
   });
 
   if(tintOpts){
@@ -2314,6 +2317,7 @@
       var btn = e.target.closest('.lg-opt');
       if(!btn) return;
       btn.classList.toggle('is-on');
+      refreshOut();
     });
   });
 
@@ -2332,6 +2336,7 @@
         }
       }
       syncWorkText();
+      refreshOut();
     });
   }
 
@@ -2342,6 +2347,7 @@
       if(!btn) return;
       btn.classList.toggle('is-on');
       syncWorkText();
+      refreshOut();
     });
   });
 
