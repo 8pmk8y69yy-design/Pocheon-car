@@ -2462,6 +2462,12 @@
       resetFrontOpts();
       resetRearOpts();
       resetSideMenus();
+      if(tintOpts){
+        tintOpts.classList.remove('is-open');
+        tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+      }
+      outEdited = false;
+      refreshOut();
       if(msgEl) msgEl.textContent = '';
       updateTotal();
       updateQuotePreview(true);
