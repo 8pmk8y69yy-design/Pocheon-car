@@ -1122,6 +1122,7 @@
             <input type="text" class="lg-sub-inp" id="lg-ins-comp" placeholder="보험사 이름 (직접 입력 가능)" autocomplete="off">
             <input type="text" class="lg-sub-inp" id="lg-ins-claim" placeholder="접수번호" autocomplete="off">
             <input type="text" class="lg-sub-inp" id="lg-ins-carno" placeholder="차량번호 (예: 12가 3456)" autocomplete="off">
+            <input type="tel" class="lg-sub-inp" id="lg-ins-owner-tel" placeholder="차주 전화번호" autocomplete="off">
             <input type="text" class="lg-sub-inp" id="lg-ins-contact" placeholder="담당자 이름 / 전화번호" autocomplete="off">
             <label id="lg-ins-ws-self-wrap" hidden style="display:none;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1b4f8c;margin:4px 0 6px;cursor:pointer">
               <input type="checkbox" id="lg-ins-ws-self" style="width:16px;height:16px;accent-color:#1b6ec2">
@@ -2768,6 +2769,7 @@
           var compV = (document.getElementById('lg-ins-comp') && document.getElementById('lg-ins-comp').value || '').trim();
           var claimV = (document.getElementById('lg-ins-claim') && document.getElementById('lg-ins-claim').value || '').trim();
           var carNoV = (document.getElementById('lg-ins-carno') && document.getElementById('lg-ins-carno').value || '').trim();
+          var ownerTelV = (document.getElementById('lg-ins-owner-tel') && document.getElementById('lg-ins-owner-tel').value || '').trim();
           var contactV = (document.getElementById('lg-ins-contact') && document.getElementById('lg-ins-contact').value || '').trim();
           var crNameV = (document.getElementById('lg-cr-name') && document.getElementById('lg-cr-name').value || '').trim();
           var crTelV = (document.getElementById('lg-cr-tel') && document.getElementById('lg-cr-tel').value || '').trim();
@@ -2782,6 +2784,7 @@
             date: dt,
             car: car,
             carNo: carNoV,
+            ownerTel: ownerTelV,
             workshop: wsNameVal,
             wsNoSelf: isWsInsNoSelf(),
             work: saveWork,
@@ -2796,7 +2799,7 @@
             amount: recAmt
           });
         }
-        ['lg-ins-comp','lg-ins-claim','lg-ins-carno','lg-ins-contact','lg-ws-name','lg-cr-name','lg-cr-tel'].forEach(function(id){
+        ['lg-ins-comp','lg-ins-claim','lg-ins-carno','lg-ins-owner-tel','lg-ins-contact','lg-ws-name','lg-cr-name','lg-cr-tel'].forEach(function(id){
           var el = document.getElementById(id); if(el) el.value = '';
         });
         var wsBoxClr = document.getElementById('lg-ws-box'); if(wsBoxClr) wsBoxClr.hidden = true;
@@ -3234,6 +3237,7 @@
       meta.className = 'ins-meta';
       var parts = [];
       if(it.claimNo) parts.push('접수 ' + it.claimNo);
+      if(it.ownerTel) parts.push('차주 ' + it.ownerTel);
       if(parts.length) meta.appendChild(document.createTextNode(parts.join(' · ') + (it.tel ? ' · ' : '')));
       if(it.tel){
         var a = document.createElement('a');
