@@ -1125,7 +1125,7 @@
             <div class="lg-ins-calc">
               <div class="lg-ins-row"><span>자기부담금 (100만↓ 20만 · 초과 20% · 최대 50만)</span><b id="lg-ins-self">0원</b></div>
               <div class="lg-ins-row"><span>현장 수금 (자기부담 + 썬팅 + 출장)</span><b id="lg-ins-spot">0원</b></div>
-              <div class="lg-ins-row hi"><span>보험사 입금 예정 (유리 - 자기부담)</span><b id="lg-ins-claim-amt" style="color:#1b6ec2">0원</b></div>
+              <div class="lg-ins-row hi"><span>보험사 입금 예정 (수정 가능)</span><span style="display:inline-flex;align-items:center;gap:4px"><input type="number" inputmode="numeric" id="lg-ins-claim-amt-inp" class="lg-sub-inp" style="width:118px;margin:0;padding:5px 8px;text-align:right;font-weight:800;color:#1b6ec2" placeholder="0"><b style="color:#1b6ec2">원</b></span></div>
             </div>
           </div>
           <div class="lg-subbox is-cr" id="lg-cr-box" hidden>
@@ -2241,27 +2241,36 @@
     if(g <= 1000000) return Math.min(g, 200000);
     return Math.min(500000, Math.round(g * 0.2));
   }
-  function updateInsCalc(){
+  var claimAmtInp = document.getElementById('lg-ins-claim-amt-inp');
+  var claimManual = false;
+  if(claimAmtInp){
+    claimAmtInp.addEventListener('input', function(){ claimManual = true; });
+  }
+  function updateInsCalc(forceAuto){
     var g = numVal(glassEl), t = numVal(tintEl), tr = numVal(tripEl);
     var selfPay = calcInsSelf(g);
     var spot = selfPay + t + tr;
     var claimAmt = Math.max(0, g - selfPay);
     var elSelf = document.getElementById('lg-ins-self');
     var elSpot = document.getElementById('lg-ins-spot');
-    var elClaim = document.getElementById('lg-ins-claim-amt');
     if(elSelf) elSelf.textContent = selfPay.toLocaleString('ko-KR') + '원';
     if(elSpot) elSpot.textContent = spot.toLocaleString('ko-KR') + '원';
-    if(elClaim) elClaim.textContent = claimAmt.toLocaleString('ko-KR') + '원';
+    if(claimAmtInp && (forceAuto || !claimManual)){
+      claimAmtInp.value = claimAmt > 0 ? String(claimAmt) : '';
+    }
   }
   function toggleSubBoxes(){
     var insBox = document.getElementById('lg-ins-box');
     var crBox = document.getElementById('lg-cr-box');
     if(insBox) insBox.hidden = (selectedPay !== '보험');
     if(crBox) crBox.hidden = (selectedPay !== '외상');
-    if(selectedPay === '보험') updateInsCalc();
+    if(selectedPay === '보험') updateInsCalc(false);
   }
   [glassEl, tintEl, tripEl].forEach(function(el){
-    if(el) el.addEventListener('input', function(){ if(selectedPay === '보험') updateInsCalc(); });
+    if(el) el.addEventListener('input', function(){
+      if(el === glassEl) claimManual = false;
+      if(selectedPay === '보험') updateInsCalc(false);
+    });
   });
   var insChips = document.getElementById('lg-ins-chips');
   if(insChips){
@@ -2277,9 +2286,14 @@
   paysWrap.addEventListener('click', function(e){
     var btn = e.target.closest('.lg-pay');
     if(!btn) return;
+    var pVal = btn.getAttribute('data-pay');
     paysWrap.querySelectorAll('.lg-pay').forEach(function(b){ b.classList.remove('is-on'); });
     btn.classList.add('is-on');
-    selectedPay = btn.getAttribute('data-pay');
+    if(pVal === '외상'){
+      var trBtn = paysWrap.querySelector('.lg-pay[data-pay="계좌이체"]');
+      if(trBtn) trBtn.classList.add('is-on');
+    }
+    selectedPay = pVal;
     toggleSubBoxes();
   });
 
@@ -2477,7 +2491,8 @@
     var tr = numVal(tripEl);
     var base = g + t + tr;
     var tot = vatOn ? Math.round(base * 1.1) : base;
-    var payLabel = vatOn ? selectedPay + '(부가세)' : selectedPay;
+    var basePay = (selectedPay === '외상') ? '계좌이체(외상)' : selectedPay;
+    var payLabel = vatOn ? (selectedPay === '외상' ? '계좌이체(외상·부가세)' : selectedPay + '(부가세)') : basePay;
 
     if(!car){ msgEl.style.color = '#d93025'; msgEl.textContent = '차량을 입력해 주세요.'; carEl.focus(); return; }
     if(!work){ msgEl.style.color = '#d93025'; msgEl.textContent = '작업내용을 선택하거나 입력해 주세요.'; workEl.focus(); return; }
@@ -2530,7 +2545,8 @@
           var crNameV = (document.getElementById('lg-cr-name') && document.getElementById('lg-cr-name').value || '').trim();
           var crTelV = (document.getElementById('lg-cr-tel') && document.getElementById('lg-cr-tel').value || '').trim();
           var selfP = calcInsSelf(g);
-          var recAmt = (selectedPay === '보험') ? Math.max(0, g - selfP) : tot;
+          var editedClaim = claimAmtInp ? Number(String(claimAmtInp.value || '').replace(/[^0-9]/g, '')) : 0;
+          var recAmt = (selectedPay === '보험') ? (editedClaim > 0 ? editedClaim : Math.max(0, g - selfP)) : tot;
           window.__addReceivable({
             id: entryId,
             kind: selectedPay,
@@ -2552,7 +2568,8 @@
           var el = document.getElementById(id); if(el) el.value = '';
         });
         if(insChips) insChips.querySelectorAll('.lg-ins-chip.is-on').forEach(function(x){ x.classList.remove('is-on'); });
-        updateInsCalc();
+        claimManual = false;
+        updateInsCalc(true);
       }
 
       carEl.value = '';
