@@ -3507,5 +3507,27 @@
   });
 })();
 </script>
+
+<div class="test-clean-wrap" style="text-align:center;margin:24px 0 40px">
+  <button type="button" id="test-clean-btn" style="background:none;border:0;padding:6px 10px;color:#9aa7b4;font-size:12px;text-decoration:underline;cursor:pointer">테스트로 넣은 내역 모두 지우기</button>
+</div>
+<script>
+(function(){
+  var b = document.getElementById('test-clean-btn');
+  if(!b) return;
+  b.addEventListener('click', function(){
+    var ok = window.confirm('테스트로 넣은 내역을 모두 지웁니다.\n\n- 보험·외상 미수금 목록\n- 출고 문자 대기 목록\n- 저녁 마감 대기 목록\n- 삭제 기록\n\n실제로 남겨야 할 내역이 없는지 확인해 주세요.');
+    if(!ok) return;
+    try{
+      localStorage.removeItem('pocheon_admin_receivables_v1');
+      localStorage.removeItem('pocheon_admin_sms_queue_v1');
+      localStorage.removeItem('pocheon_ledger_pending_v1');
+      localStorage.removeItem('pc_ledger_deleted_v1');
+    }catch(e){}
+    window.alert('테스트 내역을 모두 지웠습니다.');
+    location.reload();
+  });
+})();
+</script>
 </body>
 </html>
