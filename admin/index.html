@@ -2101,22 +2101,27 @@
     var t = numVal(tintEl);
     return t > 0 || w.indexOf('썬팅') !== -1;
   }
+  function isSideWorkText(w){
+    if(w.indexOf('측면유리') !== -1) return true;
+    return /(운전석|조수석)[^+\n]*유리/.test(w);
+  }
   function getTintPart(){
     if(tintOpts){
       var onBtn = tintOpts.querySelector('.lg-tpart.is-on');
       if(onBtn) return onBtn.getAttribute('data-tpart');
     }
     var w = (workEl && workEl.value) ? workEl.value : '';
-    if(w.indexOf('전면유리') !== -1 && w.indexOf('후면유리') === -1 && w.indexOf('측면유리') === -1) return '전면';
-    if(w.indexOf('후면유리') !== -1 && w.indexOf('전면유리') === -1 && w.indexOf('측면유리') === -1) return '후면';
-    if(w.indexOf('측면유리') !== -1 && w.indexOf('전면유리') === -1 && w.indexOf('후면유리') === -1) return '측면';
+    var sideOnly = isSideWorkText(w) && w.indexOf('전면유리') === -1 && w.indexOf('후면유리') === -1;
+    if(w.indexOf('전면유리') !== -1 && w.indexOf('후면유리') === -1 && !sideOnly) return '전면';
+    if(w.indexOf('후면유리') !== -1 && w.indexOf('전면유리') === -1 && !sideOnly) return '후면';
+    if(sideOnly) return '측면';
     return '전체';
   }
   function buildOutText(){
     var w = (workEl && workEl.value) ? workEl.value : '';
     var isFront = w.indexOf('전면유리') !== -1;
     var isRear = w.indexOf('후면유리') !== -1;
-    var isSide = w.indexOf('측면유리') !== -1;
+    var isSide = isSideWorkText(w);
     var lines = ['오늘 시공 맡겨 주셔서 감사합니다. 포천차유리입니다.', ''];
 
     if(isFront || isRear){
