@@ -59,7 +59,9 @@
   .brandline .logo{
     width:30px;height:30px;border-radius:9px;background:var(--yellow);
     display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--navy);
+    transition:transform .12s ease;
   }
+  .brandline .logo:active{transform:scale(.93)}
   .brandline .logo svg{width:74%;height:74%;display:block}
   .brandline .brand-txt{display:flex;flex-direction:column;min-width:0;gap:1px}
   .brandline .brand-txt .nm{font-size:14px;font-weight:800;color:#fff;letter-spacing:-.01em;line-height:1.15}
@@ -852,7 +854,7 @@
     <div class="top-in">
       <div class="top-head-row">
         <div class="brandline">
-          <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18.6c-1.1 0-1.9-.9-1.8-2l.9-9.4c.1-1 .9-1.8 1.9-1.8h10c1 0 1.8.8 1.9 1.8l.9 9.4c.1 1.1-.7 2-1.8 2H6Z" fill="currentColor"/><path d="M7.6 9.4 12 5.9" stroke="#ffd200" stroke-width="1.5" stroke-linecap="round"/><path d="M9.4 11.6 14.6 7.4" stroke="#ffd200" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg></span>
+          <a class="logo" href="https://diamondglass.azurewebsites.net/OrderSystem/Index" target="_blank" rel="noopener" aria-label="다이아몬드 유리주문" title="다이아몬드 유리주문"><svg class="i"><use href="#i-diamond"/></svg></a>
           <span class="brand-txt"><span class="nm">포천차유리</span><span class="sub">차량·중장비 유리 교환 · 일동면</span></span>
         </div>
         <div class="top-queue">
@@ -933,11 +935,6 @@
           <span class="ic ic-kakao"><svg class="i"><use href="#i-chat"/></svg></span>
           <span class="nm">카톡</span>
           <span class="sub">문의 응대</span>
-        </a>
-        <a class="sc" href="https://diamondglass.azurewebsites.net/OrderSystem/Index" target="_blank" rel="noopener">
-          <span class="ic ic-glass"><svg class="i"><use href="#i-diamond"/></svg></span>
-          <span class="nm">유리주문</span>
-          <span class="sub">다이아몬드</span>
         </a>
         <button type="button" class="sc" data-contact="0" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
           <span class="ic ic-c1"><svg class="i"><use href="#i-user"/></svg></span>
