@@ -264,6 +264,48 @@
   .ins-sum-r{text-align:right;font-size:11px;color:#cbd8e8;line-height:1.55}
   .ins-item{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:12px 13px;box-shadow:0 2px 6px rgba(15,44,76,.04)}
   .ins-item.is-paid{background:#f5f8fa;border-color:#dce5ef;opacity:.76}
+  /* 개인 대여(빌려준 돈) 컴팩트 영역 */
+  .loan-wrap{background:#fff;border:1px solid #dde6f2;border-radius:12px;padding:9px 11px;box-shadow:0 1px 4px rgba(15,44,76,.04)}
+  .loan-hd{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .loan-title{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#0f2c4c;min-width:0}
+  .loan-sum-pill{font-size:10.5px;font-weight:800;color:#1b6ec2;background:#ebf3fc;padding:2px 7px;border-radius:999px;white-space:nowrap}
+  .loan-hd-btns{display:flex;align-items:center;gap:4px;flex-shrink:0}
+  .loan-add-btn{border:0;background:#1b6ec2;color:#fff;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit}
+  .loan-tog-btn{border:1px solid #d5e0ee;background:#f5f8fc;color:#4a617d;border-radius:7px;padding:4px 7px;font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .loan-body{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+  .loan-body[hidden]{display:none}
+  .loan-form{background:#f7faff;border:1px solid #d3e2f4;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:6px}
+  .loan-form[hidden]{display:none}
+  .loan-f-row{display:flex;gap:5px}
+  .loan-inp{flex:1 1 0;min-width:0;border:1px solid #cfdceb;border-radius:7px;padding:6px 8px;font-size:11.5px;font-family:inherit;color:#0f2c4c;background:#fff;outline:none}
+  .loan-inp:focus{border-color:#1b6ec2}
+  .loan-chk{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#2b4a6f;cursor:pointer;user-select:none}
+  .loan-f-acts{display:flex;justify-content:flex-end;gap:5px}
+  .loan-btn-s{border:0;background:#1b6ec2;color:#fff;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit}
+  .loan-btn-c{border:1px solid #d5e0ee;background:#fff;color:#5c7592;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit}
+  .loan-list{display:flex;flex-direction:column;gap:5px}
+  .loan-it{background:#f9fbfe;border:1px solid #e3ebf5;border-radius:10px;padding:8px 9px}
+  .loan-it.is-done{opacity:.6;background:#f3f6fa}
+  .loan-it-1{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .loan-it-l{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+  .loan-nm{font-size:12.5px;font-weight:800;color:#0f2c4c}
+  .loan-tag{font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:5px;white-space:nowrap}
+  .loan-tag.int{background:#fff2dd;color:#b86500}
+  .loan-tag.due{background:#fdeaea;color:#c93737}
+  .loan-tag.dt{background:#ebf1f8;color:#5c7592}
+  .loan-amt{font-size:13px;font-weight:900;color:#0f2c4c;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .loan-it-2{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px}
+  .loan-sub{font-size:10.5px;color:#5c7592;line-height:1.35;min-width:0;word-break:break-word}
+  .loan-sub b{color:#1b6ec2}
+  .loan-sub .is-int-ok{color:#17915a;font-weight:800}
+  .loan-acts{display:flex;gap:4px;flex-shrink:0}
+  .loan-b{border:1px solid #d5e0ee;background:#fff;color:#2b4a6f;border-radius:6px;padding:3px 7px;font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .loan-b.int{border-color:#f0c987;background:#fff8eb;color:#a85c00}
+  .loan-b.int.ok{border-color:#9bd9ba;background:#e8f7ef;color:#177e4e}
+  .loan-b.pay{border-color:#bdd5f0;background:#eef5fd;color:#1b6ec2}
+  .loan-b.del{color:#b04545;border-color:#edd3d3;background:#fff9f9}
+  .loan-pay-box{margin-top:6px;padding-top:6px;border-top:1px dashed #d7e2ef;display:flex;gap:4px;align-items:center}
+  .loan-empty{font-size:11px;color:#8fa0b5;text-align:center;padding:6px 0}
   /* 플레이스용 사진 보관함 */
   .ph-item{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:12px;box-shadow:0 2px 6px rgba(15,44,76,.04);display:flex;gap:12px;align-items:center}
   .ph-thumb-link{display:block;width:104px;height:104px;border-radius:10px;overflow:hidden;flex:0 0 auto;border:1px solid #e1e9f3;background:#f4f7fb}
@@ -3813,6 +3855,38 @@
     <button type="button" class="ins-m-close" id="ins-close">닫기</button>
   </div>
   <div class="ins-m-body">
+    <div class="loan-wrap" id="loan-wrap">
+      <div class="loan-hd">
+        <div class="loan-title">
+          <span>💸 빌려준 돈</span>
+          <span class="loan-sum-pill" id="loan-sum">0명 · 0원</span>
+        </div>
+        <div class="loan-hd-btns">
+          <button type="button" class="loan-add-btn" id="loan-add-btn">+ 추가</button>
+          <button type="button" class="loan-tog-btn" id="loan-tog-btn">접기</button>
+        </div>
+      </div>
+      <div class="loan-body" id="loan-body">
+        <form class="loan-form" id="loan-form" hidden>
+          <div class="loan-f-row">
+            <input class="loan-inp" id="lf-name" placeholder="이름 (예: 김OO)" required>
+            <input class="loan-inp" id="lf-amt" placeholder="금액 (예: 1000만)" required>
+          </div>
+          <div class="loan-f-row">
+            <input class="loan-inp" id="lf-date" placeholder="빌려준 날 (예: 2023-03)">
+            <input class="loan-inp" id="lf-memo" placeholder="메모 (선택)">
+          </div>
+          <div class="loan-f-row" style="align-items:center;justify-content:space-between">
+            <label class="loan-chk"><input type="checkbox" id="lf-int"> 월 1% 이자 받음</label>
+            <div class="loan-f-acts">
+              <button type="button" class="loan-btn-c" id="lf-cancel">취소</button>
+              <button type="submit" class="loan-btn-s">저장</button>
+            </div>
+          </div>
+        </form>
+        <div class="loan-list" id="loan-list"></div>
+      </div>
+    </div>
     <div class="ins-sum-card">
       <div>
         <div class="ins-sum-l" id="ins-sum-cnt">들어올 총 금액 (0건)</div>
@@ -4266,6 +4340,261 @@
     el.insertBefore(badge, el.firstChild);
     grid.appendChild(el);
   });
+})();
+
+/* ===== 개인 대여(빌려준 돈) 컴팩트 관리 ===== */
+(function(){
+  var KEY = 'pocheon_admin_loans_v1';
+  var COL_KEY = 'pocheon_admin_loans_col_v1';
+  var wrap = document.getElementById('loan-wrap');
+  var sumEl = document.getElementById('loan-sum');
+  var bodyEl = document.getElementById('loan-body');
+  var togBtn = document.getElementById('loan-tog-btn');
+  var addBtn = document.getElementById('loan-add-btn');
+  var formEl = document.getElementById('loan-form');
+  var fName = document.getElementById('lf-name');
+  var fAmt = document.getElementById('lf-amt');
+  var fDate = document.getElementById('lf-date');
+  var fMemo = document.getElementById('lf-memo');
+  var fInt = document.getElementById('lf-int');
+  var fCancel = document.getElementById('lf-cancel');
+  var listEl = document.getElementById('loan-list');
+  if(!wrap || !listEl) return;
+
+  var editId = null;
+  var payingId = null;
+
+  function load(){
+    try{ return JSON.parse(localStorage.getItem(KEY) || '[]'); }
+    catch(e){ return []; }
+  }
+  function save(arr){
+    try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){}
+  }
+  function parseAmt(str){
+    var s = String(str || '').replace(/,/g,'').replace(/\s+/g,'');
+    if(!s) return 0;
+    var m = s.match(/^([0-9]+(?:\.[0-9]+)?)만/);
+    if(m) return Math.round(parseFloat(m[1]) * 10000);
+    var n = parseInt(s.replace(/[^0-9]/g,''), 10);
+    return isNaN(n) ? 0 : n;
+  }
+  function fmtWon(n){
+    n = Math.round(Number(n) || 0);
+    if(n >= 10000 && n % 10000 === 0) return (n / 10000).toLocaleString() + '만원';
+    return n.toLocaleString() + '원';
+  }
+  function kstYm(){
+    var d = new Date(Date.now() + 9 * 3600000);
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  }
+  function monthsElapsed(dtStr){
+    var m = String(dtStr || '').match(/^(\d{4})[.\-\/](\d{1,2})/);
+    if(!m) return 0;
+    var y = parseInt(m[1], 10), mo = parseInt(m[2], 10);
+    var d = new Date(Date.now() + 9 * 3600000);
+    var cy = d.getUTCFullYear(), cm = d.getUTCMonth() + 1;
+    var diff = (cy - y) * 12 + (cm - mo);
+    return diff > 0 ? diff : 0;
+  }
+  function esc(s){
+    return String(s || '').replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function applyCollapse(){
+    var col = localStorage.getItem(COL_KEY) === '1';
+    bodyEl.hidden = col;
+    togBtn.textContent = col ? '펼치기' : '접기';
+  }
+
+  function render(){
+    var arr = load();
+    var active = arr.filter(function(it){ return Number(it.remain) > 0; });
+    var tot = active.reduce(function(a, it){ return a + (Number(it.remain) || 0); }, 0);
+    sumEl.textContent = active.length + '명 · ' + fmtWon(tot);
+
+    if(!arr.length){
+      listEl.innerHTML = '<div class="loan-empty">+ 추가를 눌러 빌려준 내역을 간단히 적어두세요</div>';
+      return;
+    }
+
+    var ym = kstYm();
+    var moNum = parseInt(ym.split('-')[1], 10);
+    listEl.innerHTML = arr.map(function(it){
+      var rem = Number(it.remain) || 0;
+      var orig = Number(it.orig) || rem;
+      var done = rem <= 0;
+      var elap = monthsElapsed(it.date);
+      var intPaid = it.intPaidYm === ym;
+      var moInt = it.interest ? Math.round(rem * 0.01) : 0;
+
+      var tags = '';
+      if(it.interest) tags += '<span class="loan-tag int">월 1%</span>';
+      else if(!done) tags += '<span class="loan-tag due">기한 지남</span>';
+      if(it.date) tags += '<span class="loan-tag dt">' + esc(it.date) + (elap ? ' (' + elap + '개월차)' : '') + '</span>';
+
+      var subParts = [];
+      if(it.interest && !done){
+        subParts.push(intPaid
+          ? '<span class="is-int-ok">' + moNum + '월 이자 ' + fmtWon(moInt) + ' 완료</span>'
+          : '월 이자 <b>' + fmtWon(moInt) + '</b> (' + moNum + '월 대기)');
+      }
+      if(orig > rem && !done){
+        subParts.push('원금 ' + fmtWon(orig) + ' 중 ' + fmtWon(orig - rem) + ' 회수');
+      }
+      if(it.payments && it.payments.length){
+        var lastP = it.payments[it.payments.length - 1];
+        subParts.push('최근 ' + esc(lastP.date) + ' ' + fmtWon(lastP.amt));
+      }
+      if(it.memo) subParts.push(esc(it.memo));
+      if(done) subParts = ['전액 회수 완료'];
+
+      var payHtml = payingId === it.id
+        ? '<div class="loan-pay-box">' +
+            '<input class="loan-inp" data-pay-inp="' + esc(it.id) + '" placeholder="입금액 (예: 50만)">' +
+            '<button type="button" class="loan-btn-s" data-act="pay-ok" data-id="' + esc(it.id) + '">확인</button>' +
+            '<button type="button" class="loan-btn-c" data-act="pay-no">취소</button>' +
+          '</div>'
+        : '';
+
+      return '<div class="loan-it' + (done ? ' is-done' : '') + '">' +
+        '<div class="loan-it-1">' +
+          '<div class="loan-it-l"><span class="loan-nm">' + esc(it.name) + '</span>' + tags + '</div>' +
+          '<div class="loan-amt">' + (done ? '완료' : fmtWon(rem)) + '</div>' +
+        '</div>' +
+        '<div class="loan-it-2">' +
+          '<div class="loan-sub">' + (subParts.join(' · ') || '메모 없음') + '</div>' +
+          '<div class="loan-acts">' +
+            (it.interest && !done ? '<button type="button" class="loan-b int' + (intPaid ? ' ok' : '') + '" data-act="int" data-id="' + esc(it.id) + '">' + (intPaid ? '이자✓' : '이자') + '</button>' : '') +
+            (!done ? '<button type="button" class="loan-b pay" data-act="pay" data-id="' + esc(it.id) + '">입금</button>' : '') +
+            '<button type="button" class="loan-b" data-act="edit" data-id="' + esc(it.id) + '">수정</button>' +
+            '<button type="button" class="loan-b del" data-act="del" data-id="' + esc(it.id) + '">삭제</button>' +
+          '</div>' +
+        '</div>' +
+        payHtml +
+      '</div>';
+    }).join('');
+  }
+
+  togBtn.addEventListener('click', function(){
+    var next = localStorage.getItem(COL_KEY) === '1' ? '0' : '1';
+    localStorage.setItem(COL_KEY, next);
+    applyCollapse();
+  });
+
+  addBtn.addEventListener('click', function(){
+    localStorage.setItem(COL_KEY, '0');
+    applyCollapse();
+    editId = null;
+    fName.value = '';
+    fAmt.value = '';
+    fDate.value = '';
+    fMemo.value = '';
+    fInt.checked = false;
+    formEl.hidden = false;
+    fName.focus();
+  });
+
+  fCancel.addEventListener('click', function(){
+    formEl.hidden = true;
+    editId = null;
+  });
+
+  formEl.addEventListener('submit', function(e){
+    e.preventDefault();
+    var nm = fName.value.trim();
+    var amt = parseAmt(fAmt.value);
+    if(!nm || amt <= 0) return;
+    var arr = load();
+    if(editId){
+      arr = arr.map(function(it){
+        if(it.id !== editId) return it;
+        var paidSum = (Number(it.orig) || Number(it.remain)) - Number(it.remain);
+        var nextRem = Math.max(0, amt - Math.max(0, paidSum));
+        return Object.assign({}, it, {
+          name: nm,
+          orig: amt,
+          remain: nextRem,
+          date: fDate.value.trim(),
+          memo: fMemo.value.trim(),
+          interest: !!fInt.checked
+        });
+      });
+    } else {
+      arr.unshift({
+        id: 'ln_' + Date.now().toString(36),
+        name: nm,
+        orig: amt,
+        remain: amt,
+        date: fDate.value.trim(),
+        memo: fMemo.value.trim(),
+        interest: !!fInt.checked,
+        intPaidYm: '',
+        payments: []
+      });
+    }
+    save(arr);
+    formEl.hidden = true;
+    editId = null;
+    render();
+  });
+
+  listEl.addEventListener('click', function(e){
+    var btn = e.target.closest('button[data-act]');
+    if(!btn) return;
+    var act = btn.getAttribute('data-act');
+    var id = btn.getAttribute('data-id');
+    var arr = load();
+
+    if(act === 'int'){
+      var ym = kstYm();
+      arr = arr.map(function(it){
+        if(it.id !== id) return it;
+        return Object.assign({}, it, { intPaidYm: it.intPaidYm === ym ? '' : ym });
+      });
+      save(arr); render();
+    } else if(act === 'pay'){
+      payingId = payingId === id ? null : id;
+      render();
+      var inp = listEl.querySelector('[data-pay-inp="' + id + '"]');
+      if(inp) inp.focus();
+    } else if(act === 'pay-no'){
+      payingId = null; render();
+    } else if(act === 'pay-ok'){
+      var inpEl = listEl.querySelector('[data-pay-inp="' + id + '"]');
+      var pAmt = parseAmt(inpEl ? inpEl.value : '');
+      if(pAmt <= 0) return;
+      var d = new Date(Date.now() + 9 * 3600000);
+      var md = String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+      arr = arr.map(function(it){
+        if(it.id !== id) return it;
+        var nextRem = Math.max(0, (Number(it.remain) || 0) - pAmt);
+        var ps = (it.payments || []).concat([{ date: md, amt: pAmt }]);
+        return Object.assign({}, it, { remain: nextRem, payments: ps });
+      });
+      payingId = null;
+      save(arr); render();
+    } else if(act === 'edit'){
+      var target = arr.filter(function(it){ return it.id === id; })[0];
+      if(!target) return;
+      editId = id;
+      fName.value = target.name || '';
+      fAmt.value = String(target.orig || target.remain || '');
+      fDate.value = target.date || '';
+      fMemo.value = target.memo || '';
+      fInt.checked = !!target.interest;
+      formEl.hidden = false;
+      fName.focus();
+    } else if(act === 'del'){
+      arr = arr.filter(function(it){ return it.id !== id; });
+      save(arr); render();
+    }
+  });
+
+  applyCollapse();
+  render();
 })();
 </script>
 </body>
