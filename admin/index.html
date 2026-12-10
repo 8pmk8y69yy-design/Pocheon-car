@@ -935,7 +935,7 @@
         <a class="sc" href="https://naver.me/5Ol2CpOj" target="_blank" rel="noopener">
           <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
           <span class="nm">플레이스</span>
-          <span class="sc-stat"><span>인스타 <b id="trk-insta-num">7</b></span><span>블로그 <b id="trk-blog-num">0</b></span></span>
+          <span class="sc-stat"><span>인스타 <b id="trk-insta-num">2</b></span><span>블로그 <b id="trk-blog-num">0</b></span></span>
           <span class="sc-dt">최근 12/08</span>
         </a>
         <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
@@ -3111,7 +3111,7 @@
 <!-- ===== PLACE CLICK TRACKER SCRIPT START ===== -->
 <script>
 (function(){
-  var STATS_URL = 'https://script.google.com/macros/s/AKfycbw4jUMYQ49mIwXCP_iU422ZJlptkqjlqxkYlnfyJ2F5ntIV4uH_6J9H0N8rbXbNwWcO/exec?mode=stats';
+  var TODAY_URL = 'https://docs.google.com/spreadsheets/d/19ylcSKQ8N3UzUCxbU8kup5wFTqkpYAZNR0WhxNkDkEs/gviz/tq?tqx=out:json&sheet=%EC%98%A4%EB%8A%98_%EC%9A%94%EC%95%BD';
   var instaEl = document.getElementById('trk-insta-num');
   var blogEl = document.getElementById('trk-blog-num');
 
@@ -3125,14 +3125,26 @@
     });
   });
 
+  function kstToday(){
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return d.toISOString().slice(0, 10);
+  }
+
   function loadStats(){
     if(!instaEl && !blogEl) return;
-    fetch(STATS_URL + '&t=' + Date.now(), { redirect: 'follow' })
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        var by = d.bySrc || {};
-        if(instaEl) instaEl.textContent = (by.insta_bio || 0) + (by.insta_story || 0);
-        if(blogEl) blogEl.textContent = (by.naver_blog || 0);
+    fetch(TODAY_URL + '&t=' + Date.now())
+      .then(function(r){ return r.text(); })
+      .then(function(txt){
+        var s = txt.indexOf('{'), e = txt.lastIndexOf('}');
+        if(s < 0 || e <= s) return;
+        var d = JSON.parse(txt.slice(s, e + 1));
+        var row = (d.table && d.table.rows && d.table.rows[0] && d.table.rows[0].c) || [];
+        var dt = row[0] && row[0].v ? String(row[0].v) : '';
+        var sameDay = !dt || dt === kstToday();
+        var instaCnt = sameDay && row[1] && typeof row[1].v === 'number' ? Math.round(row[1].v) : 0;
+        var blogCnt = sameDay && row[2] && typeof row[2].v === 'number' ? Math.round(row[2].v) : 0;
+        if(instaEl) instaEl.textContent = instaCnt;
+        if(blogEl) blogEl.textContent = blogCnt;
       })
       .catch(function(){});
   }
