@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T09:41:58Z",
+  "updatedAt": "2026-12-10T12:09:37Z",
   "memos": [
     {
-      "id": "mmxh3z7gv26m4",
-      "text": "010-8116-9486 정진 yf소나타 월요일 오후",
-      "at": "2026-12-10T05:20:34.375Z"
+      "id": "mmxhhnr9wh5cx",
+      "text": "14일 010-8116-9486 정진 yf소나타",
+      "at": "2026-12-10T11:43:34.639Z"
     },
     {
       "id": "mmxfulsqr0nuy",
@@ -15,6 +15,7 @@
   ],
   "deleted": [
     "mmxgxoa3f2akh",
-    "mmxhcbyyx0z6y"
+    "mmxhcbyyx0z6y",
+    "mmxh3z7gv26m4"
   ]
 }
