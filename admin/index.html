@@ -3810,19 +3810,25 @@
     var rb = parseInt((b.querySelector('b') || {}).textContent, 10) || 999;
     return ra - rb;
   });
+  var tiers = [];
+  items.forEach(function(el){
+    var rk = parseInt((el.querySelector('b') || {}).textContent, 10) || 999;
+    if(rk < 999 && tiers.indexOf(rk) === -1) tiers.push(rk);
+  });
   items.forEach(function(el){
     var bEl = el.querySelector('b');
     var rk = parseInt(bEl ? bEl.textContent : '', 10) || 999;
+    var tier = tiers.indexOf(rk);
     var badge = document.createElement('div');
     badge.className = 'rk-badge';
     el.classList.remove('is-g','is-s','is-b');
-    if(rk === 1){
+    if(tier === 0){
       el.classList.add('is-g');
       badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
-    } else if(rk === 2){
+    } else if(tier === 1){
       el.classList.add('is-s');
       badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
-    } else if(rk === 3){
+    } else if(tier === 2){
       el.classList.add('is-b');
       badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
     } else {
