@@ -200,11 +200,27 @@
     font-size:12px;color:#1b3554;line-height:1.4;word-break:break-word;
   }
   .memo-txt{flex:1;min-width:0;white-space:pre-wrap}
+  .memo-acts{display:flex;align-items:center;gap:4px;flex-shrink:0}
+  .memo-edit{
+    flex-shrink:0;border:1px solid #d5dfec;border-radius:6px;background:#fff;color:#4a627d;
+    font-size:10.5px;font-weight:700;line-height:1;padding:4px 6px;cursor:pointer;
+  }
+  .memo-edit:active{background:#e9eff7;color:#0f2c4c}
   .memo-del{
     flex-shrink:0;border:0;background:transparent;color:#93a3b8;
     font-size:14px;font-weight:700;line-height:1;padding:2px 4px;cursor:pointer;
   }
   .memo-del:active{color:#d93838}
+  .memo-edit-row{display:flex;gap:5px;width:100%;align-items:center}
+  .memo-edit-inp{
+    flex:1;min-width:0;border:1px solid #0f2c4c;border-radius:7px;
+    padding:5px 8px;font-size:12px;font-family:inherit;color:#0f2c4c;background:#fff;outline:none;
+  }
+  .memo-edit-save,.memo-edit-cancel{
+    flex-shrink:0;border:0;border-radius:7px;font-size:11px;font-weight:800;padding:6px 9px;cursor:pointer;
+  }
+  .memo-edit-save{background:#0f2c4c;color:#ffd200}
+  .memo-edit-cancel{background:#e6edf5;color:#4a627d}
   .memo-empty{font-size:11px;color:#9aabbf;text-align:center;padding:8px 0 2px}
   .memo-sync{font-size:10.5px;font-weight:600;color:#627892;margin-top:7px;text-align:right;letter-spacing:-.2px}
 
@@ -3152,6 +3168,7 @@
   var remoteMemos = [];
   var remoteDel = [];
   var remoteFresh = false;
+  var editingId = null;
 
   function rd(k, fb){
     try{
@@ -3232,17 +3249,66 @@
     arr.forEach(function(item){
       var li = document.createElement('li');
       li.className = 'memo-item';
+      if(editingId === item.id){
+        var row = document.createElement('div');
+        row.className = 'memo-edit-row';
+        var einp = document.createElement('input');
+        einp.type = 'text';
+        einp.className = 'memo-edit-inp';
+        einp.maxLength = 200;
+        einp.value = item.text;
+        var saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'memo-edit-save';
+        saveBtn.textContent = '저장';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'memo-edit-cancel';
+        cancelBtn.textContent = '취소';
+        function commitEdit(){
+          var v = (einp.value || '').trim();
+          if(!v || v === item.text){
+            editingId = null;
+            render();
+            return;
+          }
+          editMemo(item.id, v);
+        }
+        saveBtn.addEventListener('click', commitEdit);
+        cancelBtn.addEventListener('click', function(){ editingId = null; render(); });
+        einp.addEventListener('keydown', function(e){
+          if(e.key === 'Enter'){ e.preventDefault(); commitEdit(); }
+          else if(e.key === 'Escape'){ editingId = null; render(); }
+        });
+        row.appendChild(einp);
+        row.appendChild(saveBtn);
+        row.appendChild(cancelBtn);
+        li.appendChild(row);
+        listEl.appendChild(li);
+        setTimeout(function(){ try{ einp.focus(); einp.setSelectionRange(einp.value.length, einp.value.length); }catch(e){} }, 10);
+        return;
+      }
       var span = document.createElement('span');
       span.className = 'memo-txt';
       span.textContent = item.text;
+      var acts = document.createElement('div');
+      acts.className = 'memo-acts';
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'memo-edit';
+      editBtn.setAttribute('aria-label', '수정');
+      editBtn.textContent = '수정';
+      editBtn.addEventListener('click', function(){ editingId = item.id; render(); });
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'memo-del';
       btn.setAttribute('aria-label', '삭제');
       btn.textContent = '×';
       btn.addEventListener('click', function(){ removeMemo(item.id); });
+      acts.appendChild(editBtn);
+      acts.appendChild(btn);
       li.appendChild(span);
-      li.appendChild(btn);
+      li.appendChild(acts);
       listEl.appendChild(li);
     });
     renderSync();
@@ -3301,12 +3367,12 @@
         remoteFresh = true;
         wr(K_CACHE, { memos: remoteMemos, deleted: remoteDel });
         prune();
-        render();
+        if(!editingId) render();
         flush();
       })
       .catch(function(){
         remoteFresh = false;
-        render();
+        if(!editingId) render();
         flush();
       });
   }
@@ -3318,10 +3384,20 @@
     render();
     flush();
   }
+  function editMemo(oldId, newText){
+    var ops = loadOps();
+    ops.push({ type: 'del', id: oldId, at: iso(), sentAt: '' });
+    ops.push({ type: 'add', id: uid(), text: newText, at: iso(), sentAt: '' });
+    saveOps(ops);
+    editingId = null;
+    render();
+    flush();
+  }
   function removeMemo(id){
     var ops = loadOps();
     ops.push({ type: 'del', id: id, at: iso(), sentAt: '' });
     saveOps(ops);
+    if(editingId === id) editingId = null;
     render();
     flush();
   }
