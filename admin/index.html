@@ -262,6 +262,17 @@
   .ins-sum-r{text-align:right;font-size:11px;color:#cbd8e8;line-height:1.55}
   .ins-item{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:12px 13px;box-shadow:0 2px 6px rgba(15,44,76,.04)}
   .ins-item.is-paid{background:#f5f8fa;border-color:#dce5ef;opacity:.76}
+  /* 플레이스용 사진 보관함 */
+  .ph-item{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:12px;box-shadow:0 2px 6px rgba(15,44,76,.04);display:flex;gap:12px;align-items:center}
+  .ph-thumb-link{display:block;width:104px;height:104px;border-radius:10px;overflow:hidden;flex:0 0 auto;border:1px solid #e1e9f3;background:#f4f7fb}
+  .ph-thumb{width:100%;height:100%;object-fit:cover;display:block}
+  .ph-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px}
+  .ph-title{font-size:13.5px;font-weight:800;color:#0f2c4c;line-height:1.35;word-break:keep-all}
+  .ph-date{font-size:11px;color:#7488a0;font-weight:600}
+  .ph-acts{display:flex;gap:6px;margin-top:2px}
+  .ph-btn-save{flex:1 1 0;text-align:center;text-decoration:none;background:#1b6ec2;color:#fff;border:1px solid #1b6ec2;border-radius:9px;padding:8px 0;font-size:12px;font-weight:800;cursor:pointer}
+  .ph-btn-del{flex:1 1 0;background:#fff;color:#d63939;border:1px solid #f0bebe;border-radius:9px;padding:8px 0;font-size:12px;font-weight:800;font-family:inherit;cursor:pointer}
+  .ph-empty{background:#fff;border:1px dashed #cfdbe8;border-radius:14px;padding:28px 16px;text-align:center;color:#6c8097;font-size:13px;font-weight:600;line-height:1.5}
   .ins-tag.is-paid{background:#e3f5ec;color:#177e4e}
   .ins-undo{border:1px solid #cbd9e8;background:#fff;color:#2b4a6f;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
   .ins-edit{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
@@ -885,6 +896,9 @@
       <div class="top-row">
         <div class="stamp"><i></i>2026-12-10 09:38 기준</div>
         <div class="top-btns">
+          <button type="button" class="lg-open-btn ins-open-btn" id="ph-open" aria-label="플레이스용 사진 보관함 열기">
+            <span>📷 사진</span><b class="ins-badge" id="ph-badge" hidden>0</b>
+          </button>
           <button type="button" class="lg-open-btn ins-open-btn" id="ins-open" aria-label="보험·외상 미수금 열기">
             <span>🛡️ 보험</span><b class="ins-badge" id="ins-badge" hidden>0</b>
           </button>
@@ -3439,6 +3453,175 @@
 })();
 </script>
 <!-- ===== MEMO PAD SCRIPT END ===== -->
+
+<!-- ===== 플레이스용 사진 보관함 모달 ===== -->
+<div class="ins-modal" id="ph-modal" hidden role="dialog" aria-modal="true" aria-label="플레이스용 사진 보관함">
+  <div class="ins-m-head">
+    <div>
+      <h2>📷 플레이스용 사진 (<span id="ph-cnt">0</span>)</h2>
+      <div class="ins-m-sub">저장하거나 꾹 눌러 저장 후, 올린 사진은 삭제하세요</div>
+    </div>
+    <button type="button" class="ins-m-close" id="ph-close">닫기</button>
+  </div>
+  <div class="ins-m-body">
+    <div id="ph-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+</div>
+
+<!-- ===== PLACE PHOTO BOX SCRIPT START ===== -->
+<script>
+(function(){
+  var PHOTOS_URL = './photos.json';
+  var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfh402_F9blK1B7JtRe81zPSYbuaI-nN2ANp9fI2T7n7TCO3w/formResponse';
+  var E_ACT = 'entry.870925923';
+  var E_ID = 'entry.956834861';
+  var E_TXT = 'entry.639609122';
+  var K_DEL = 'pocheon_admin_photo_del_v1';
+
+  var openBtn = document.getElementById('ph-open');
+  var badgeEl = document.getElementById('ph-badge');
+  var modal = document.getElementById('ph-modal');
+  var closeBtn = document.getElementById('ph-close');
+  var cntEl = document.getElementById('ph-cnt');
+  var listEl = document.getElementById('ph-list');
+  if(!openBtn || !modal || !listEl) return;
+
+  var serverPhotos = [];
+  var serverDeleted = {};
+
+  function readDel(){
+    try{
+      var arr = JSON.parse(localStorage.getItem(K_DEL) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    }catch(e){ return []; }
+  }
+  function writeDel(arr){
+    try{ localStorage.setItem(K_DEL, JSON.stringify(arr.slice(-100))); }catch(e){}
+  }
+
+  function postDelete(id, title){
+    try{
+      var fd = new FormData();
+      fd.append(E_ACT, '삭제');
+      fd.append(E_ID, id);
+      fd.append(E_TXT, title || '사진삭제');
+      fetch(FORM_URL, { method: 'POST', mode: 'no-cors', body: fd }).catch(function(){});
+    }catch(e){}
+  }
+
+  function visiblePhotos(){
+    var localDel = {};
+    readDel().forEach(function(id){ localDel[id] = true; });
+    return serverPhotos.filter(function(p){
+      return p && p.id && !serverDeleted[p.id] && !localDel[p.id];
+    });
+  }
+
+  function render(){
+    var items = visiblePhotos();
+    if(cntEl) cntEl.textContent = String(items.length);
+    if(badgeEl){
+      badgeEl.textContent = String(items.length);
+      badgeEl.hidden = items.length === 0;
+    }
+    listEl.innerHTML = '';
+    if(!items.length){
+      var emp = document.createElement('div');
+      emp.className = 'ph-empty';
+      emp.textContent = '올릴 사진이 아직 없어요.\n새 시공 사진 주시면 번호판 가린 탈거 컷이 여기에 쌓여요!';
+      emp.style.whiteSpace = 'pre-line';
+      listEl.appendChild(emp);
+      return;
+    }
+    items.forEach(function(p){
+      var card = document.createElement('div');
+      card.className = 'ph-item';
+
+      var link = document.createElement('a');
+      link.className = 'ph-thumb-link';
+      link.href = p.src;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      var img = document.createElement('img');
+      img.className = 'ph-thumb';
+      img.src = p.src;
+      img.alt = p.title || '시공 사진';
+      link.appendChild(img);
+
+      var info = document.createElement('div');
+      info.className = 'ph-info';
+
+      var ttl = document.createElement('div');
+      ttl.className = 'ph-title';
+      ttl.textContent = p.title || '플레이스용 사진';
+      info.appendChild(ttl);
+
+      if(p.date){
+        var dt = document.createElement('div');
+        dt.className = 'ph-date';
+        dt.textContent = p.date + ' 작업';
+        info.appendChild(dt);
+      }
+
+      var acts = document.createElement('div');
+      acts.className = 'ph-acts';
+
+      var saveBtn = document.createElement('a');
+      saveBtn.className = 'ph-btn-save';
+      saveBtn.href = p.src;
+      saveBtn.setAttribute('download', (p.id || 'pocheon-photo') + '.jpg');
+      saveBtn.textContent = '저장';
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'ph-btn-del';
+      delBtn.textContent = '삭제';
+      delBtn.addEventListener('click', function(){
+        var delArr = readDel();
+        if(delArr.indexOf(p.id) < 0){
+          delArr.push(p.id);
+          writeDel(delArr);
+        }
+        postDelete(p.id, p.title);
+        render();
+      });
+
+      acts.appendChild(saveBtn);
+      acts.appendChild(delBtn);
+      info.appendChild(acts);
+
+      card.appendChild(link);
+      card.appendChild(info);
+      listEl.appendChild(card);
+    });
+  }
+
+  function loadPhotos(){
+    fetch(PHOTOS_URL + '?t=' + Date.now())
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(!d) return;
+        serverPhotos = Array.isArray(d.photos) ? d.photos : [];
+        serverDeleted = {};
+        if(Array.isArray(d.deleted)){
+          d.deleted.forEach(function(id){ serverDeleted[id] = true; });
+        }
+        render();
+      })
+      .catch(function(){});
+  }
+
+  openBtn.addEventListener('click', function(){
+    modal.hidden = false;
+    loadPhotos();
+  });
+  if(closeBtn){
+    closeBtn.addEventListener('click', function(){ modal.hidden = true; });
+  }
+  loadPhotos();
+})();
+</script>
+<!-- ===== PLACE PHOTO BOX SCRIPT END ===== -->
 
 <!-- ===== 보험·외상 미수금 모달 ===== -->
 <div class="ins-modal" id="ins-modal" hidden role="dialog" aria-modal="true" aria-label="보험·외상 미수금">

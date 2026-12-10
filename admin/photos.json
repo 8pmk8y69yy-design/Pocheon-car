@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-10T08:38:00Z",
+  "photos": [
+    {
+      "id": "ph_sorento_20261210",
+      "title": "쏘렌토 앞유리 탈거",
+      "src": "./photos/sorento-removed.jpg",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "ph_sonata_20261210",
+      "title": "LF 쏘나타 앞유리 탈거",
+      "src": "./photos/sonata-removed.jpg",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "ph_carnival_20261210",
+      "title": "더 뉴 카니발 백도어 탈거",
+      "src": "./photos/carnival-removed.jpg",
+      "date": "2026-12-08"
+    }
+  ],
+  "deleted": []
+}
