@@ -275,6 +275,20 @@
   .ph-btn-save{flex:1 1 0;text-align:center;text-decoration:none;background:#1b6ec2;color:#fff;border:1px solid #1b6ec2;border-radius:9px;padding:8px 0;font-size:12px;font-weight:800;cursor:pointer}
   .ph-btn-del{flex:1 1 0;background:#fff;color:#d63939;border:1px solid #f0bebe;border-radius:9px;padding:8px 0;font-size:12px;font-weight:800;font-family:inherit;cursor:pointer}
   .ph-empty{background:#fff;border:1px dashed #cfdbe8;border-radius:14px;padding:28px 16px;text-align:center;color:#6c8097;font-size:13px;font-weight:600;line-height:1.5}
+  /* 달력 모달 */
+  .cal-card{background:#fff;border:1px solid #e3eaf3;border-radius:16px;padding:14px;box-shadow:0 2px 8px rgba(15,44,76,.05)}
+  .cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .cal-nav-btn{border:1px solid #dbe4f0;background:#f6f9fd;color:#0f2c4c;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}
+  .cal-ym{font-size:16px;font-weight:900;color:#0f2c4c}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+  .cal-dow{font-size:11px;font-weight:800;color:#7488a0;padding:4px 0}
+  .cal-dow.sun{color:#d63939}
+  .cal-dow.sat{color:#1b6ec2}
+  .cal-cell{height:38px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:700;color:#0f2c4c}
+  .cal-cell.sun{color:#d63939}
+  .cal-cell.sat{color:#1b6ec2}
+  .cal-cell.is-today{background:var(--navy);color:var(--yellow);font-weight:900;box-shadow:0 2px 6px rgba(15,44,76,.18)}
+  .top-row .stamp{cursor:pointer;font-family:inherit}
   .ins-tag.is-paid{background:#e3f5ec;color:#177e4e}
   .ins-undo{border:1px solid #cbd9e8;background:#fff;color:#2b4a6f;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
   .ins-edit{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
@@ -896,7 +910,7 @@
         </div>
       </div>
       <div class="top-row">
-        <div class="stamp"><i></i>12-10(목) 09:38</div>
+        <button type="button" class="stamp" id="cal-open" aria-label="달력 열기"><i></i>12-10(목) 09:38</button>
         <div class="top-btns">
           <button type="button" class="lg-open-btn ins-open-btn" id="ph-open" aria-label="플레이스용 사진 보관함 열기">
             <span>📷 사진</span><b class="ins-badge" id="ph-badge" hidden>0</b>
@@ -3626,6 +3640,98 @@
 })();
 </script>
 <!-- ===== PLACE PHOTO BOX SCRIPT END ===== -->
+
+<!-- ===== 달력 모달 ===== -->
+<div class="ins-modal" id="cal-modal" hidden role="dialog" aria-modal="true" aria-label="이번 달 달력">
+  <div class="ins-m-head">
+    <div>
+      <h2>📅 달력</h2>
+      <div class="ins-m-sub" id="cal-today-txt">오늘 날짜 확인</div>
+    </div>
+    <button type="button" class="ins-m-close" id="cal-close">닫기</button>
+  </div>
+  <div class="ins-m-body">
+    <div class="cal-card">
+      <div class="cal-nav">
+        <button type="button" class="cal-nav-btn" id="cal-prev">◀</button>
+        <div class="cal-ym" id="cal-ym">2026년 12월</div>
+        <button type="button" class="cal-nav-btn" id="cal-next">▶</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var openBtn = document.getElementById('cal-open');
+  var modal = document.getElementById('cal-modal');
+  var closeBtn = document.getElementById('cal-close');
+  var prevBtn = document.getElementById('cal-prev');
+  var nextBtn = document.getElementById('cal-next');
+  var ymEl = document.getElementById('cal-ym');
+  var gridEl = document.getElementById('cal-grid');
+  var todayTxtEl = document.getElementById('cal-today-txt');
+  if(!openBtn || !modal || !gridEl) return;
+
+  function kstNow(){
+    return new Date(Date.now() + 9 * 3600 * 1000);
+  }
+  var now = kstNow();
+  var viewY = now.getUTCFullYear();
+  var viewM = now.getUTCMonth();
+
+  function render(){
+    var cur = kstNow();
+    var ty = cur.getUTCFullYear(), tm = cur.getUTCMonth(), td = cur.getUTCDate();
+    var dows = ['일','월','화','수','목','금','토'];
+    if(todayTxtEl) todayTxtEl.textContent = '오늘 ' + ty + '년 ' + (tm + 1) + '월 ' + td + '일 (' + dows[cur.getUTCDay()] + ')';
+    if(ymEl) ymEl.textContent = viewY + '년 ' + (viewM + 1) + '월';
+    gridEl.innerHTML = '';
+    dows.forEach(function(d, i){
+      var el = document.createElement('div');
+      el.className = 'cal-dow' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : ''));
+      el.textContent = d;
+      gridEl.appendChild(el);
+    });
+    var firstDow = new Date(Date.UTC(viewY, viewM, 1)).getUTCDay();
+    var lastDate = new Date(Date.UTC(viewY, viewM + 1, 0)).getUTCDate();
+    for(var b = 0; b < firstDow; b++){
+      var emp = document.createElement('div');
+      emp.className = 'cal-cell';
+      gridEl.appendChild(emp);
+    }
+    for(var d = 1; d <= lastDate; d++){
+      var dow = (firstDow + d - 1) % 7;
+      var cell = document.createElement('div');
+      var cls = 'cal-cell' + (dow === 0 ? ' sun' : (dow === 6 ? ' sat' : ''));
+      if(viewY === ty && viewM === tm && d === td) cls += ' is-today';
+      cell.className = cls;
+      cell.textContent = String(d);
+      gridEl.appendChild(cell);
+    }
+  }
+
+  openBtn.addEventListener('click', function(){
+    var cur = kstNow();
+    viewY = cur.getUTCFullYear();
+    viewM = cur.getUTCMonth();
+    render();
+    modal.hidden = false;
+  });
+  if(closeBtn) closeBtn.addEventListener('click', function(){ modal.hidden = true; });
+  if(prevBtn) prevBtn.addEventListener('click', function(){
+    viewM -= 1;
+    if(viewM < 0){ viewM = 11; viewY -= 1; }
+    render();
+  });
+  if(nextBtn) nextBtn.addEventListener('click', function(){
+    viewM += 1;
+    if(viewM > 11){ viewM = 0; viewY += 1; }
+    render();
+  });
+})();
+</script>
 
 <!-- ===== 보험·외상 미수금 모달 ===== -->
 <div class="ins-modal" id="ins-modal" hidden role="dialog" aria-modal="true" aria-label="보험·외상 미수금">
