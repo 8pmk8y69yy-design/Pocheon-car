@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T05:41:14Z",
+  "updatedAt": "2026-12-10T09:41:58Z",
   "memos": [
     {
       "id": "mmxh3z7gv26m4",
@@ -14,6 +14,7 @@
     }
   ],
   "deleted": [
-    "mmxgxoa3f2akh"
+    "mmxgxoa3f2akh",
+    "mmxhcbyyx0z6y"
   ]
 }
