@@ -374,9 +374,21 @@
   .trk-srcs{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
   .trk-chip{font-size:10.5px;font-weight:700;color:#3d536e;background:#eef3f9;border-radius:999px;padding:3px 8px}
   .trk-chip b{color:#0f2c4c;margin-left:3px}
-  .rk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
-  .rk-item{display:flex;align-items:center;justify-content:space-between;background:#f5f8fc;border:1px solid #e6edf6;border-radius:9px;padding:6px 9px;font-size:11px;font-weight:700;color:#3d536e}
-  .rk-item b{color:#0f2c4c;font-weight:800}
+  .rk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .rk-item{display:flex;flex-direction:column;align-items:center;gap:3px;background:#f7fafe;border:1px solid #e6edf6;border-radius:11px;padding:7px 4px;text-align:center}
+  .rk-badge{width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;background:#eef3f9;color:#5c7592}
+  .rk-badge svg.i{width:15px;height:15px}
+  .rk-item.is-g{background:#fffdf4;border-color:#f5df94}
+  .rk-item.is-g .rk-badge{background:#fff3bf;color:#c78800}
+  .rk-item.is-s{background:#fafcff;border-color:#d7e1ec}
+  .rk-item.is-s .rk-badge{background:#eaeff5;color:#6b7c93}
+  .rk-item.is-b{background:#fffaf6;border-color:#f0cfb3}
+  .rk-item.is-b .rk-badge{background:#fbe8d8;color:#b5601d}
+  .rk-item span{font-size:9.5px;font-weight:800;color:#33506f;letter-spacing:-.02em;line-height:1.2;word-break:keep-all}
+  .rk-item b{font-size:8.5px;font-weight:800;color:#8fa0b5;line-height:1.1}
+  .rk-item.is-g b{color:#b87b00}
+  .rk-item.is-s b{color:#5e7087}
+  .rk-item.is-b b{color:#a85515}
   .rk-note{margin-top:6px;font-size:10px;font-weight:600;color:#8fa0b5;text-align:right}
   .r-box{
     background:#fff;border:1px solid #e8eef6;border-radius:14px;
@@ -827,6 +839,7 @@
   <symbol id="i-follow" viewBox="0 0 24 24"><circle cx="10" cy="8.6" r="3.4"/><path d="M3.8 19.5a6.4 6.4 0 0 1 10.4-4.7"/><path d="M17.4 14.6v5.2M14.8 17.2h5.2"/></symbol>
   <symbol id="i-diamond" viewBox="0 0 24 24"><path d="M6.5 4.8h11l3.3 4.8L12 20 3.2 9.6 6.5 4.8Z"/><path d="M3.2 9.6h17.6"/><path d="M9.1 4.8 12 20l2.9-15.2"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5.2 19.6a6.8 6.8 0 0 1 13.6 0"/></symbol>
+  <symbol id="i-medal" viewBox="0 0 24 24"><path d="M7.5 3.6h9l-2 5.4h-5l-2-5.4Z"/><circle cx="12" cy="14.5" r="5.5"/><path d="M12 11.8l.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3.8-1.6Z"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.6 4.6L19 7.4"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></symbol>
   <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M4.4 10.6v2.8l11.2 5V5.6l-11.2 5Z"/><path d="M18.4 9.2a3.2 3.2 0 0 1 0 5.6"/><path d="M6.4 14.2v3.6c0 .9.7 1.6 1.6 1.6h1"/></symbol>
@@ -1017,21 +1030,21 @@
       </div>
     </section>
 
-    <div class="trk-card is-closed" id="rk-card" style="margin-top:8px">
+    <div class="trk-card" id="rk-card" style="margin-top:8px">
         <div class="trk-head">
           <div class="trk-title">📍 플레이스 순위<span class="trk-sum">1위 3건 · 3위 1건</span></div>
           <div class="trk-meta">
-            <button type="button" class="trk-fold" data-card-fold="rk-card" aria-expanded="false">▾ 펴기</button>
+            <button type="button" class="trk-fold" data-card-fold="rk-card" aria-expanded="true">▴ 접기</button>
           </div>
         </div>
         <div class="trk-body">
-          <div class="rk-grid">
-            <div class="rk-item"><span>포천 차유리</span><b>6위</b></div>
-            <div class="rk-item"><span>포천자동차유리</span><b>6위</b></div>
+          <div class="rk-grid" id="rk-grid">
             <div class="rk-item"><span>포천 중장비유리</span><b>1위</b></div>
             <div class="rk-item"><span>포천 화물차유리</span><b>1위</b></div>
             <div class="rk-item"><span>포천 굴삭기유리</span><b>1위</b></div>
             <div class="rk-item"><span>포천 자동차유리교환</span><b>3위</b></div>
+            <div class="rk-item"><span>포천 차유리</span><b>6위</b></div>
+            <div class="rk-item"><span>포천자동차유리</span><b>6위</b></div>
           </div>
           <div class="rk-note">매일 09:30 자동 갱신</div>
         </div>
@@ -3766,6 +3779,39 @@
   if(closeBtn) closeBtn.addEventListener('click', function(){ modal.hidden = true; });
   modal.addEventListener('click', function(ev){
     if(ev.target === modal) modal.hidden = true;
+  });
+})();
+
+/* ===== 플레이스 순위 메달 로고 & 상위순위 정렬 ===== */
+(function(){
+  var grid = document.getElementById('rk-grid');
+  if(!grid) return;
+  var items = Array.prototype.slice.call(grid.querySelectorAll('.rk-item'));
+  items.sort(function(a, b){
+    var ra = parseInt((a.querySelector('b') || {}).textContent, 10) || 999;
+    var rb = parseInt((b.querySelector('b') || {}).textContent, 10) || 999;
+    return ra - rb;
+  });
+  items.forEach(function(el){
+    var bEl = el.querySelector('b');
+    var rk = parseInt(bEl ? bEl.textContent : '', 10) || 999;
+    var badge = document.createElement('div');
+    badge.className = 'rk-badge';
+    el.classList.remove('is-g','is-s','is-b');
+    if(rk === 1){
+      el.classList.add('is-g');
+      badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
+    } else if(rk === 2){
+      el.classList.add('is-s');
+      badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
+    } else if(rk === 3){
+      el.classList.add('is-b');
+      badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
+    } else {
+      badge.textContent = rk < 999 ? (rk + '위') : '-';
+    }
+    el.insertBefore(badge, el.firstChild);
+    grid.appendChild(el);
   });
 })();
 </script>
