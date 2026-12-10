@@ -3808,7 +3808,7 @@
       el.classList.add('is-b');
       badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
     } else {
-      badge.textContent = rk < 999 ? (rk + '위') : '-';
+      badge.textContent = rk < 999 ? String(rk) : '-';
     }
     el.insertBefore(badge, el.firstChild);
     grid.appendChild(el);
