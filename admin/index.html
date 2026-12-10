@@ -4389,8 +4389,11 @@
     if(n >= 10000 && n % 10000 === 0) return (n / 10000).toLocaleString() + '만원';
     return n.toLocaleString() + '원';
   }
+  function kstNow(){
+    return new Date(Date.now() + 9 * 3600000);
+  }
   function kstYm(){
-    var d = new Date(Date.now() + 9 * 3600000);
+    var d = kstNow();
     return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
   }
   function monthsElapsed(dtStr){
@@ -4426,8 +4429,21 @@
     }
 
     var ym = kstYm();
+    var nowD = kstNow();
     var moNum = parseInt(ym.split('-')[1], 10);
-    listEl.innerHTML = arr.map(function(it){
+    var dayNum = nowD.getUTCDate();
+    var sorted = arr.slice().sort(function(a, b){
+      var da = (Number(a.remain) || 0) <= 0 ? 1 : 0;
+      var db = (Number(b.remain) || 0) <= 0 ? 1 : 0;
+      if(da !== db) return da - db;
+      var ia = a.interest ? 0 : 1;
+      var ib = b.interest ? 0 : 1;
+      if(ia !== ib) return ia - ib;
+      if(String(a.name || '').indexOf('최정식') !== -1) return -1;
+      if(String(b.name || '').indexOf('최정식') !== -1) return 1;
+      return 0;
+    });
+    listEl.innerHTML = sorted.map(function(it){
       var rem = Number(it.remain) || 0;
       var orig = Number(it.orig) || rem;
       var done = rem <= 0;
@@ -4444,9 +4460,10 @@
       if(done){
         subText = '전액 회수 완료';
       } else if(it.interest){
+        var dueTxt = dayNum >= 8 ? (moNum + '월 8일 도래') : ('매월 8일');
         subText = intPaid
           ? '<span class="is-int-ok">' + moNum + '월 이자 ' + fmtWon(moInt) + ' 완료</span>'
-          : '월 이자 <b>' + fmtWon(moInt) + '</b> (' + moNum + '월 대기)';
+          : '매월 8일 · 월 이자 <b>' + fmtWon(moInt) + '</b> (' + (dayNum >= 8 ? moNum + '월 대기' : '8일 예정') + ')';
       } else if(it.memo){
         subText = esc(it.memo);
       }
