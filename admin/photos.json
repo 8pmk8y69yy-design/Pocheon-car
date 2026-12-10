@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T08:42:00Z",
+  "updatedAt": "2026-12-10T08:49:00Z",
   "photos": [
     {
-      "id": "ph_sorento_20261210",
-      "title": "쏘렌토 앞유리 탈거",
-      "src": "./photos/sorento-removed.jpg",
-      "date": "2026-12-07"
+      "id": "ph_kona_20261210",
+      "title": "코나 백도어 유리 탈거",
+      "src": "./photos/kona-removed.jpg",
+      "date": "2026-12-03"
     },
     {
       "id": "ph_sonata_20261210",
@@ -15,22 +15,22 @@
       "date": "2026-12-04"
     },
     {
-      "id": "ph_carnival_20261210",
-      "title": "더 뉴 카니발 백도어 탈거",
-      "src": "./photos/carnival-removed.jpg",
-      "date": "2026-12-08"
-    },
-    {
-      "id": "ph_kona_20261210",
-      "title": "코나 백도어 유리 탈거",
-      "src": "./photos/kona-removed.jpg",
-      "date": "2026-12-03"
+      "id": "ph_sorento_20261210",
+      "title": "쏘렌토 앞유리 탈거",
+      "src": "./photos/sorento-removed.jpg",
+      "date": "2026-12-07"
     },
     {
       "id": "ph_grand_carnival_20261210",
       "title": "그랜드 카니발 후면유리 탈거",
       "src": "./photos/grand-carnival-removed.jpg",
       "date": "2026-12-07"
+    },
+    {
+      "id": "ph_carnival_20261210",
+      "title": "더 뉴 카니발 백도어 탈거",
+      "src": "./photos/carnival-removed.jpg",
+      "date": "2026-12-08"
     }
   ],
   "deleted": []
