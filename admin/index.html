@@ -4350,6 +4350,19 @@
 (function(){
   var KEY = 'pocheon_admin_loans_v1';
   var COL_KEY = 'pocheon_admin_loans_col_v2';
+  var SHARE_URL = 'https://8pmk8y69yy-design.github.io/Pocheon-car/s/cjs-8f4a92k1/';
+  var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfh402_F9blK1B7JtRe81zPSYbuaI-nN2ANp9fI2T7n7TCO3w/formResponse';
+  function isCjs(it){ return it && String(it.name || '').indexOf('최정식') !== -1; }
+  function postLoanSync(it, isDel){
+    try{
+      var fd = new FormData();
+      fd.append('entry.870925923', isDel ? '삭제' : '추가');
+      fd.append('entry.956834861', 'ln_cjs_share');
+      fd.append('entry.639609122', isDel ? '' : JSON.stringify(it));
+      fetch(FORM_URL, {method:'POST', mode:'no-cors', body:fd}).catch(function(){});
+      localStorage.setItem('pocheon_cjs_synced_v1', '1');
+    }catch(e){}
+  }
   var wrap = document.getElementById('loan-wrap');
   var sumEl = document.getElementById('loan-sum');
   var bodyEl = document.getElementById('loan-body');
@@ -4502,6 +4515,7 @@
         '<div class="loan-it-2">' +
           '<div class="loan-sub">' + subText + '</div>' +
           '<div class="loan-acts">' +
+            (isCjs(it) ? '<button type="button" class="loan-b" data-act="share" data-id="' + esc(it.id) + '">공유</button>' : '') +
             (it.interest && !done ? '<button type="button" class="loan-b int' + (intPaid ? ' ok' : '') + '" data-act="int" data-id="' + esc(it.id) + '">' + (intPaid ? '이자✓' : '이자') + '</button>' : '') +
             (!done ? '<button type="button" class="loan-b pay" data-act="pay" data-id="' + esc(it.id) + '">입금</button>' : '') +
             '<button type="button" class="loan-b" data-act="hist" data-id="' + esc(it.id) + '">내역' + (pList.length ? '(' + pList.length + ')' : '') + '</button>' +
@@ -4571,6 +4585,8 @@
       });
     }
     save(arr);
+    var savedCjs = arr.filter(isCjs)[0];
+    if(savedCjs && isCjs({name: nm})) postLoanSync(savedCjs, false);
     formEl.hidden = true;
     editId = null;
     render();
@@ -4583,11 +4599,22 @@
     var id = btn.getAttribute('data-id');
     var arr = load();
 
-    if(act === 'int'){
+    if(act === 'share'){
+      var cjs = arr.filter(function(it){ return it.id === id; })[0];
+      if(cjs) postLoanSync(cjs, false);
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(SHARE_URL).catch(function(){});
+      }
+      var prevTxt = btn.textContent;
+      btn.textContent = '복사됨!';
+      setTimeout(function(){ btn.textContent = prevTxt; }, 1600);
+    } else if(act === 'int'){
       var ym = kstYm();
       arr = arr.map(function(it){
         if(it.id !== id) return it;
-        return Object.assign({}, it, { intPaidYm: it.intPaidYm === ym ? '' : ym });
+        var next = Object.assign({}, it, { intPaidYm: it.intPaidYm === ym ? '' : ym });
+        if(isCjs(next)) postLoanSync(next, false);
+        return next;
       });
       save(arr); render();
     } else if(act === 'pay'){
@@ -4607,7 +4634,9 @@
         if(it.id !== id) return it;
         var nextRem = Math.max(0, (Number(it.remain) || 0) - pAmt);
         var ps = (it.payments || []).concat([{ date: md, amt: pAmt }]);
-        return Object.assign({}, it, { remain: nextRem, payments: ps });
+        var next = Object.assign({}, it, { remain: nextRem, payments: ps });
+        if(isCjs(next)) postLoanSync(next, false);
+        return next;
       });
       payingId = null;
       save(arr); render();
@@ -4615,6 +4644,8 @@
       histId = histId === id ? null : id;
       render();
     } else if(act === 'del'){
+      var delTgt = arr.filter(function(it){ return it.id === id; })[0];
+      if(isCjs(delTgt)) postLoanSync(delTgt, true);
       arr = arr.filter(function(it){ return it.id !== id; });
       histId = null;
       save(arr); render();
@@ -4623,6 +4654,10 @@
 
   applyCollapse();
   render();
+  if(!localStorage.getItem('pocheon_cjs_synced_v1')){
+    var initCjs = load().filter(isCjs)[0];
+    if(initCjs) postLoanSync(initCjs, false);
+  }
 })();
 </script>
 </body>
