@@ -3516,6 +3516,8 @@
     readDel().forEach(function(id){ localDel[id] = true; });
     return serverPhotos.filter(function(p){
       return p && p.id && !serverDeleted[p.id] && !localDel[p.id];
+    }).sort(function(a, b){
+      return String(a.date || '').localeCompare(String(b.date || ''));
     });
   }
 
