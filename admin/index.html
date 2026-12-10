@@ -273,6 +273,7 @@
   .ic-c1{background:#eef3ff;color:#3358d4}
   .ic-c2{background:#f2eeff;color:#6c47d4}
   .ic-c3{background:#fff2e6;color:#c96200}
+  .ic-c4{background:#e6f7f9;color:#0a7d8c}
 
   /* 연락처 팝업 모달 */
   .ct-modal{position:fixed;inset:0;z-index:840;background:rgba(12,26,46,.52);display:flex;align-items:center;justify-content:center;padding:20px}
@@ -290,6 +291,8 @@
   .ct-btn:active{opacity:.9;transform:scale(.99)}
   .ct-call{background:#17915a}
   .ct-sms{background:#1b6ec2}
+  .ct-call2{background:#eef3f9;color:#0f2c4c;border:1px solid #d5e0ee}
+  .ct-call2[hidden]{display:none}
 
   /* ---------------- 5. 원터치 복사 ---------------- */
   .copies{padding:5px 4px}
@@ -950,6 +953,11 @@
           <span class="ic ic-c3"><svg class="i"><use href="#i-reel"/></svg></span>
           <span class="nm">대명필름</span>
           <span class="sub">경리</span>
+        </button>
+        <button type="button" class="sc" data-contact="3" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
+          <span class="ic ic-c4"><svg class="i"><use href="#i-phone"/></svg></span>
+          <span class="nm">거성고무</span>
+          <span class="sub">배성환과장</span>
         </button>
       </div>
 
@@ -3728,6 +3736,7 @@
     <div class="ct-btns">
       <a class="ct-btn ct-call" id="ct-call" href="#">📞 전화 걸기</a>
       <a class="ct-btn ct-sms" id="ct-sms" href="#">💬 문자 보내기</a>
+      <a class="ct-btn ct-call2" id="ct-call2" href="#" hidden>🏢 사무실 전화</a>
     </div>
   </div>
 </div>
@@ -3737,7 +3746,8 @@
   var DATA = [
     { name: '다이아 이차장님', sub: '다이아몬드안전유리', cls: 'ic-c1', ico: '#i-user', c: [121,120,121,100,112,124,122,127,100,123,121,123,122] },
     { name: '다이아 경리', sub: '다이아몬드안전유리', cls: 'ic-c2', ico: '#i-doc', c: [121,120,121,100,112,122,125,127,100,127,126,122,121] },
-    { name: '대명필름 경리', sub: '대명필름', cls: 'ic-c3', ico: '#i-reel', c: [121,120,121,100,126,122,123,123,100,120,124,122,126] }
+    { name: '대명필름 경리', sub: '대명필름', cls: 'ic-c3', ico: '#i-reel', c: [121,120,121,100,126,122,123,123,100,120,124,122,126] },
+    { name: '거성고무 배성환과장님', sub: '거성고무', cls: 'ic-c4', ico: '#i-phone', c: [121,120,121,100,124,126,124,127,100,122,121,120,112], c2: [121,122,120,100,125,113,126,100,122,121,120,112] }
   ];
   function dec(arr){
     var s = '';
@@ -3753,6 +3763,7 @@
   var numEl = document.getElementById('ct-num');
   var callEl = document.getElementById('ct-call');
   var smsEl = document.getElementById('ct-sms');
+  var call2El = document.getElementById('ct-call2');
   if(!modal) return;
 
   document.querySelectorAll('[data-contact]').forEach(function(btn){
@@ -3769,6 +3780,16 @@
       numEl.textContent = num;
       callEl.setAttribute('href', 'tel:' + raw);
       smsEl.setAttribute('href', 'sms:' + raw);
+      if(call2El){
+        if(d.c2){
+          var num2 = dec(d.c2);
+          call2El.textContent = '🏢 사무실 (' + num2 + ')';
+          call2El.setAttribute('href', 'tel:' + num2.replace(/-/g, ''));
+          call2El.hidden = false;
+        } else {
+          call2El.hidden = true;
+        }
+      }
       modal.hidden = false;
     });
   });
