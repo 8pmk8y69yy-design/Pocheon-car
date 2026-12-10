@@ -4349,7 +4349,7 @@
 /* ===== 개인 대여(빌려준 돈) 컴팩트 관리 ===== */
 (function(){
   var KEY = 'pocheon_admin_loans_v1';
-  var COL_KEY = 'pocheon_admin_loans_col_v1';
+  var COL_KEY = 'pocheon_admin_loans_col_v2';
   var wrap = document.getElementById('loan-wrap');
   var sumEl = document.getElementById('loan-sum');
   var bodyEl = document.getElementById('loan-body');
@@ -4412,7 +4412,7 @@
   }
 
   function applyCollapse(){
-    var col = localStorage.getItem(COL_KEY) === '1';
+    var col = localStorage.getItem(COL_KEY) !== '0';
     bodyEl.hidden = col;
     togBtn.textContent = col ? '펼치기' : '접기';
   }
@@ -4514,8 +4514,8 @@
   }
 
   togBtn.addEventListener('click', function(){
-    var next = localStorage.getItem(COL_KEY) === '1' ? '0' : '1';
-    localStorage.setItem(COL_KEY, next);
+    var isCol = localStorage.getItem(COL_KEY) !== '0';
+    localStorage.setItem(COL_KEY, isCol ? '0' : '1');
     applyCollapse();
   });
 
