@@ -268,6 +268,26 @@
   .ic-blog{background:#e7f6f1;color:#0c9d7a}
   .ic-kakao{background:#fff8d8;color:#a88400}
   .ic-glass{background:#e6f3ff;color:#1b6ec2}
+  .ic-c1{background:#eef3ff;color:#3358d4}
+  .ic-c2{background:#f2eeff;color:#6c47d4}
+  .ic-c3{background:#fff2e6;color:#c96200}
+
+  /* 연락처 팝업 모달 */
+  .ct-modal{position:fixed;inset:0;z-index:840;background:rgba(12,26,46,.52);display:flex;align-items:center;justify-content:center;padding:20px}
+  .ct-modal[hidden]{display:none}
+  .ct-box{width:100%;max-width:310px;background:#fff;border-radius:20px;padding:24px 20px 20px;text-align:center;position:relative;box-shadow:0 18px 40px rgba(8,20,38,.32)}
+  .ct-x{position:absolute;top:12px;right:12px;width:30px;height:30px;border:0;border-radius:50%;background:#f2f6fb;color:#5c7592;font-size:15px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .ct-x:active{background:#e2eaf4}
+  .ct-ico{width:52px;height:52px;margin:0 auto 11px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+  .ct-ico svg.i{width:26px;height:26px}
+  .ct-name{font-size:18px;font-weight:900;color:var(--navy);margin:0}
+  .ct-sub{font-size:12px;font-weight:700;color:#7a8da5;margin-top:3px}
+  .ct-num{font-size:16px;font-weight:800;color:#1b3554;margin:10px 0 18px;letter-spacing:.3px;font-variant-numeric:tabular-nums}
+  .ct-btns{display:flex;flex-direction:column;gap:8px}
+  .ct-btn{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;padding:13px 14px;font-size:14px;font-weight:800;color:#fff;text-decoration:none}
+  .ct-btn:active{opacity:.9;transform:scale(.99)}
+  .ct-call{background:#17915a}
+  .ct-sms{background:#1b6ec2}
 
   /* ---------------- 5. 원터치 복사 ---------------- */
   .copies{padding:5px 4px}
@@ -806,6 +826,7 @@
   <symbol id="i-reel" viewBox="0 0 24 24"><rect x="3.3" y="4.4" width="17.4" height="15.2" rx="2.6"/><path d="M8.1 4.4v15.2M15.9 4.4v15.2M3.3 9.5h4.8M3.3 14.5h4.8M15.9 9.5h4.8M15.9 14.5h4.8"/></symbol>
   <symbol id="i-follow" viewBox="0 0 24 24"><circle cx="10" cy="8.6" r="3.4"/><path d="M3.8 19.5a6.4 6.4 0 0 1 10.4-4.7"/><path d="M17.4 14.6v5.2M14.8 17.2h5.2"/></symbol>
   <symbol id="i-diamond" viewBox="0 0 24 24"><path d="M6.5 4.8h11l3.3 4.8L12 20 3.2 9.6 6.5 4.8Z"/><path d="M3.2 9.6h17.6"/><path d="M9.1 4.8 12 20l2.9-15.2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5.2 19.6a6.8 6.8 0 0 1 13.6 0"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.6 4.6L19 7.4"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></symbol>
   <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M4.4 10.6v2.8l11.2 5V5.6l-11.2 5Z"/><path d="M18.4 9.2a3.2 3.2 0 0 1 0 5.6"/><path d="M6.4 14.2v3.6c0 .9.7 1.6 1.6 1.6h1"/></symbol>
@@ -905,6 +926,21 @@
           <span class="nm">유리주문</span>
           <span class="sub">다이아몬드</span>
         </a>
+        <button type="button" class="sc" data-contact="0" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
+          <span class="ic ic-c1"><svg class="i"><use href="#i-user"/></svg></span>
+          <span class="nm">이차장님</span>
+          <span class="sub">다이아</span>
+        </button>
+        <button type="button" class="sc" data-contact="1" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
+          <span class="ic ic-c2"><svg class="i"><use href="#i-doc"/></svg></span>
+          <span class="nm">다이아 경리</span>
+          <span class="sub">경리</span>
+        </button>
+        <button type="button" class="sc" data-contact="2" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
+          <span class="ic ic-c3"><svg class="i"><use href="#i-reel"/></svg></span>
+          <span class="nm">대명필름</span>
+          <span class="sub">경리</span>
+        </button>
       </div>
 
     </section>
@@ -3668,6 +3704,68 @@
     }catch(e){}
     window.alert('테스트 내역을 모두 지웠습니다.');
     location.reload();
+  });
+})();
+</script>
+<!-- ===== 연락처 모달 ===== -->
+<div class="ct-modal" id="ct-modal" hidden role="dialog" aria-modal="true" aria-label="연락처">
+  <div class="ct-box">
+    <button type="button" class="ct-x" id="ct-close" aria-label="닫기">✕</button>
+    <div class="ct-ico" id="ct-ico"><svg class="i"><use id="ct-ico-use" href="#i-user"/></svg></div>
+    <h3 class="ct-name" id="ct-name"></h3>
+    <div class="ct-sub" id="ct-sub"></div>
+    <div class="ct-num" id="ct-num"></div>
+    <div class="ct-btns">
+      <a class="ct-btn ct-call" id="ct-call" href="#">📞 전화 걸기</a>
+      <a class="ct-btn ct-sms" id="ct-sms" href="#">💬 문자 보내기</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var DATA = [
+    { name: '다이아 이차장님', sub: '다이아몬드안전유리', cls: 'ic-c1', ico: '#i-user', c: [121,120,121,100,112,124,122,127,100,123,121,123,122] },
+    { name: '다이아 경리', sub: '다이아몬드안전유리', cls: 'ic-c2', ico: '#i-doc', c: [121,120,121,100,112,122,125,127,100,127,126,122,121] },
+    { name: '대명필름 경리', sub: '대명필름', cls: 'ic-c3', ico: '#i-reel', c: [121,120,121,100,126,122,123,123,100,120,124,122,126] }
+  ];
+  function dec(arr){
+    var s = '';
+    for(var i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i] ^ 73);
+    return s;
+  }
+  var modal = document.getElementById('ct-modal');
+  var closeBtn = document.getElementById('ct-close');
+  var icoEl = document.getElementById('ct-ico');
+  var icoUse = document.getElementById('ct-ico-use');
+  var nameEl = document.getElementById('ct-name');
+  var subEl = document.getElementById('ct-sub');
+  var numEl = document.getElementById('ct-num');
+  var callEl = document.getElementById('ct-call');
+  var smsEl = document.getElementById('ct-sms');
+  if(!modal) return;
+
+  document.querySelectorAll('[data-contact]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var idx = parseInt(btn.getAttribute('data-contact'), 10);
+      var d = DATA[idx];
+      if(!d) return;
+      var num = dec(d.c);
+      var raw = num.replace(/-/g, '');
+      icoEl.className = 'ct-ico ' + d.cls;
+      if(icoUse) icoUse.setAttribute('href', d.ico);
+      nameEl.textContent = d.name;
+      subEl.textContent = d.sub;
+      numEl.textContent = num;
+      callEl.setAttribute('href', 'tel:' + raw);
+      smsEl.setAttribute('href', 'sms:' + raw);
+      modal.hidden = false;
+    });
+  });
+
+  if(closeBtn) closeBtn.addEventListener('click', function(){ modal.hidden = true; });
+  modal.addEventListener('click', function(ev){
+    if(ev.target === modal) modal.hidden = true;
   });
 })();
 </script>
