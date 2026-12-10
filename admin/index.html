@@ -4441,6 +4441,9 @@
       if(ia !== ib) return ia - ib;
       if(String(a.name || '').indexOf('최정식') !== -1) return -1;
       if(String(b.name || '').indexOf('최정식') !== -1) return 1;
+      var ma = String(a.name || '').indexOf('ㅇㅁ') !== -1 ? 1 : 0;
+      var mb = String(b.name || '').indexOf('ㅇㅁ') !== -1 ? 1 : 0;
+      if(ma !== mb) return ma - mb;
       return 0;
     });
     listEl.innerHTML = sorted.map(function(it){
@@ -4453,7 +4456,6 @@
 
       var tags = '';
       if(it.interest) tags += '<span class="loan-tag int">월 1%</span>';
-      else if(!done) tags += '<span class="loan-tag due">기한 지남</span>';
       if(it.date) tags += '<span class="loan-tag dt">' + esc(it.date) + (elap ? ' (' + elap + '개월차)' : '') + '</span>';
 
       var subText = '';
