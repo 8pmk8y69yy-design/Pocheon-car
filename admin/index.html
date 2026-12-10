@@ -284,10 +284,21 @@
   .cal-dow{font-size:11px;font-weight:800;color:#7488a0;padding:4px 0}
   .cal-dow.sun{color:#d63939}
   .cal-dow.sat{color:#1b6ec2}
-  .cal-cell{height:38px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:700;color:#0f2c4c}
+  .cal-cell{height:38px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:700;color:#0f2c4c;border:1px solid transparent;background:transparent;cursor:pointer;font-family:inherit;padding:0}
+  .cal-cell:active{background:#eef4fb}
   .cal-cell.sun{color:#d63939}
   .cal-cell.sat{color:#1b6ec2}
   .cal-cell.is-today{background:var(--navy);color:var(--yellow);font-weight:900;box-shadow:0 2px 6px rgba(15,44,76,.18)}
+  .cal-cell.is-sel{border-color:#1b6ec2;background:#eaf3ff;color:#0f2c4c}
+  .cal-cell.is-today.is-sel{background:var(--navy);color:var(--yellow);box-shadow:0 0 0 2px #1b6ec2}
+  .cal-memo-box{margin-top:12px;background:#fff;border:1px solid #d5e3f3;border-radius:14px;padding:12px;box-shadow:0 2px 8px rgba(15,44,76,.05)}
+  .cal-memo-box[hidden]{display:none}
+  .cal-memo-hd{font-size:12.5px;font-weight:800;color:#0f2c4c;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .cal-memo-row{display:flex;gap:6px}
+  .cal-memo-inp{flex:1 1 auto;min-width:0;border:1px solid #cfe0f3;border-radius:9px;padding:9px 11px;font-size:13px;font-family:inherit;color:#0f2c4c;outline:none}
+  .cal-memo-inp:focus{border-color:#1b6ec2}
+  .cal-memo-btn{border:none;background:#1b6ec2;color:#fff;border-radius:9px;padding:0 14px;font-size:12.5px;font-weight:800;font-family:inherit;cursor:pointer;flex-shrink:0}
+  .cal-memo-msg{margin-top:7px;font-size:11.5px;font-weight:700;color:#1b6ec2}
   .top-row .stamp{cursor:pointer;font-family:inherit}
   .ins-tag.is-paid{background:#e3f5ec;color:#177e4e}
   .ins-undo{border:1px solid #cbd9e8;background:#fff;color:#2b4a6f;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer}
@@ -3659,6 +3670,14 @@
       </div>
       <div class="cal-grid" id="cal-grid"></div>
     </div>
+    <form class="cal-memo-box" id="cal-memo-box" hidden>
+      <div class="cal-memo-hd"><span id="cal-memo-lbl">11일 메모 추가</span></div>
+      <div class="cal-memo-row">
+        <input type="text" class="cal-memo-inp" id="cal-memo-inp" placeholder="메모 내용 입력...">
+        <button type="submit" class="cal-memo-btn">저장</button>
+      </div>
+      <div class="cal-memo-msg" id="cal-memo-msg" hidden></div>
+    </form>
   </div>
 </div>
 
@@ -3672,6 +3691,10 @@
   var ymEl = document.getElementById('cal-ym');
   var gridEl = document.getElementById('cal-grid');
   var todayTxtEl = document.getElementById('cal-today-txt');
+  var memoBox = document.getElementById('cal-memo-box');
+  var memoLbl = document.getElementById('cal-memo-lbl');
+  var memoInp = document.getElementById('cal-memo-inp');
+  var memoMsg = document.getElementById('cal-memo-msg');
   if(!openBtn || !modal || !gridEl) return;
 
   function kstNow(){
@@ -3680,12 +3703,26 @@
   var now = kstNow();
   var viewY = now.getUTCFullYear();
   var viewM = now.getUTCMonth();
+  var selDay = null;
+  var selPrefix = '';
+
+  function selectDate(d){
+    var cur = kstNow();
+    var sameMonth = (viewY === cur.getUTCFullYear() && viewM === cur.getUTCMonth());
+    selDay = d;
+    selPrefix = sameMonth ? (d + '일') : ((viewM + 1) + '월 ' + d + '일');
+    if(memoBox) memoBox.hidden = false;
+    if(memoLbl) memoLbl.textContent = selPrefix + ' 메모 (메모장에 바로 저장돼요)';
+    if(memoMsg) memoMsg.hidden = true;
+    render();
+    if(memoInp){ memoInp.value = ''; memoInp.focus(); }
+  }
 
   function render(){
     var cur = kstNow();
     var ty = cur.getUTCFullYear(), tm = cur.getUTCMonth(), td = cur.getUTCDate();
     var dows = ['일','월','화','수','목','금','토'];
-    if(todayTxtEl) todayTxtEl.textContent = '오늘 ' + ty + '년 ' + (tm + 1) + '월 ' + td + '일 (' + dows[cur.getUTCDay()] + ')';
+    if(todayTxtEl) todayTxtEl.textContent = '날짜를 누르면 메모장에 바로 저장돼요 · 오늘 ' + (tm + 1) + '/' + td + '(' + dows[cur.getUTCDay()] + ')';
     if(ymEl) ymEl.textContent = viewY + '년 ' + (viewM + 1) + '월';
     gridEl.innerHTML = '';
     dows.forEach(function(d, i){
@@ -3699,23 +3736,52 @@
     for(var b = 0; b < firstDow; b++){
       var emp = document.createElement('div');
       emp.className = 'cal-cell';
+      emp.style.cursor = 'default';
       gridEl.appendChild(emp);
     }
     for(var d = 1; d <= lastDate; d++){
-      var dow = (firstDow + d - 1) % 7;
-      var cell = document.createElement('div');
-      var cls = 'cal-cell' + (dow === 0 ? ' sun' : (dow === 6 ? ' sat' : ''));
-      if(viewY === ty && viewM === tm && d === td) cls += ' is-today';
-      cell.className = cls;
-      cell.textContent = String(d);
-      gridEl.appendChild(cell);
+      (function(dayNum){
+        var dow = (firstDow + dayNum - 1) % 7;
+        var cell = document.createElement('button');
+        cell.type = 'button';
+        var cls = 'cal-cell' + (dow === 0 ? ' sun' : (dow === 6 ? ' sat' : ''));
+        if(viewY === ty && viewM === tm && dayNum === td) cls += ' is-today';
+        if(selDay === dayNum) cls += ' is-sel';
+        cell.className = cls;
+        cell.textContent = String(dayNum);
+        cell.addEventListener('click', function(){ selectDate(dayNum); });
+        gridEl.appendChild(cell);
+      })(d);
     }
+  }
+
+  if(memoBox){
+    memoBox.addEventListener('submit', function(e){
+      e.preventDefault();
+      var txt = (memoInp ? memoInp.value : '').trim();
+      if(!txt || !selPrefix) return;
+      var mainInp = document.getElementById('memo-inp');
+      var mainForm = document.getElementById('memo-form');
+      if(mainInp && mainForm){
+        var saved = selPrefix + ' ' + txt;
+        mainInp.value = saved;
+        mainForm.dispatchEvent(new Event('submit', { cancelable: true }));
+        if(memoInp) memoInp.value = '';
+        if(memoMsg){
+          memoMsg.textContent = '✓ "' + saved + '" 메모장에 저장됐어요!';
+          memoMsg.hidden = false;
+        }
+      }
+    });
   }
 
   openBtn.addEventListener('click', function(){
     var cur = kstNow();
     viewY = cur.getUTCFullYear();
     viewM = cur.getUTCMonth();
+    selDay = null;
+    if(memoBox) memoBox.hidden = true;
+    if(memoMsg) memoMsg.hidden = true;
     render();
     modal.hidden = false;
   });
@@ -3723,11 +3789,15 @@
   if(prevBtn) prevBtn.addEventListener('click', function(){
     viewM -= 1;
     if(viewM < 0){ viewM = 11; viewY -= 1; }
+    selDay = null;
+    if(memoBox) memoBox.hidden = true;
     render();
   });
   if(nextBtn) nextBtn.addEventListener('click', function(){
     viewM += 1;
     if(viewM > 11){ viewM = 0; viewY += 1; }
+    selDay = null;
+    if(memoBox) memoBox.hidden = true;
     render();
   });
 })();
