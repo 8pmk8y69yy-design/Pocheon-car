@@ -305,6 +305,10 @@
   .loan-b.pay{border-color:#bdd5f0;background:#eef5fd;color:#1b6ec2}
   .loan-b.del{color:#b04545;border-color:#edd3d3;background:#fff9f9}
   .loan-pay-box{margin-top:6px;padding-top:6px;border-top:1px dashed #d7e2ef;display:flex;gap:4px;align-items:center}
+  .loan-hist-box{margin-top:6px;padding:6px 8px;background:#fff;border:1px solid #e3ebf5;border-radius:8px;font-size:10.5px;color:#4a617d;display:flex;flex-direction:column;gap:3px}
+  .loan-hist-row{display:flex;justify-content:space-between;align-items:center}
+  .loan-hist-row.hd{font-weight:800;color:#0f2c4c;padding-bottom:3px;border-bottom:1px solid #eef3f9}
+  .loan-hist-del{align-self:flex-end;margin-top:3px;border:0;background:none;color:#b04545;font-size:10px;font-weight:700;cursor:pointer;padding:2px 4px;text-decoration:underline;font-family:inherit}
   .loan-empty{font-size:11px;color:#8fa0b5;text-align:center;padding:6px 0}
   /* 플레이스용 사진 보관함 */
   .ph-item{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:12px;box-shadow:0 2px 6px rgba(15,44,76,.04);display:flex;gap:12px;align-items:center}
@@ -4363,6 +4367,7 @@
 
   var editId = null;
   var payingId = null;
+  var histId = null;
 
   function load(){
     try{ return JSON.parse(localStorage.getItem(KEY) || '[]'); }
@@ -4435,21 +4440,16 @@
       else if(!done) tags += '<span class="loan-tag due">기한 지남</span>';
       if(it.date) tags += '<span class="loan-tag dt">' + esc(it.date) + (elap ? ' (' + elap + '개월차)' : '') + '</span>';
 
-      var subParts = [];
-      if(it.interest && !done){
-        subParts.push(intPaid
+      var subText = '';
+      if(done){
+        subText = '전액 회수 완료';
+      } else if(it.interest){
+        subText = intPaid
           ? '<span class="is-int-ok">' + moNum + '월 이자 ' + fmtWon(moInt) + ' 완료</span>'
-          : '월 이자 <b>' + fmtWon(moInt) + '</b> (' + moNum + '월 대기)');
+          : '월 이자 <b>' + fmtWon(moInt) + '</b> (' + moNum + '월 대기)';
+      } else if(it.memo){
+        subText = esc(it.memo);
       }
-      if(orig > rem && !done){
-        subParts.push('원금 ' + fmtWon(orig) + ' 중 ' + fmtWon(orig - rem) + ' 회수');
-      }
-      if(it.payments && it.payments.length){
-        var lastP = it.payments[it.payments.length - 1];
-        subParts.push('최근 ' + esc(lastP.date) + ' ' + fmtWon(lastP.amt));
-      }
-      if(it.memo) subParts.push(esc(it.memo));
-      if(done) subParts = ['전액 회수 완료'];
 
       var payHtml = payingId === it.id
         ? '<div class="loan-pay-box">' +
@@ -4459,21 +4459,37 @@
           '</div>'
         : '';
 
+      var pList = it.payments || [];
+      var histHtml = '';
+      if(histId === it.id){
+        var rows = '<div class="loan-hist-row hd"><span>원금 ' + fmtWon(orig) + '</span><span>남은돈 ' + fmtWon(rem) + '</span></div>';
+        if(it.memo) rows += '<div class="loan-hist-row"><span>메모</span><span>' + esc(it.memo) + '</span></div>';
+        if(pList.length){
+          rows += pList.slice().reverse().map(function(p){
+            return '<div class="loan-hist-row"><span>' + esc(p.date) + ' 입금</span><b>+' + fmtWon(p.amt) + '</b></div>';
+          }).join('');
+        } else {
+          rows += '<div class="loan-hist-row" style="color:#8fa0b5"><span>아직 입금 내역이 없어요</span></div>';
+        }
+        rows += '<button type="button" class="loan-hist-del" data-act="del" data-id="' + esc(it.id) + '">이 항목 삭제</button>';
+        histHtml = '<div class="loan-hist-box">' + rows + '</div>';
+      }
+
       return '<div class="loan-it' + (done ? ' is-done' : '') + '">' +
         '<div class="loan-it-1">' +
           '<div class="loan-it-l"><span class="loan-nm">' + esc(it.name) + '</span>' + tags + '</div>' +
           '<div class="loan-amt">' + (done ? '완료' : fmtWon(rem)) + '</div>' +
         '</div>' +
         '<div class="loan-it-2">' +
-          '<div class="loan-sub">' + (subParts.join(' · ') || '메모 없음') + '</div>' +
+          '<div class="loan-sub">' + subText + '</div>' +
           '<div class="loan-acts">' +
             (it.interest && !done ? '<button type="button" class="loan-b int' + (intPaid ? ' ok' : '') + '" data-act="int" data-id="' + esc(it.id) + '">' + (intPaid ? '이자✓' : '이자') + '</button>' : '') +
             (!done ? '<button type="button" class="loan-b pay" data-act="pay" data-id="' + esc(it.id) + '">입금</button>' : '') +
-            '<button type="button" class="loan-b" data-act="edit" data-id="' + esc(it.id) + '">수정</button>' +
-            '<button type="button" class="loan-b del" data-act="del" data-id="' + esc(it.id) + '">삭제</button>' +
+            '<button type="button" class="loan-b" data-act="hist" data-id="' + esc(it.id) + '">내역' + (pList.length ? '(' + pList.length + ')' : '') + '</button>' +
           '</div>' +
         '</div>' +
         payHtml +
+        histHtml +
       '</div>';
     }).join('');
   }
@@ -4576,19 +4592,12 @@
       });
       payingId = null;
       save(arr); render();
-    } else if(act === 'edit'){
-      var target = arr.filter(function(it){ return it.id === id; })[0];
-      if(!target) return;
-      editId = id;
-      fName.value = target.name || '';
-      fAmt.value = String(target.orig || target.remain || '');
-      fDate.value = target.date || '';
-      fMemo.value = target.memo || '';
-      fInt.checked = !!target.interest;
-      formEl.hidden = false;
-      fName.focus();
+    } else if(act === 'hist'){
+      histId = histId === id ? null : id;
+      render();
     } else if(act === 'del'){
       arr = arr.filter(function(it){ return it.id !== id; });
+      histId = null;
       save(arr); render();
     }
   });
