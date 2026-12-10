@@ -4515,7 +4515,6 @@
         '<div class="loan-it-2">' +
           '<div class="loan-sub">' + subText + '</div>' +
           '<div class="loan-acts">' +
-            (isCjs(it) ? '<button type="button" class="loan-b" data-act="share" data-id="' + esc(it.id) + '">공유</button>' : '') +
             (it.interest && !done ? '<button type="button" class="loan-b int' + (intPaid ? ' ok' : '') + '" data-act="int" data-id="' + esc(it.id) + '">' + (intPaid ? '이자✓' : '이자') + '</button>' : '') +
             (!done ? '<button type="button" class="loan-b pay" data-act="pay" data-id="' + esc(it.id) + '">입금</button>' : '') +
             '<button type="button" class="loan-b" data-act="hist" data-id="' + esc(it.id) + '">내역' + (pList.length ? '(' + pList.length + ')' : '') + '</button>' +
