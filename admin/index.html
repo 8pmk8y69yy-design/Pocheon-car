@@ -888,6 +888,13 @@
   .lg-mbar-nav{border:1px solid #d7e2ee;background:#f7fafe;color:#274463;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0}
   .lg-mbar-nav.is-hide{visibility:hidden;pointer-events:none}
   .lg-mbar-cur{font-size:14px;font-weight:900;color:var(--navy);letter-spacing:-.2px}
+  .lg-mo-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0;padding:6px 4px;background:#f7fafe;border:1px solid #e1ebf5;border-radius:14px}
+  .lg-mo-stat{border:1px solid transparent;background:transparent;border-radius:11px;padding:6px 2px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .15s}
+  .lg-mo-stat.is-on{border-color:#1b6ec2;background:#eef5fc}
+  .lg-mo-stat-ico{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 5px rgba(15,44,76,.12)}
+  .lg-mo-stat-ico svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+  .lg-mo-stat-lbl{font-size:10px;font-weight:800;color:#4a607a}
+  .lg-mo-stat-val{font-size:10.5px;font-weight:900;color:var(--navy);letter-spacing:-.3px;white-space:nowrap}
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
   .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lg-row2 > div{min-width:0}
@@ -1458,7 +1465,7 @@
   <div class="ins-m-body">
     <div class="lg-mbar" id="lg-ws-mbar"></div>
     <div class="lg-subcard" style="margin-top:0">
-      <div class="lg-sum" style="margin-bottom:10px">
+      <div class="lg-sum" id="lg-ws-sum-card" hidden style="margin-bottom:10px">
         <div>
           <div class="lg-sum-l" id="lg-ws-sum-lbl">등록 공업사</div>
           <div class="lg-sum-v" id="lg-ws-sum-val">0원</div>
@@ -1492,6 +1499,7 @@
           </div>
           <div class="lg-sum-r" id="lg-sum-detail">카드 0원<br>이체 0원 · 현금 0원</div>
         </div>
+        <div class="lg-mo-stats" id="lg-mo-stats"></div>
         <div id="lg-month-list"><div class="lg-empty">이번 달 등록된 작업이 없어요.</div></div>
       </div>
     </div>
@@ -3004,6 +3012,7 @@
   }
 
   var activeWsFilter = '';
+  var activeMoFilter = '';
   var wsMonthFilter = curYM;
   var viewMonthYM = curYM;
 
@@ -3122,22 +3131,19 @@
     if(activeWsFilter && !wsMap[activeWsFilter]) activeWsFilter = '';
 
     var wsLogosEl = document.getElementById('lg-ws-logos');
+    var wsSumCard = document.getElementById('lg-ws-sum-card');
     var wsSumLbl = document.getElementById('lg-ws-sum-lbl');
     var wsSumVal = document.getElementById('lg-ws-sum-val');
     var wsSumSub = document.getElementById('lg-ws-sum-sub');
 
     if(wsOrder.length === 0){
       if(wsLogosEl) wsLogosEl.innerHTML = '';
-      if(wsSumLbl) wsSumLbl.textContent = '등록 공업사';
-      if(wsSumVal) wsSumVal.textContent = '0원';
-      if(wsSumSub) wsSumSub.textContent = '0곳 · 0건';
+      if(wsSumCard) wsSumCard.hidden = true;
       pendListEl.innerHTML = '<div class="lg-empty">아직 공업사로 저장된 내역이 없어요.<br>가계부에서 <b>공업사</b>를 누르고 이름을 적어 저장하면 여기에 로고가 자동으로 생겨요.</div>';
     } else {
       var allWsItems = [];
-      var allWsSum = 0;
       wsOrder.forEach(function(wk){
         allWsItems = allWsItems.concat(wsMap[wk].items);
-        allWsSum += wsMap[wk].sum;
       });
       if(wsLogosEl){
         var wsColors = ['c-org','c-blue','c-mint','c-pur','c-sky'];
@@ -3163,12 +3169,12 @@
       showWsItems = showWsItems.slice().sort(function(a, b){
         return (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '');
       });
-      var showWsSum = activeWsFilter ? wsMap[activeWsFilter].sum : allWsSum;
-      if(wsSumLbl) wsSumLbl.textContent = activeWsFilter ? ('🔧 ' + wsMap[activeWsFilter].name + ' 합계') : '전체 공업사 합계';
-      if(wsSumVal) wsSumVal.textContent = fmt(showWsSum);
-      if(wsSumSub) wsSumSub.textContent = activeWsFilter
-        ? (showWsItems.length + '건')
-        : (wsOrder.length + '곳 · ' + showWsItems.length + '건');
+      if(wsSumCard) wsSumCard.hidden = !activeWsFilter;
+      if(activeWsFilter){
+        if(wsSumLbl) wsSumLbl.textContent = '🔧 ' + wsMap[activeWsFilter].name + ' 합계';
+        if(wsSumVal) wsSumVal.textContent = fmt(wsMap[activeWsFilter].sum);
+        if(wsSumSub) wsSumSub.textContent = showWsItems.length + '건';
+      }
       pendListEl.innerHTML = showWsItems.map(buildItemRowHtml).join('');
     }
 
@@ -3178,6 +3184,7 @@
     });
 
     var sumAll = 0, sumCard = 0, sumBank = 0, sumCash = 0;
+    var sumGlass = 0, sumTint = 0, sumIns = 0, sumWs = 0;
     monthItems.forEach(function(it){
       var amt = Number(it.total) || 0;
       var p = it.pay || '';
@@ -3185,14 +3192,51 @@
       if(p.indexOf('카드') === 0) sumCard += amt;
       else if(p.indexOf('계좌이체') === 0) sumBank += amt;
       else if(p.indexOf('현금') === 0) sumCash += amt;
+      sumGlass += Number(it.glass) || 0;
+      sumTint += Number(it.tint) || 0;
+      if(p.indexOf('보험') >= 0) sumIns += amt;
+      if(extractWorkshop(it)) sumWs += amt;
     });
     sumTotalEl.textContent = fmt(sumAll);
     sumDetailEl.innerHTML = '카드 ' + fmt(sumCard) + '<br>이체 ' + fmt(sumBank) + ' · 현금 ' + fmt(sumCash);
 
-    if(monthItems.length === 0){
-      monthListEl.innerHTML = '<div class="lg-empty">이번 달 등록된 작업이 없어요.</div>';
+    var moStatsEl = document.getElementById('lg-mo-stats');
+    if(moStatsEl){
+      var statDefs = [
+        { k:'glass', lbl:'유리', val:sumGlass, cls:'c-sky', svg:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 9l-3 3m6-3l-5 5"/></svg>' },
+        { k:'tint',  lbl:'썬팅', val:sumTint,  cls:'c-mint', svg:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>' },
+        { k:'ins',   lbl:'보험', val:sumIns,   cls:'c-blue', svg:'<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>' },
+        { k:'ws',    lbl:'공업사', val:sumWs,  cls:'c-org', svg:'<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>' }
+      ];
+      moStatsEl.innerHTML = statDefs.map(function(st){
+        return '<button type="button" class="lg-mo-stat' + (activeMoFilter === st.k ? ' is-on' : '') + '" data-mf="' + st.k + '">'
+          + '<span class="lg-mo-stat-ico ' + st.cls + '">' + st.svg + '</span>'
+          + '<span class="lg-mo-stat-lbl">' + st.lbl + '</span>'
+          + '<span class="lg-mo-stat-val">' + fmt(st.val) + '</span>'
+          + '</button>';
+      }).join('');
+      moStatsEl.onclick = function(e){
+        var b = e.target.closest('.lg-mo-stat');
+        if(!b) return;
+        var k = b.getAttribute('data-mf') || '';
+        activeMoFilter = (activeMoFilter === k) ? '' : k;
+        renderAll();
+      };
+    }
+
+    var showMoItems = monthItems.filter(function(it){
+      if(!activeMoFilter) return true;
+      if(activeMoFilter === 'glass') return (Number(it.glass) || 0) > 0;
+      if(activeMoFilter === 'tint') return (Number(it.tint) || 0) > 0;
+      if(activeMoFilter === 'ins') return (it.pay || '').indexOf('보험') >= 0;
+      if(activeMoFilter === 'ws') return !!extractWorkshop(it);
+      return true;
+    });
+
+    if(showMoItems.length === 0){
+      monthListEl.innerHTML = '<div class="lg-empty">해당 조건의 작업이 없어요.</div>';
     } else {
-      monthListEl.innerHTML = monthItems.map(buildItemRowHtml).join('');
+      monthListEl.innerHTML = showMoItems.map(buildItemRowHtml).join('');
     }
   }
 
