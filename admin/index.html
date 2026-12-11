@@ -856,6 +856,16 @@
   .lg-page-head{background:linear-gradient(160deg,#0f2c4c 0%,#173c64 62%,#1b4573 100%);padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-radius:0 0 22px 22px;box-shadow:0 6px 18px rgba(15,44,76,.18)}
   .lg-page-head-in{max-width:440px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
   .lg-page-body{max-width:440px;margin:0 auto;padding:14px 14px 36px}
+  .lg-logo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:11px}
+  .lg-logo-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 4px;border-radius:13px;border:1px solid #d5e3f3;background:#fff;color:#0f2c4c;cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(15,44,76,.05)}
+  .lg-logo-btn:active{transform:scale(.97);background:#f3f8ff}
+  .lg-logo-ico{font-size:18px;line-height:1.1}
+  .lg-logo-lbl{font-size:11px;font-weight:800;letter-spacing:-.2px;white-space:nowrap}
+  .lg-logo-cnt{position:absolute;top:5px;right:6px;background:#1b6ec2;color:#fff;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;line-height:1.3}
+  .lg-submodal{z-index:950}
+  .lg-st-badge{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;border-radius:6px;margin-left:5px;vertical-align:middle}
+  .lg-st-badge.done{background:#e3f5ec;color:#177e4e}
+  .lg-st-badge.wait{background:#fff4db;color:#9a6700}
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
   .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lg-row2 > div{min-width:0}
@@ -1196,6 +1206,25 @@
     </div>
   </div>
   <div class="lg-page-body">
+      <div class="lg-logo-grid" aria-label="가계부 바로가기">
+        <button type="button" class="lg-logo-btn" id="lg-open-out">
+          <span class="lg-logo-ico">📩</span>
+          <span class="lg-logo-lbl">출고안내</span>
+        </button>
+        <button type="button" class="lg-logo-btn" id="lg-open-quote">
+          <span class="lg-logo-ico">💬</span>
+          <span class="lg-logo-lbl">견적안내</span>
+        </button>
+        <button type="button" class="lg-logo-btn" id="lg-open-pend">
+          <span class="lg-logo-cnt" id="lg-pend-cnt">0</span>
+          <span class="lg-logo-ico">📋</span>
+          <span class="lg-logo-lbl">저장내역</span>
+        </button>
+        <button type="button" class="lg-logo-btn" id="lg-open-month">
+          <span class="lg-logo-ico">📊</span>
+          <span class="lg-logo-lbl" id="lg-month-btn-lbl">12월작업</span>
+        </button>
+      </div>
       <div class="lg-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
           <span style="font-size:12px;font-weight:800;color:var(--navy)">오늘 작업 입력</span>
@@ -1350,74 +1379,101 @@
         </div>
         <div id="lg-sms-list" style="display:flex;flex-direction:column;gap:6px"></div>
       </div>
+  </div>
+</div>
 
-      <div class="vat-quote" style="margin-top:10px">
-        <div class="vat-quote-head" style="margin-bottom:0">
-          <span class="vat-dot" aria-hidden="true" style="background:#10b981"></span>
-          <h3>출고 안내 + 리뷰 부탁 복사</h3>
-          <button type="button" class="vat-default" id="lg-out-toggle" aria-expanded="true">▴ 접기</button>
+<!-- ===== 가계부 서브 모달 4종 ===== -->
+<div class="ins-modal lg-submodal" id="lg-out-modal" hidden role="dialog" aria-modal="true" aria-label="출고 안내 + 리뷰 부탁 복사">
+  <div class="ins-m-head">
+    <div>
+      <h2>📩 출고 안내 + 리뷰 부탁</h2>
+      <div class="ins-m-sub">복사해서 손님께 바로 보내세요</div>
+    </div>
+    <button type="button" class="ins-m-close" data-lg-subclose="lg-out-modal">닫기</button>
+  </div>
+  <div class="ins-m-body">
+    <div class="vat-quote" style="margin-top:0">
+      <div id="lg-out-body">
+        <div style="display:flex;gap:6px;margin-bottom:7px">
+          <button type="button" class="vat-default" id="lg-out-tint" title="썬팅 안내 줄 포함/제외">썬팅 포함</button>
+          <button type="button" class="vat-acct" id="lg-out-link">리뷰 링크만</button>
         </div>
-        <div id="lg-out-body" style="margin-top:9px">
-          <div style="display:flex;gap:6px;margin-bottom:7px">
-            <button type="button" class="vat-default" id="lg-out-tint" title="썬팅 안내 줄 포함/제외">썬팅 포함</button>
-            <button type="button" class="vat-acct" id="lg-out-link">리뷰 링크만</button>
-          </div>
-          <textarea class="vat-preview" id="lg-out-preview" rows="8" aria-label="출고 안내 및 리뷰 부탁 문구 (직접 수정 가능)" spellcheck="false"></textarea>
-          <button type="button" class="vat-send" id="lg-out-copy">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
-            <span>출고 안내 + 리뷰 문구 복사하기</span>
-          </button>
-        </div>
+        <textarea class="vat-preview" id="lg-out-preview" rows="9" aria-label="출고 안내 및 리뷰 부탁 문구 (직접 수정 가능)" spellcheck="false"></textarea>
+        <button type="button" class="vat-send" id="lg-out-copy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
+          <span>출고 안내 + 리뷰 문구 복사하기</span>
+        </button>
       </div>
+    </div>
+  </div>
+</div>
 
-      <div class="vat-quote" style="margin-top:10px">
-        <div class="vat-quote-head" style="margin-bottom:0">
-          <span class="vat-dot" aria-hidden="true"></span>
-          <h3>고객 발송용 견적 안내 미리보기</h3>
-          <button type="button" class="vat-default" id="lg-quote-toggle" aria-expanded="false">▾ 펼치기</button>
+<div class="ins-modal lg-submodal" id="lg-quote-modal" hidden role="dialog" aria-modal="true" aria-label="고객 발송용 견적 안내">
+  <div class="ins-m-head">
+    <div>
+      <h2>💬 고객 발송용 견적 안내</h2>
+      <div class="ins-m-sub">입력한 금액으로 자동 계산됩니다</div>
+    </div>
+    <button type="button" class="ins-m-close" data-lg-subclose="lg-quote-modal">닫기</button>
+  </div>
+  <div class="ins-m-body">
+    <div class="vat-quote" style="margin-top:0">
+      <div id="lg-quote-body">
+        <div style="display:flex;gap:6px;margin-bottom:7px">
+          <button type="button" class="vat-default" id="lg-quote-default" title="수정한 문구를 기본 문구로 되돌리기">기본문구</button>
+          <button type="button" class="vat-acct" id="lg-quote-acct">계좌번호만 복사</button>
         </div>
-        <div id="lg-quote-body" hidden style="margin-top:9px">
-          <div style="display:flex;gap:6px;margin-bottom:7px">
-            <button type="button" class="vat-default" id="lg-quote-default" title="수정한 문구를 기본 문구로 되돌리기">기본문구</button>
-            <button type="button" class="vat-acct" id="lg-quote-acct">계좌번호만 복사</button>
-          </div>
-          <textarea class="vat-preview" id="lg-quote-preview" rows="8" aria-label="고객 발송용 견적 안내 문구 (직접 수정 가능)" spellcheck="false">[포천 차유리 견적 안내]
+        <textarea class="vat-preview" id="lg-quote-preview" rows="9" aria-label="고객 발송용 견적 안내 문구 (직접 수정 가능)" spellcheck="false">[포천 차유리 견적 안내]
 
 총 합계금액: 0원
 
 국민은행  엄서훈(포천차유리)
 217-801-04-203769 입니다
 감사합니다</textarea>
-          <button type="button" class="vat-send" id="lg-quote-copy">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
-            <span>견적 안내 문구 복사하기</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="lg-subcard">
-        <button type="button" class="lg-month-btn" id="lg-pend-toggle" aria-expanded="true">
-          <span>방금 저장한 내역 (저녁 마감 대기)</span>
-          <span style="font-size:12px;font-weight:700;color:var(--muted)"><span id="lg-pend-cnt">0건</span> · <span id="lg-pend-arrow">▴ 접기</span></span>
+        <button type="button" class="vat-send" id="lg-quote-copy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
+          <span>견적 안내 문구 복사하기</span>
         </button>
-        <div class="lg-month-body is-open" id="lg-pend-body">
-          <div id="lg-pend-list"><div class="lg-empty">아직 마감 대기 중인 내역이 없어요.</div></div>
-        </div>
       </div>
+    </div>
+  </div>
+</div>
 
-      <div class="lg-subcard">
-        <button type="button" class="lg-month-btn" id="lg-month-toggle" aria-expanded="false">
-          <span id="lg-month-title">이번 달 작업 (12월)</span>
-          <span id="lg-month-arrow">▾ 펼치기</span>
-        </button>
-        <div class="lg-month-body" id="lg-month-body">
-          <div class="lg-sum">
-            <div>
-              <div class="lg-sum-l">이번 달 누적 합계</div>
-              <div class="lg-sum-v" id="lg-sum-total">0원</div>
-            </div>
-            <div class="lg-sum-r" id="lg-sum-detail">카드 0원<br>이체 0원 · 현금 0원</div>
+<div class="ins-modal lg-submodal" id="lg-pend-modal" hidden role="dialog" aria-modal="true" aria-label="저장 내역">
+  <div class="ins-m-head">
+    <div>
+      <h2>📋 저장 내역</h2>
+      <div class="ins-m-sub">마감 후에도 지워지지 않고 최신순으로 쌓입니다</div>
+    </div>
+    <button type="button" class="ins-m-close" data-lg-subclose="lg-pend-modal">닫기</button>
+  </div>
+  <div class="ins-m-body">
+    <div class="lg-subcard" style="margin-top:0">
+      <div class="lg-month-body is-open" id="lg-pend-body">
+        <div id="lg-pend-list"><div class="lg-empty">아직 저장된 내역이 없어요.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ins-modal lg-submodal" id="lg-month-modal" hidden role="dialog" aria-modal="true" aria-label="이번 달 작업">
+  <div class="ins-m-head">
+    <div>
+      <h2 id="lg-month-title">📊 이번 달 작업 (12월)</h2>
+      <div class="ins-m-sub">이번 달 누적 합계와 전체 내역</div>
+    </div>
+    <button type="button" class="ins-m-close" data-lg-subclose="lg-month-modal">닫기</button>
+  </div>
+  <div class="ins-m-body">
+    <div class="lg-subcard" style="margin-top:0">
+      <div class="lg-month-body is-open" id="lg-month-body">
+        <div class="lg-sum">
+          <div>
+            <div class="lg-sum-l">이번 달 누적 합계</div>
+            <div class="lg-sum-v" id="lg-sum-total">0원</div>
           </div>
+          <div class="lg-sum-r" id="lg-sum-detail">카드 0원<br>이체 0원 · 현금 0원</div>
+        </div>
         <div id="lg-month-list"><div class="lg-empty">이번 달 등록된 작업이 없어요.</div></div>
       </div>
     </div>
@@ -2882,10 +2938,30 @@
     });
   }
 
-  monthBtn.addEventListener('click', function(){
-    var open = monthBody.classList.toggle('is-open');
-    monthBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    monthArrow.textContent = open ? '▴ 접기' : '▾ 펼치기';
+  if(monthBtn && monthBody){
+    monthBtn.addEventListener('click', function(){
+      var open = monthBody.classList.toggle('is-open');
+      monthBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if(monthArrow) monthArrow.textContent = open ? '▴ 접기' : '▾ 펼치기';
+    });
+  }
+
+  function bindSubModal(btnId, modalId){
+    var b = document.getElementById(btnId);
+    var m = document.getElementById(modalId);
+    if(b && m){
+      b.addEventListener('click', function(){ m.hidden = false; });
+    }
+  }
+  bindSubModal('lg-open-out', 'lg-out-modal');
+  bindSubModal('lg-open-quote', 'lg-quote-modal');
+  bindSubModal('lg-open-pend', 'lg-pend-modal');
+  bindSubModal('lg-open-month', 'lg-month-modal');
+  document.querySelectorAll('[data-lg-subclose]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var m = document.getElementById(btn.getAttribute('data-lg-subclose'));
+      if(m) m.hidden = true;
+    });
   });
 
   function loadPending(){
@@ -2905,27 +2981,44 @@
   function renderAll(){
     var pend = loadPending();
     var delIds = loadDeleted();
-    if(closedState.lastClosedAt){
-      var filtered = pend.filter(function(it){
-        return (it.createdAt || '') > closedState.lastClosedAt;
-      });
-      if(filtered.length !== pend.length){
-        pend = filtered;
-        savePending(pend);
-      }
-    }
+    var closedArr = Array.isArray(closedState.closedItems) ? closedState.closedItems : [];
+    var closedSet = {};
+    closedArr.forEach(function(it){ if(it && it.id) closedSet[it.id] = true; });
+
     var aiPend = Array.isArray(closedState.pendingItems) ? closedState.pendingItems.filter(function(it){
       if(delIds.indexOf(it.id) >= 0) return false;
-      if(closedState.lastClosedAt && (it.createdAt || '') <= closedState.lastClosedAt) return false;
       return !pend.some(function(p){ return p.id === it.id; });
     }) : [];
     var allPend = pend.concat(aiPend);
 
-    pendCntEl.textContent = allPend.length + '건';
-    if(allPend.length === 0){
-      pendListEl.innerHTML = '<div class="lg-empty">아직 마감 대기 중인 내역이 없어요.</div>';
+    var savedMap = {};
+    var savedList = [];
+    function pushSaved(it, isClosed){
+      if(!it) return;
+      var k = it.id || (String(it.date||'') + '|' + String(it.car||'') + '|' + String(it.work||'') + '|' + String(it.total||''));
+      if(delIds.indexOf(it.id) >= 0) return;
+      if(savedMap[k]){
+        if(isClosed) savedMap[k]._closed = true;
+        return;
+      }
+      var copy = Object.assign({}, it, { _closed: !!isClosed });
+      savedMap[k] = copy;
+      savedList.push(copy);
+    }
+    closedArr.forEach(function(it){ pushSaved(it, true); });
+    allPend.forEach(function(it){
+      var isC = !!closedSet[it.id] || !!(closedState.lastClosedAt && it.createdAt && it.createdAt <= closedState.lastClosedAt);
+      pushSaved(it, isC);
+    });
+    savedList.sort(function(a, b){
+      return (b.createdAt || '').localeCompare(a.createdAt || '') || (b.date || '').localeCompare(a.date || '');
+    });
+
+    pendCntEl.textContent = String(savedList.length);
+    if(savedList.length === 0){
+      pendListEl.innerHTML = '<div class="lg-empty">아직 저장된 내역이 없어요.</div>';
     } else {
-      pendListEl.innerHTML = allPend.slice().reverse().map(function(it){
+      pendListEl.innerHTML = savedList.map(function(it){
         var sub = esc(it.date);
         if(it.glass || it.tint || it.trip){
           var parts = [];
@@ -2934,20 +3027,28 @@
           if(it.trip) parts.push('출장 ' + Number(it.trip).toLocaleString('ko-KR'));
           sub += ' · ' + parts.join(' + ');
         }
+        var badge = it._closed
+          ? '<span class="lg-st-badge done">마감</span>'
+          : '<span class="lg-st-badge wait">대기</span>';
         return '<div class="lg-item">'
-          + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(it.work) + '</div>'
+          + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(it.work) + badge + '</div>'
           + '<div class="lg-isub">' + sub + '</div></div>'
           + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total)
-          + '<button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button></div>'
+          + (it.id ? '<button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>' : '') + '</div>'
           + '<div class="lg-ipay">' + esc(it.pay) + '</div></div></div>';
       }).join('');
     }
 
     var monthItems = [];
+    var monthSeen = {};
     if(closedState.month === curYM && Array.isArray(closedState.closedItems)){
-      monthItems = closedState.closedItems.slice();
+      closedState.closedItems.forEach(function(it){
+        if(it && it.id) monthSeen[it.id] = true;
+        monthItems.push(it);
+      });
     }
     allPend.forEach(function(it){
+      if(it.id && monthSeen[it.id]) return;
       if((it.date || '').slice(0, 7) === curYM){
         monthItems.push(it);
       }
