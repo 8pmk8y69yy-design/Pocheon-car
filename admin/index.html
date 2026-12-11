@@ -874,11 +874,13 @@
   .lg-st-badge.done{background:#e3f5ec;color:#177e4e}
   .lg-st-badge.wait{background:#fff4db;color:#9a6700}
   .lg-edit{border:1px solid #cfe0f3;background:#eef5fc;color:#1b6ec2;border-radius:6px;padding:2px 6px;font-size:10.5px;font-weight:700;cursor:pointer;margin-left:5px}
-  .lg-ws-logos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
-  .lg-ws-logo{border:1px solid var(--line);background:#f9fbfd;border-radius:12px;padding:10px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px;transition:all .15s}
-  .lg-ws-logo.is-on{border-color:#1b6ec2;background:#eef5fc;box-shadow:0 0 0 1px #1b6ec2}
-  .lg-ws-logo-name{font-size:13px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:5px}
-  .lg-ws-logo-sub{font-size:11px;font-weight:700;color:#4a607a}
+  .lg-ws-logos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px;padding:6px 4px;background:#f7fafe;border:1px solid #e1ebf5;border-radius:14px}
+  .lg-ws-logo{position:relative;border:1px solid transparent;background:transparent;border-radius:11px;padding:6px 2px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s}
+  .lg-ws-logo.is-on{border-color:#1b6ec2;background:#eef5fc}
+  .lg-ws-logo-ico{width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 6px rgba(15,44,76,.14)}
+  .lg-ws-logo-ico svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+  .lg-ws-logo-cnt{position:absolute;top:2px;right:calc(50% - 20px);background:#1b6ec2;color:#fff;font-size:9px;font-weight:800;padding:0 4px;min-width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;line-height:1}
+  .lg-ws-logo-name{font-size:10px;font-weight:800;color:var(--navy);line-height:1.2;word-break:keep-all;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .lg-ws-presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
   .lg-ws-pre{border:1px solid #d5e0ec;background:#fff;color:#274463;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer}
   .lg-ws-pre:active{background:#eef5fc}
@@ -3166,16 +3168,22 @@
         allWsSum += wsMap[wk].sum;
       });
       if(wsLogosEl){
+        var wsColors = ['c-org','c-blue','c-mint','c-pur','c-sky'];
+        var wsAllSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-4v17"/><path d="M19 21V11l-7-3"/></svg>';
+        var wsWrenchSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>';
         wsLogosEl.innerHTML =
           '<button type="button" class="lg-ws-logo' + (activeWsFilter === '' ? ' is-on' : '') + '" data-ws="">'
-          + '<div class="lg-ws-logo-name">🏭 전체 공업사</div>'
-          + '<div class="lg-ws-logo-sub">' + wsOrder.length + '곳 · ' + allWsItems.length + '건 · ' + fmt(allWsSum) + '</div>'
+          + '<span class="lg-ws-logo-cnt">' + allWsItems.length + '</span>'
+          + '<span class="lg-ws-logo-ico" style="background:linear-gradient(135deg,#1b4573,#0f2c4c)">' + wsAllSvg + '</span>'
+          + '<div class="lg-ws-logo-name">전체</div>'
           + '</button>'
-          + wsOrder.map(function(wk){
+          + wsOrder.map(function(wk, idx){
             var g = wsMap[wk];
+            var col = wsColors[idx % wsColors.length];
             return '<button type="button" class="lg-ws-logo' + (activeWsFilter === wk ? ' is-on' : '') + '" data-ws="' + esc(wk) + '">'
-              + '<div class="lg-ws-logo-name">🔧 ' + esc(g.name) + '</div>'
-              + '<div class="lg-ws-logo-sub">' + g.items.length + '건 · ' + fmt(g.sum) + '</div>'
+              + '<span class="lg-ws-logo-cnt">' + g.items.length + '</span>'
+              + '<span class="lg-ws-logo-ico ' + col + '">' + wsWrenchSvg + '</span>'
+              + '<div class="lg-ws-logo-name">' + esc(g.name) + '</div>'
               + '</button>';
           }).join('');
       }
