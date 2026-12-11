@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T08:49:00Z",
+  "updatedAt": "2026-12-11T06:12:01Z",
   "photos": [
     {
       "id": "ph_kona_20261210",
@@ -31,13 +31,9 @@
       "title": "더 뉴 카니발 백도어 탈거",
       "src": "./photos/carnival-removed.jpg",
       "date": "2026-12-08"
-    },
-    {
-      "id": "ph_dx400lc7_20261211",
-      "title": "디벨론 DX400LC-7 앞유리 탈거",
-      "src": "./photos/dx400lc7-removed.jpg",
-      "date": "2026-12-11"
     }
   ],
-  "deleted": []
+  "deleted": [
+    "ph_dx400lc7_20261211"
+  ]
 }
