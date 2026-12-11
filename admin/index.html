@@ -867,6 +867,14 @@
   .lg-st-badge.done{background:#e3f5ec;color:#177e4e}
   .lg-st-badge.wait{background:#fff4db;color:#9a6700}
   .lg-edit{border:1px solid #cfe0f3;background:#eef5fc;color:#1b6ec2;border-radius:6px;padding:2px 6px;font-size:10.5px;font-weight:700;cursor:pointer;margin-left:5px}
+  .lg-ws-logos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .lg-ws-logo{border:1px solid var(--line);background:#f9fbfd;border-radius:12px;padding:10px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px;transition:all .15s}
+  .lg-ws-logo.is-on{border-color:#1b6ec2;background:#eef5fc;box-shadow:0 0 0 1px #1b6ec2}
+  .lg-ws-logo-name{font-size:13px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:5px}
+  .lg-ws-logo-sub{font-size:11px;font-weight:700;color:#4a607a}
+  .lg-ws-presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
+  .lg-ws-pre{border:1px solid #d5e0ec;background:#fff;color:#274463;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer}
+  .lg-ws-pre:active{background:#eef5fc}
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
   .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lg-row2 > div{min-width:0}
@@ -1218,12 +1226,12 @@
         </button>
         <button type="button" class="lg-logo-btn" id="lg-open-pend">
           <span class="lg-logo-cnt" id="lg-pend-cnt">0</span>
-          <span class="lg-logo-ico">📋</span>
-          <span class="lg-logo-lbl">저장내역</span>
+          <span class="lg-logo-ico">🏭</span>
+          <span class="lg-logo-lbl">공업사</span>
         </button>
         <button type="button" class="lg-logo-btn" id="lg-open-month">
           <span class="lg-logo-ico">📊</span>
-          <span class="lg-logo-lbl" id="lg-month-btn-lbl">12월작업</span>
+          <span class="lg-logo-lbl" id="lg-month-btn-lbl">이번달내역</span>
         </button>
       </div>
       <div class="lg-card">
@@ -1333,6 +1341,7 @@
           </div>
           <div class="lg-subbox" id="lg-ws-box" hidden style="margin-bottom:8px">
             <div class="lg-sub-ttl">🏭 공업사 이름 (보험 미체크 시 공업사 소개 손님)</div>
+            <div class="lg-ws-presets" id="lg-ws-presets"></div>
             <input type="text" class="lg-sub-inp" id="lg-ws-name" placeholder="공업사 이름 입력" autocomplete="off" style="margin-bottom:0">
           </div>
           <div class="lg-subbox" id="lg-ins-box" hidden>
@@ -1440,28 +1449,36 @@
   </div>
 </div>
 
-<div class="ins-modal lg-submodal" id="lg-pend-modal" hidden role="dialog" aria-modal="true" aria-label="저장 내역">
+<div class="ins-modal lg-submodal" id="lg-pend-modal" hidden role="dialog" aria-modal="true" aria-label="공업사별 내역">
   <div class="ins-m-head">
     <div>
-      <h2>📋 저장 내역</h2>
-      <div class="ins-m-sub">마감 후에도 지워지지 않고 최신순으로 쌓입니다</div>
+      <h2>🏭 공업사</h2>
+      <div class="ins-m-sub">공업사 이름을 적어 저장하면 로고가 자동으로 생겨요</div>
     </div>
     <button type="button" class="ins-m-close" data-lg-subclose="lg-pend-modal">닫기</button>
   </div>
   <div class="ins-m-body">
     <div class="lg-subcard" style="margin-top:0">
+      <div class="lg-sum" style="margin-bottom:10px">
+        <div>
+          <div class="lg-sum-l" id="lg-ws-sum-lbl">등록 공업사</div>
+          <div class="lg-sum-v" id="lg-ws-sum-val">0원</div>
+        </div>
+        <div class="lg-sum-r" id="lg-ws-sum-sub">0곳 · 0건</div>
+      </div>
+      <div class="lg-ws-logos" id="lg-ws-logos"></div>
       <div class="lg-month-body is-open" id="lg-pend-body">
-        <div id="lg-pend-list"><div class="lg-empty">아직 저장된 내역이 없어요.</div></div>
+        <div id="lg-pend-list"><div class="lg-empty">아직 공업사로 저장된 내역이 없어요.</div></div>
       </div>
     </div>
   </div>
 </div>
 
-<div class="ins-modal lg-submodal" id="lg-month-modal" hidden role="dialog" aria-modal="true" aria-label="이번 달 작업">
+<div class="ins-modal lg-submodal" id="lg-month-modal" hidden role="dialog" aria-modal="true" aria-label="이번 달 내역">
   <div class="ins-m-head">
     <div>
-      <h2 id="lg-month-title">📊 이번 달 작업 (12월)</h2>
-      <div class="ins-m-sub">이번 달 누적 합계와 전체 내역</div>
+      <h2 id="lg-month-title">📊 이번 달 내역 (12월)</h2>
+      <div class="ins-m-sub">이번 달 누적 합계와 전체 내역 (수정·삭제 가능)</div>
     </div>
     <button type="button" class="ins-m-close" data-lg-subclose="lg-month-modal">닫기</button>
   </div>
@@ -2979,7 +2996,40 @@
     try { localStorage.setItem(LS_DEL_KEY, JSON.stringify(arr)); } catch(e){}
   }
 
+  function extractWorkshop(it){
+    if(!it) return '';
+    if(it.workshop && String(it.workshop).trim()) return String(it.workshop).trim();
+    var m = String(it.work || '').match(/공업사\(([^)]+)\)/);
+    return m && m[1] ? m[1].trim() : '';
+  }
+
+  var activeWsFilter = '';
+
+  function buildItemRowHtml(it){
+    var sub = esc(it.date);
+    if(it.glass || it.tint || it.trip){
+      var parts = [];
+      if(it.glass) parts.push('유리 ' + Number(it.glass).toLocaleString('ko-KR'));
+      if(it.tint) parts.push('썬팅 ' + Number(it.tint).toLocaleString('ko-KR'));
+      if(it.trip) parts.push('출장 ' + Number(it.trip).toLocaleString('ko-KR'));
+      sub += ' · ' + parts.join(' + ');
+    }
+    var badge = it._closed
+      ? '<span class="lg-st-badge done">마감</span>'
+      : '<span class="lg-st-badge wait">대기</span>';
+    return '<div class="lg-item">'
+      + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(it.work) + badge + '</div>'
+      + '<div class="lg-isub">' + sub + '</div></div>'
+      + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total)
+      + (it.id ? '<button type="button" class="lg-edit" data-id="' + esc(it.id) + '" title="수정">수정</button><button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>' : '') + '</div>'
+      + '<div class="lg-ipay">' + esc(it.pay) + '</div></div></div>';
+  }
+
   function renderAll(){
+    var mNum = Number(curYM.slice(5, 7));
+    var mTtlEl = document.getElementById('lg-month-title');
+    if(mTtlEl) mTtlEl.textContent = '📊 이번 달 내역 (' + mNum + '월)';
+
     var pend = loadPending();
     var delIds = loadDeleted();
     var closedArr = Array.isArray(closedState.closedItems) ? closedState.closedItems : [];
@@ -3012,50 +3062,82 @@
       pushSaved(it, isC);
     });
     savedList.sort(function(a, b){
-      return (b.createdAt || '').localeCompare(a.createdAt || '') || (b.date || '').localeCompare(a.date || '');
+      return (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '');
     });
 
-    pendCntEl.textContent = String(savedList.length);
-    if(savedList.length === 0){
-      pendListEl.innerHTML = '<div class="lg-empty">아직 저장된 내역이 없어요.</div>';
-    } else {
-      pendListEl.innerHTML = savedList.map(function(it){
-        var sub = esc(it.date);
-        if(it.glass || it.tint || it.trip){
-          var parts = [];
-          if(it.glass) parts.push('유리 ' + Number(it.glass).toLocaleString('ko-KR'));
-          if(it.tint) parts.push('썬팅 ' + Number(it.tint).toLocaleString('ko-KR'));
-          if(it.trip) parts.push('출장 ' + Number(it.trip).toLocaleString('ko-KR'));
-          sub += ' · ' + parts.join(' + ');
-        }
-        var badge = it._closed
-          ? '<span class="lg-st-badge done">마감</span>'
-          : '<span class="lg-st-badge wait">대기</span>';
-        return '<div class="lg-item">'
-          + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(it.work) + badge + '</div>'
-          + '<div class="lg-isub">' + sub + '</div></div>'
-          + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total)
-          + (it.id ? '<button type="button" class="lg-edit" data-id="' + esc(it.id) + '" title="수정">수정</button><button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>' : '') + '</div>'
-          + '<div class="lg-ipay">' + esc(it.pay) + '</div></div></div>';
+    // 1) 공업사별 집계 (공백 무시하고 동일 공업사로 묶음)
+    var wsMap = {};
+    var wsOrder = [];
+    savedList.forEach(function(it){
+      var wn = extractWorkshop(it);
+      if(!wn) return;
+      var wKey = wn.replace(/\s+/g, '').toLowerCase();
+      if(!wsMap[wKey]){
+        wsMap[wKey] = { key: wKey, name: wn, items: [], sum: 0 };
+        wsOrder.push(wKey);
+      }
+      wsMap[wKey].items.push(it);
+      wsMap[wKey].sum += Number(it.total) || 0;
+    });
+    pendCntEl.textContent = String(wsOrder.length);
+
+    var wsPresetsEl = document.getElementById('lg-ws-presets');
+    if(wsPresetsEl){
+      wsPresetsEl.innerHTML = wsOrder.map(function(wk){
+        return '<button type="button" class="lg-ws-pre" data-ws="' + esc(wsMap[wk].name) + '">' + esc(wsMap[wk].name) + '</button>';
       }).join('');
     }
 
-    var monthItems = [];
-    var monthSeen = {};
-    if(closedState.month === curYM && Array.isArray(closedState.closedItems)){
-      closedState.closedItems.forEach(function(it){
-        if(it && it.id) monthSeen[it.id] = true;
-        monthItems.push(it);
+    if(activeWsFilter && !wsMap[activeWsFilter]) activeWsFilter = '';
+
+    var wsLogosEl = document.getElementById('lg-ws-logos');
+    var wsSumLbl = document.getElementById('lg-ws-sum-lbl');
+    var wsSumVal = document.getElementById('lg-ws-sum-val');
+    var wsSumSub = document.getElementById('lg-ws-sum-sub');
+
+    if(wsOrder.length === 0){
+      if(wsLogosEl) wsLogosEl.innerHTML = '';
+      if(wsSumLbl) wsSumLbl.textContent = '등록 공업사';
+      if(wsSumVal) wsSumVal.textContent = '0원';
+      if(wsSumSub) wsSumSub.textContent = '0곳 · 0건';
+      pendListEl.innerHTML = '<div class="lg-empty">아직 공업사로 저장된 내역이 없어요.<br>가계부에서 <b>공업사</b>를 누르고 이름을 적어 저장하면 여기에 로고가 자동으로 생겨요.</div>';
+    } else {
+      var allWsItems = [];
+      var allWsSum = 0;
+      wsOrder.forEach(function(wk){
+        allWsItems = allWsItems.concat(wsMap[wk].items);
+        allWsSum += wsMap[wk].sum;
       });
-    }
-    allPend.forEach(function(it){
-      if(it.id && monthSeen[it.id]) return;
-      if((it.date || '').slice(0, 7) === curYM){
-        monthItems.push(it);
+      if(wsLogosEl){
+        wsLogosEl.innerHTML =
+          '<button type="button" class="lg-ws-logo' + (activeWsFilter === '' ? ' is-on' : '') + '" data-ws="">'
+          + '<div class="lg-ws-logo-name">🏭 전체 공업사</div>'
+          + '<div class="lg-ws-logo-sub">' + wsOrder.length + '곳 · ' + allWsItems.length + '건 · ' + fmt(allWsSum) + '</div>'
+          + '</button>'
+          + wsOrder.map(function(wk){
+            var g = wsMap[wk];
+            return '<button type="button" class="lg-ws-logo' + (activeWsFilter === wk ? ' is-on' : '') + '" data-ws="' + esc(wk) + '">'
+              + '<div class="lg-ws-logo-name">🔧 ' + esc(g.name) + '</div>'
+              + '<div class="lg-ws-logo-sub">' + g.items.length + '건 · ' + fmt(g.sum) + '</div>'
+              + '</button>';
+          }).join('');
       }
-    });
-    monthItems.sort(function(a, b){
-      return (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '');
+      var showWsItems = activeWsFilter ? wsMap[activeWsFilter].items : allWsItems;
+      showWsItems = showWsItems.slice().sort(function(a, b){
+        return (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '');
+      });
+      var showWsSum = activeWsFilter ? wsMap[activeWsFilter].sum : allWsSum;
+      if(wsSumLbl) wsSumLbl.textContent = activeWsFilter ? ('🔧 ' + wsMap[activeWsFilter].name + ' 합계') : '전체 공업사 합계';
+      if(wsSumVal) wsSumVal.textContent = fmt(showWsSum);
+      if(wsSumSub) wsSumSub.textContent = activeWsFilter
+        ? (showWsItems.length + '건')
+        : (wsOrder.length + '곳 · ' + showWsItems.length + '건');
+      pendListEl.innerHTML = showWsItems.map(buildItemRowHtml).join('');
+    }
+
+    // 2) 이번 달 내역 (합계 + 수정/삭제 가능한 전체 내역)
+    var monthItems = savedList.filter(function(it){
+      return (it.date || '').slice(0, 7) === curYM;
     });
 
     var sumAll = 0, sumCard = 0, sumBank = 0, sumCash = 0;
@@ -3073,17 +3155,31 @@
     if(monthItems.length === 0){
       monthListEl.innerHTML = '<div class="lg-empty">이번 달 등록된 작업이 없어요.</div>';
     } else {
-      monthListEl.innerHTML = monthItems.map(function(it){
-        return '<div class="lg-item">'
-          + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(it.work) + '</div>'
-          + '<div class="lg-isub">' + esc(it.date) + '</div></div>'
-          + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total) + '</div>'
-          + '<div class="lg-ipay">' + esc(it.pay) + '</div></div></div>';
-      }).join('');
+      monthListEl.innerHTML = monthItems.map(buildItemRowHtml).join('');
     }
   }
 
-  pendListEl.addEventListener('click', function(e){
+  var wsLogosContainer = document.getElementById('lg-ws-logos');
+  if(wsLogosContainer){
+    wsLogosContainer.addEventListener('click', function(e){
+      var btn = e.target.closest('.lg-ws-logo');
+      if(!btn) return;
+      activeWsFilter = btn.getAttribute('data-ws') || '';
+      renderAll();
+    });
+  }
+
+  var wsPresetsContainer = document.getElementById('lg-ws-presets');
+  if(wsPresetsContainer){
+    wsPresetsContainer.addEventListener('click', function(e){
+      var btn = e.target.closest('.lg-ws-pre');
+      if(!btn) return;
+      var inp = document.getElementById('lg-ws-name');
+      if(inp) inp.value = btn.getAttribute('data-ws') || '';
+    });
+  }
+
+  function handleLedgerRowAction(e){
     var ed = e.target.closest('.lg-edit');
     if(ed){
       var eid = ed.getAttribute('data-id');
@@ -3100,6 +3196,8 @@
       var merged = Object.assign({}, baseIt, recIt || {});
       var pm = document.getElementById('lg-pend-modal');
       if(pm) pm.hidden = true;
+      var mm = document.getElementById('lg-month-modal');
+      if(mm) mm.hidden = true;
       if(typeof window.__editReceivable === 'function') window.__editReceivable(merged);
       return;
     }
@@ -3132,7 +3230,9 @@
     msgEl.style.color = '#6b7c93';
     msgEl.textContent = '삭제했어요. 저녁 마감 정리에서도 빠집니다.';
     setTimeout(function(){ if(msgEl.textContent.indexOf('삭제했어요') >= 0) msgEl.textContent = ''; }, 3000);
-  });
+  }
+  pendListEl.addEventListener('click', handleLedgerRowAction);
+  monthListEl.addEventListener('click', handleLedgerRowAction);
 
   saveBtn.addEventListener('click', function(){
     var dt = dateEl.value || todayStr();
@@ -3206,6 +3306,7 @@
         id: entryId,
         createdAt: new Date().toISOString(),
         date: dt, car: car, work: saveWork,
+        workshop: (wsChipSave && wsChipSave.classList.contains('is-on')) ? wsNameVal : '',
         glass: g, tint: t, trip: tr, vat: vatOn, total: tot, pay: payLabel
       });
       savePending(pend);
