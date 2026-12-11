@@ -3193,11 +3193,11 @@
       if(p.indexOf('카드') === 0) sumCard += amt;
       else if(p.indexOf('계좌이체') === 0) sumBank += amt;
       else if(p.indexOf('현금') === 0) sumCash += amt;
+      sumTint += Number(it.tint) || 0;
       if(isWs){
         sumWs += amt;
       } else {
         sumGlass += Number(it.glass) || 0;
-        sumTint += Number(it.tint) || 0;
         if(p.indexOf('보험') >= 0) sumIns += amt;
       }
     });
@@ -3232,9 +3232,9 @@
       if(!activeMoFilter) return true;
       var isWs = !!extractWorkshop(it);
       if(activeMoFilter === 'ws') return isWs;
+      if(activeMoFilter === 'tint') return (Number(it.tint) || 0) > 0;
       if(isWs) return false;
       if(activeMoFilter === 'glass') return (Number(it.glass) || 0) > 0;
-      if(activeMoFilter === 'tint') return (Number(it.tint) || 0) > 0;
       if(activeMoFilter === 'ins') return (it.pay || '').indexOf('보험') >= 0;
       return true;
     });
