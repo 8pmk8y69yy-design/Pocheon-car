@@ -3016,7 +3016,6 @@
 
     if(!car){ msgEl.style.color = '#d93025'; msgEl.textContent = '차량을 입력해 주세요.'; carEl.focus(); return; }
     if(!work){ msgEl.style.color = '#d93025'; msgEl.textContent = '작업내용을 선택하거나 입력해 주세요.'; workEl.focus(); return; }
-    if(tot <= 0){ msgEl.style.color = '#d93025'; msgEl.textContent = '금액을 입력해 주세요.'; glassEl.focus(); return; }
 
     var fOpts = [], rOpts = [];
     if(frontOpts) frontOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ fOpts.push(b.getAttribute('data-opt')); });
