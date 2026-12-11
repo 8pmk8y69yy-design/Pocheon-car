@@ -251,7 +251,7 @@
   .lg-ins-row{display:flex;justify-content:space-between;align-items:center}
   .lg-ins-row.hi{font-weight:800;font-size:12px;margin-top:2px}
   /* 미수금 모달 */
-  .ins-modal{position:fixed;inset:0;z-index:820;background:#eef2f7;display:flex;flex-direction:column}
+  .ins-modal{position:fixed;inset:0;z-index:950;background:#eef2f7;display:flex;flex-direction:column}
   .ins-modal[hidden]{display:none}
   .ins-m-head{background:linear-gradient(155deg,var(--navy) 0%,var(--navy-2) 100%);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
   .ins-m-head h2{font-size:15px;font-weight:900;margin:0}
@@ -856,12 +856,13 @@
   .lg-page-head{background:linear-gradient(160deg,#0f2c4c 0%,#173c64 62%,#1b4573 100%);padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-radius:0 0 22px 22px;box-shadow:0 6px 18px rgba(15,44,76,.18)}
   .lg-page-head-in{max-width:440px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
   .lg-page-body{max-width:440px;margin:0 auto;padding:14px 14px 36px}
-  .lg-logo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:11px}
-  .lg-logo-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 4px;border-radius:13px;border:1px solid #d5e3f3;background:#fff;color:#0f2c4c;cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(15,44,76,.05)}
+  .lg-logo-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:11px}
+  .lg-logo-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 2px;border-radius:13px;border:1px solid #d5e3f3;background:#fff;color:#0f2c4c;cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(15,44,76,.05)}
   .lg-logo-btn:active{transform:scale(.97);background:#f3f8ff}
-  .lg-logo-ico{font-size:18px;line-height:1.1}
-  .lg-logo-lbl{font-size:11px;font-weight:800;letter-spacing:-.2px;white-space:nowrap}
-  .lg-logo-cnt{position:absolute;top:5px;right:6px;background:#1b6ec2;color:#fff;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:999px;line-height:1.3}
+  .lg-logo-ico{font-size:17px;line-height:1.1}
+  .lg-logo-lbl{font-size:10px;font-weight:800;letter-spacing:-.3px;white-space:nowrap}
+  .lg-logo-cnt{position:absolute;top:4px;right:4px;background:#1b6ec2;color:#fff;font-size:9px;font-weight:800;padding:1px 4px;border-radius:999px;line-height:1.3}
+  .lg-logo-cnt[hidden]{display:none}
   .lg-submodal{z-index:950}
   .lg-st-badge{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;border-radius:6px;margin-left:5px;vertical-align:middle}
   .lg-st-badge.done{background:#e3f5ec;color:#177e4e}
@@ -1002,9 +1003,6 @@
         <div class="top-btns">
           <button type="button" class="lg-open-btn ins-open-btn" id="ph-open" aria-label="플레이스용 사진 보관함 열기">
             <span>📷 사진</span><b class="ins-badge" id="ph-badge" hidden>0</b>
-          </button>
-          <button type="button" class="lg-open-btn ins-open-btn" id="ins-open" aria-label="보험·외상 미수금 열기">
-            <span>🛡️ 보험</span><b class="ins-badge" id="ins-badge" hidden>0</b>
           </button>
           <button type="button" class="lg-open-btn" id="lg-open" aria-label="매출 가계부 열기">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/><path d="M8 7h8M8 10.5h6"/></svg>
@@ -1223,6 +1221,11 @@
         <button type="button" class="lg-logo-btn" id="lg-open-quote">
           <span class="lg-logo-ico">💬</span>
           <span class="lg-logo-lbl">견적안내</span>
+        </button>
+        <button type="button" class="lg-logo-btn" id="ins-open" aria-label="보험·외상 미수금 열기">
+          <span class="lg-logo-cnt" id="ins-badge" hidden>0</span>
+          <span class="lg-logo-ico">🛡️</span>
+          <span class="lg-logo-lbl">보험</span>
         </button>
         <button type="button" class="lg-logo-btn" id="lg-open-pend">
           <span class="lg-logo-cnt" id="lg-pend-cnt">0</span>
