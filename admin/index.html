@@ -882,6 +882,10 @@
   .lg-ws-presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
   .lg-ws-pre{border:1px solid #d5e0ec;background:#fff;color:#274463;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer}
   .lg-ws-pre:active{background:#eef5fc}
+  .lg-mbar{display:flex;align-items:center;gap:5px;margin-bottom:10px;background:#fff;border:1px solid #e1ebf5;border-radius:12px;padding:5px 6px}
+  .lg-mbar-nav{border:1px solid #d7e2ee;background:#f7fafe;color:#274463;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0}
+  .lg-mbar-btn{flex:1;border:1px solid transparent;background:transparent;color:#4a607a;border-radius:8px;padding:6px 4px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .lg-mbar-btn.is-on{background:#1b6ec2;color:#fff;box-shadow:0 2px 6px rgba(27,110,194,.22)}
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
   .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lg-row2 > div{min-width:0}
@@ -1467,6 +1471,7 @@
     <button type="button" class="ins-m-close" data-lg-subclose="lg-pend-modal">닫기</button>
   </div>
   <div class="ins-m-body">
+    <div class="lg-mbar" id="lg-ws-mbar"></div>
     <div class="lg-subcard" style="margin-top:0">
       <div class="lg-sum" style="margin-bottom:10px">
         <div>
@@ -1492,11 +1497,12 @@
     <button type="button" class="ins-m-close" data-lg-subclose="lg-month-modal">닫기</button>
   </div>
   <div class="ins-m-body">
+    <div class="lg-mbar" id="lg-mo-mbar"></div>
     <div class="lg-subcard" style="margin-top:0">
       <div class="lg-month-body is-open" id="lg-month-body">
         <div class="lg-sum">
           <div>
-            <div class="lg-sum-l">이번 달 누적 합계</div>
+            <div class="lg-sum-l" id="lg-sum-lbl">이번 달 누적 합계</div>
             <div class="lg-sum-v" id="lg-sum-total">0원</div>
           </div>
           <div class="lg-sum-r" id="lg-sum-detail">카드 0원<br>이체 0원 · 현금 0원</div>
@@ -3013,6 +3019,38 @@
   }
 
   var activeWsFilter = '';
+  var wsMonthFilter = '';
+  var viewMonthYM = curYM;
+
+  function shiftYM(ym, delta){
+    var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + delta;
+    var d = new Date(y, m, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function renderMBar(el, winEndYM, selYM, allowAll, onPick, onShift){
+    if(!el) return;
+    var m1 = shiftYM(winEndYM, -2), m2 = shiftYM(winEndYM, -1), m3 = winEndYM;
+    var months = [m1, m2, m3];
+    var html = '';
+    if(allowAll){
+      html += '<button type="button" class="lg-mbar-btn' + (selYM === '' ? ' is-on' : '') + '" data-ym="">전체</button>';
+    }
+    html += '<button type="button" class="lg-mbar-nav" data-dir="-1">◀</button>';
+    months.forEach(function(ym){
+      var lbl = Number(ym.slice(5, 7)) + '월';
+      if(ym.slice(0, 4) !== curYM.slice(0, 4)) lbl = ym.slice(2, 4) + '.' + lbl;
+      html += '<button type="button" class="lg-mbar-btn' + (selYM === ym ? ' is-on' : '') + '" data-ym="' + ym + '">' + lbl + '</button>';
+    });
+    html += '<button type="button" class="lg-mbar-nav" data-dir="1">▶</button>';
+    el.innerHTML = html;
+    el.onclick = function(e){
+      var nav = e.target.closest('.lg-mbar-nav');
+      if(nav){ onShift(Number(nav.getAttribute('data-dir') || 0)); return; }
+      var btn = e.target.closest('.lg-mbar-btn');
+      if(btn){ onPick(btn.getAttribute('data-ym') || ''); }
+    };
+  }
+  var wsWinEnd = curYM, moWinEnd = curYM;
 
   function buildItemRowHtml(it){
     var sub = esc(it.date);
@@ -3035,9 +3073,18 @@
   }
 
   function renderAll(){
-    var mNum = Number(curYM.slice(5, 7));
+    var mNum = Number(viewMonthYM.slice(5, 7));
     var mTtlEl = document.getElementById('lg-month-title');
-    if(mTtlEl) mTtlEl.textContent = '📊 이번 달 내역 (' + mNum + '월)';
+    if(mTtlEl) mTtlEl.textContent = '📊 ' + viewMonthYM.slice(0, 4) + '년 ' + mNum + '월 내역';
+    var sumLblEl = document.getElementById('lg-sum-lbl');
+    if(sumLblEl) sumLblEl.textContent = mNum + '월 누적 합계';
+
+    renderMBar(document.getElementById('lg-ws-mbar'), wsWinEnd, wsMonthFilter, true,
+      function(ym){ wsMonthFilter = ym; renderAll(); },
+      function(dir){ wsWinEnd = shiftYM(wsWinEnd, dir); renderAll(); });
+    renderMBar(document.getElementById('lg-mo-mbar'), moWinEnd, viewMonthYM, false,
+      function(ym){ if(ym){ viewMonthYM = ym; renderAll(); } },
+      function(dir){ moWinEnd = shiftYM(moWinEnd, dir); renderAll(); });
 
     var pend = loadPending();
     var delIds = loadDeleted();
@@ -3074,10 +3121,11 @@
       return (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '');
     });
 
-    // 1) 공업사별 집계 (공백 무시하고 동일 공업사로 묶음)
+    // 1) 공업사별 집계 (공백 무시하고 동일 공업사로 묶음 + 월 필터 반영)
     var wsMap = {};
     var wsOrder = [];
     savedList.forEach(function(it){
+      if(wsMonthFilter && (it.date || '').slice(0, 7) !== wsMonthFilter) return;
       var wn = extractWorkshop(it);
       if(!wn) return;
       var wKey = wn.replace(/\s+/g, '').toLowerCase();
@@ -3144,9 +3192,9 @@
       pendListEl.innerHTML = showWsItems.map(buildItemRowHtml).join('');
     }
 
-    // 2) 이번 달 내역 (합계 + 수정/삭제 가능한 전체 내역)
+    // 2) 월별 내역 (합계 + 수정/삭제 가능한 전체 내역)
     var monthItems = savedList.filter(function(it){
-      return (it.date || '').slice(0, 7) === curYM;
+      return (it.date || '').slice(0, 7) === viewMonthYM;
     });
 
     var sumAll = 0, sumCard = 0, sumBank = 0, sumCash = 0;
@@ -4218,6 +4266,7 @@
         <div class="loan-list" id="loan-list"></div>
       </div>
     </div>
+    <div class="lg-mbar" id="lg-ins-mbar"></div>
     <div class="ins-sum-card">
       <div>
         <div class="ins-sum-l" id="ins-sum-cnt">들어올 총 금액 (0건)</div>
@@ -4278,17 +4327,49 @@
     if(hrs >= 24) return Math.ceil(hrs / 24) + '일 후 자동삭제';
     return hrs + '시간 후 자동삭제';
   }
+  var insMonthFilter = '';
+  var insWinEnd = (function(){
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  })();
+  function insShiftYM(ym, delta){
+    var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + delta;
+    var d = new Date(y, m, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function renderInsMBar(){
+    var el = document.getElementById('lg-ins-mbar');
+    if(!el) return;
+    var curY = new Date().getFullYear() + '';
+    var months = [insShiftYM(insWinEnd, -2), insShiftYM(insWinEnd, -1), insWinEnd];
+    var html = '<button type="button" class="lg-mbar-btn' + (insMonthFilter === '' ? ' is-on' : '') + '" data-ym="">전체</button>'
+      + '<button type="button" class="lg-mbar-nav" data-dir="-1">◀</button>';
+    months.forEach(function(ym){
+      var lbl = Number(ym.slice(5, 7)) + '월';
+      if(ym.slice(0, 4) !== curY) lbl = ym.slice(2, 4) + '.' + lbl;
+      html += '<button type="button" class="lg-mbar-btn' + (insMonthFilter === ym ? ' is-on' : '') + '" data-ym="' + ym + '">' + lbl + '</button>';
+    });
+    html += '<button type="button" class="lg-mbar-nav" data-dir="1">▶</button>';
+    el.innerHTML = html;
+    el.onclick = function(e){
+      var nav = e.target.closest('.lg-mbar-nav');
+      if(nav){ insWinEnd = insShiftYM(insWinEnd, Number(nav.getAttribute('data-dir') || 0)); renderInsMBar(); return; }
+      var btn = e.target.closest('.lg-mbar-btn');
+      if(btn){ insMonthFilter = btn.getAttribute('data-ym') || ''; render(); }
+    };
+  }
   function render(){
+    renderInsMBar();
     var raw = load();
     // 미수금(위) → 입금완료(아래) 정렬
-    var unpaid = raw.filter(function(it){ return !it.paidAt; });
-    var paid = raw.filter(function(it){ return !!it.paidAt; });
+    var allUnpaid = raw.filter(function(it){ return !it.paidAt; });
+    var unpaid = allUnpaid.filter(function(it){ return !insMonthFilter || (it.date || '').slice(0, 7) === insMonthFilter; });
+    var paid = raw.filter(function(it){ return !!it.paidAt && (!insMonthFilter || (it.date || '').slice(0, 7) === insMonthFilter); });
     var arr = unpaid.concat(paid);
-    if(arr.length !== raw.length || JSON.stringify(arr) !== JSON.stringify(raw)) save(arr);
 
     if(badge){
-      badge.textContent = String(unpaid.length);
-      badge.hidden = (unpaid.length === 0);
+      badge.textContent = String(allUnpaid.length);
+      badge.hidden = (allUnpaid.length === 0);
     }
     var totAll = 0, totIns = 0, totCr = 0;
     unpaid.forEach(function(it){
@@ -4296,7 +4377,7 @@
       totAll += a;
       if(it.kind === '보험') totIns += a; else totCr += a;
     });
-    if(sumCnt) sumCnt.textContent = '들어올 총 금액 (' + unpaid.length + '건)';
+    if(sumCnt) sumCnt.textContent = (insMonthFilter ? (Number(insMonthFilter.slice(5,7)) + '월 ') : '') + '들어올 총 금액 (' + unpaid.length + '건)';
     if(sumTot) sumTot.textContent = totAll.toLocaleString('ko-KR') + '원';
     if(sumIns) sumIns.textContent = totIns.toLocaleString('ko-KR') + '원';
     if(sumCr) sumCr.textContent = totCr.toLocaleString('ko-KR') + '원';
