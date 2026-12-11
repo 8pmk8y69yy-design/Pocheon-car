@@ -4349,7 +4349,7 @@
 /* ===== 개인 대여(빌려준 돈) 컴팩트 관리 ===== */
 (function(){
   var KEY = 'pocheon_admin_loans_v1';
-  var COL_KEY = 'pocheon_admin_loans_col_v2';
+  var isCollapsed = true;
   var SHARE_URL = 'https://8pmk8y69yy-design.github.io/Pocheon-car/s/cjs-8f4a92k1/';
   var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfh402_F9blK1B7JtRe81zPSYbuaI-nN2ANp9fI2T7n7TCO3w/formResponse';
   function isCjs(it){ return it && String(it.name || '').indexOf('최정식') !== -1; }
@@ -4425,9 +4425,8 @@
   }
 
   function applyCollapse(){
-    var col = localStorage.getItem(COL_KEY) !== '0';
-    bodyEl.hidden = col;
-    togBtn.textContent = col ? '펼치기' : '접기';
+    bodyEl.hidden = isCollapsed;
+    togBtn.textContent = isCollapsed ? '펼치기' : '접기';
   }
 
   function render(){
@@ -4527,13 +4526,20 @@
   }
 
   togBtn.addEventListener('click', function(){
-    var isCol = localStorage.getItem(COL_KEY) !== '0';
-    localStorage.setItem(COL_KEY, isCol ? '0' : '1');
+    isCollapsed = !isCollapsed;
     applyCollapse();
   });
 
+  var insOpenBtn = document.getElementById('ins-open');
+  if(insOpenBtn){
+    insOpenBtn.addEventListener('click', function(){
+      isCollapsed = true;
+      applyCollapse();
+    });
+  }
+
   addBtn.addEventListener('click', function(){
-    localStorage.setItem(COL_KEY, '0');
+    isCollapsed = false;
     applyCollapse();
     editId = null;
     fName.value = '';
