@@ -866,6 +866,7 @@
   .lg-st-badge{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;border-radius:6px;margin-left:5px;vertical-align:middle}
   .lg-st-badge.done{background:#e3f5ec;color:#177e4e}
   .lg-st-badge.wait{background:#fff4db;color:#9a6700}
+  .lg-edit{border:1px solid #cfe0f3;background:#eef5fc;color:#1b6ec2;border-radius:6px;padding:2px 6px;font-size:10.5px;font-weight:700;cursor:pointer;margin-left:5px}
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
   .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lg-row2 > div{min-width:0}
@@ -3034,7 +3035,7 @@
           + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(it.work) + badge + '</div>'
           + '<div class="lg-isub">' + sub + '</div></div>'
           + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total)
-          + (it.id ? '<button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>' : '') + '</div>'
+          + (it.id ? '<button type="button" class="lg-edit" data-id="' + esc(it.id) + '" title="수정">수정</button><button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>' : '') + '</div>'
           + '<div class="lg-ipay">' + esc(it.pay) + '</div></div></div>';
       }).join('');
     }
@@ -3083,6 +3084,25 @@
   }
 
   pendListEl.addEventListener('click', function(e){
+    var ed = e.target.closest('.lg-edit');
+    if(ed){
+      var eid = ed.getAttribute('data-id');
+      var pendE = loadPending();
+      var aiPendE = Array.isArray(closedState.pendingItems) ? closedState.pendingItems : [];
+      var closedE = Array.isArray(closedState.closedItems) ? closedState.closedItems : [];
+      var baseIt = pendE.concat(aiPendE, closedE).filter(function(it){ return it && it.id === eid; })[0];
+      if(!baseIt) return;
+      var recIt = null;
+      try{
+        var recs = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
+        recIt = recs.filter(function(r){ return r && r.id === eid; })[0] || null;
+      }catch(ex){}
+      var merged = Object.assign({}, baseIt, recIt || {});
+      var pm = document.getElementById('lg-pend-modal');
+      if(pm) pm.hidden = true;
+      if(typeof window.__editReceivable === 'function') window.__editReceivable(merged);
+      return;
+    }
     var del = e.target.closest('.lg-del');
     if(!del) return;
     var id = del.getAttribute('data-id');
@@ -3189,6 +3209,13 @@
         glass: g, tint: t, trip: tr, vat: vatOn, total: tot, pay: payLabel
       });
       savePending(pend);
+      if(editingRecId){
+        var dIds = loadDeleted();
+        if(dIds.indexOf(editingRecId) < 0){
+          dIds.push(editingRecId);
+          saveDeleted(dIds);
+        }
+      }
       try{
         var qPrevEl2 = document.getElementById('lg-quote-preview');
         localStorage.setItem('pocheon_last_quote_v1', JSON.stringify({
@@ -3268,6 +3295,8 @@
         if(insChips) insChips.querySelectorAll('.lg-ins-chip.is-on').forEach(function(x){ x.classList.remove('is-on'); });
         claimManual = false;
         updateInsCalc(true);
+      } else if(editingRecId && typeof window.__removeReceivable === 'function'){
+        window.__removeReceivable(editingRecId);
       }
 
       var wsNameClear = document.getElementById('lg-ws-name'); if(wsNameClear) wsNameClear.value = '';
@@ -4286,6 +4315,11 @@
     }
     if(idx >= 0) cur[idx] = item;
     else cur.unshift(item);
+    save(cur);
+    render();
+  };
+  window.__removeReceivable = function(oldId){
+    var cur = load().filter(function(it){ return !it || it.id !== oldId; });
     save(cur);
     render();
   };
