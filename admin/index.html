@@ -330,7 +330,19 @@
   .cal-dow{font-size:11px;font-weight:800;color:#7488a0;padding:4px 0}
   .cal-dow.sun{color:#d63939}
   .cal-dow.sat{color:#1b6ec2}
-  .cal-cell{height:38px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:700;color:#0f2c4c;border:1px solid transparent;background:transparent;cursor:pointer;font-family:inherit;padding:0}
+  .cal-cell{position:relative;height:38px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:700;color:#0f2c4c;border:1px solid transparent;background:transparent;cursor:pointer;font-family:inherit;padding:0}
+  .cal-cell.has-work::after{content:"";position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:#1b6ec2}
+  .cal-cell.is-today.has-work::after{background:var(--yellow)}
+  .cal-work-box{margin-top:12px;background:#fff;border:1px solid #d5e3f3;border-radius:14px;padding:12px;box-shadow:0 2px 8px rgba(15,44,76,.05)}
+  .cal-work-box[hidden]{display:none}
+  .cal-work-hd{font-size:12.5px;font-weight:800;color:#0f2c4c;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .cal-work-hd strong{font-size:12px;color:#1b6ec2}
+  .cal-work-list{display:flex;flex-direction:column;gap:6px}
+  .cal-work-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#f5f8fc;border:1px solid #e3ecf6}
+  .cal-work-main{font-size:12.5px;font-weight:800;color:#0f2c4c;line-height:1.3}
+  .cal-work-amt{font-size:12.5px;font-weight:800;color:#1b6ec2;text-align:right;white-space:nowrap}
+  .cal-work-pay{font-size:10.5px;color:#5a6b7d;text-align:right}
+  .cal-work-empty{font-size:12px;color:#7a8b9e;padding:4px 2px}
   .cal-cell:active{background:#eef4fb}
   .cal-cell.sun{color:#d63939}
   .cal-cell.sat{color:#1b6ec2}
@@ -3716,6 +3728,10 @@
       </div>
       <div class="cal-grid" id="cal-grid"></div>
     </div>
+    <div class="cal-work-box" id="cal-work-box" hidden>
+      <div class="cal-work-hd"><span id="cal-work-lbl">11일 작업 내역</span><strong id="cal-work-sum"></strong></div>
+      <div class="cal-work-list" id="cal-work-list"></div>
+    </div>
     <form class="cal-memo-box" id="cal-memo-box" hidden>
       <div class="cal-memo-hd"><span id="cal-memo-lbl">11일 메모 추가</span></div>
       <div class="cal-memo-row">
@@ -3741,7 +3757,50 @@
   var memoLbl = document.getElementById('cal-memo-lbl');
   var memoInp = document.getElementById('cal-memo-inp');
   var memoMsg = document.getElementById('cal-memo-msg');
+  var workBox = document.getElementById('cal-work-box');
+  var workLbl = document.getElementById('cal-work-lbl');
+  var workSum = document.getElementById('cal-work-sum');
+  var workList = document.getElementById('cal-work-list');
   if(!openBtn || !modal || !gridEl) return;
+
+  function escHtml(s){
+    return String(s || '').replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function fmtWonCal(n){
+    return (Number(n) || 0).toLocaleString('ko-KR') + '원';
+  }
+  function getWorksByDate(){
+    var map = {};
+    var seen = {};
+    try{
+      var closedEl = document.getElementById('lg-closed-json');
+      var closed = closedEl ? JSON.parse(closedEl.textContent || '{}') : {};
+      var cArr = Array.isArray(closed.closedItems) ? closed.closedItems : [];
+      cArr.forEach(function(it){
+        if(!it || !it.date) return;
+        if(it.id) seen[it.id] = true;
+        if(!map[it.date]) map[it.date] = [];
+        map[it.date].push(it);
+      });
+    }catch(e){}
+    try{
+      var delIds = JSON.parse(localStorage.getItem('pocheon_ledger_deleted_v1') || '[]');
+      var delSet = {};
+      if(Array.isArray(delIds)) delIds.forEach(function(id){ delSet[id] = true; });
+      var pend = JSON.parse(localStorage.getItem('pocheon_ledger_pending_v1') || '[]');
+      if(Array.isArray(pend)){
+        pend.forEach(function(it){
+          if(!it || !it.date) return;
+          if(it.id && (delSet[it.id] || seen[it.id])) return;
+          if(!map[it.date]) map[it.date] = [];
+          map[it.date].push(it);
+        });
+      }
+    }catch(e){}
+    return map;
+  }
 
   function kstNow(){
     return new Date(Date.now() + 9 * 3600 * 1000);
@@ -3757,18 +3816,41 @@
     var sameMonth = (viewY === cur.getUTCFullYear() && viewM === cur.getUTCMonth());
     selDay = d;
     selPrefix = sameMonth ? (d + '일') : ((viewM + 1) + '월 ' + d + '일');
+    var dateKey = viewY + '-' + String(viewM + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    var byDate = getWorksByDate();
+    var items = byDate[dateKey] || [];
+    if(workBox){
+      workBox.hidden = false;
+      if(workLbl) workLbl.textContent = selPrefix + ' 작업 내역 (' + items.length + '건)';
+      var tot = items.reduce(function(a, it){ return a + (Number(it.total) || 0); }, 0);
+      if(workSum) workSum.textContent = items.length ? ('합계 ' + fmtWonCal(tot)) : '';
+      if(workList){
+        if(!items.length){
+          workList.innerHTML = '<div class="cal-work-empty">이 날 가계부에 적은 작업이 없어요.</div>';
+        } else {
+          workList.innerHTML = items.map(function(it){
+            return '<div class="cal-work-item">'
+              + '<div class="cal-work-main">' + escHtml(it.car || '-') + ' · ' + escHtml(it.work || '-') + '</div>'
+              + '<div><div class="cal-work-amt">' + fmtWonCal(it.total) + '</div>'
+              + '<div class="cal-work-pay">' + escHtml(it.pay || '') + '</div></div>'
+              + '</div>';
+          }).join('');
+        }
+      }
+    }
     if(memoBox) memoBox.hidden = false;
     if(memoLbl) memoLbl.textContent = selPrefix + ' 메모 (메모장에 바로 저장돼요)';
     if(memoMsg) memoMsg.hidden = true;
     render();
-    if(memoInp){ memoInp.value = ''; memoInp.focus(); }
+    if(memoInp) memoInp.value = '';
   }
 
   function render(){
     var cur = kstNow();
     var ty = cur.getUTCFullYear(), tm = cur.getUTCMonth(), td = cur.getUTCDate();
     var dows = ['일','월','화','수','목','금','토'];
-    if(todayTxtEl) todayTxtEl.textContent = '날짜를 누르면 메모장에 바로 저장돼요 · 오늘 ' + (tm + 1) + '/' + td + '(' + dows[cur.getUTCDay()] + ')';
+    var byDate = getWorksByDate();
+    if(todayTxtEl) todayTxtEl.textContent = '날짜를 누르면 그날 작업 내역과 메모를 볼 수 있어요 · 오늘 ' + (tm + 1) + '/' + td + '(' + dows[cur.getUTCDay()] + ')';
     if(ymEl) ymEl.textContent = viewY + '년 ' + (viewM + 1) + '월';
     gridEl.innerHTML = '';
     dows.forEach(function(d, i){
@@ -3788,11 +3870,13 @@
     for(var d = 1; d <= lastDate; d++){
       (function(dayNum){
         var dow = (firstDow + dayNum - 1) % 7;
+        var dateKey = viewY + '-' + String(viewM + 1).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
         var cell = document.createElement('button');
         cell.type = 'button';
         var cls = 'cal-cell' + (dow === 0 ? ' sun' : (dow === 6 ? ' sat' : ''));
         if(viewY === ty && viewM === tm && dayNum === td) cls += ' is-today';
         if(selDay === dayNum) cls += ' is-sel';
+        if(byDate[dateKey] && byDate[dateKey].length > 0) cls += ' has-work';
         cell.className = cls;
         cell.textContent = String(dayNum);
         cell.addEventListener('click', function(){ selectDate(dayNum); });
@@ -3826,6 +3910,7 @@
     viewY = cur.getUTCFullYear();
     viewM = cur.getUTCMonth();
     selDay = null;
+    if(workBox) workBox.hidden = true;
     if(memoBox) memoBox.hidden = true;
     if(memoMsg) memoMsg.hidden = true;
     render();
@@ -3836,6 +3921,7 @@
     viewM -= 1;
     if(viewM < 0){ viewM = 11; viewY -= 1; }
     selDay = null;
+    if(workBox) workBox.hidden = true;
     if(memoBox) memoBox.hidden = true;
     render();
   });
@@ -3843,6 +3929,7 @@
     viewM += 1;
     if(viewM > 11){ viewM = 0; viewY += 1; }
     selDay = null;
+    if(workBox) workBox.hidden = true;
     if(memoBox) memoBox.hidden = true;
     render();
   });
