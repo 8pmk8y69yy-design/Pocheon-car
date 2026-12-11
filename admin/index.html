@@ -884,10 +884,10 @@
   .lg-ws-presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
   .lg-ws-pre{border:1px solid #d5e0ec;background:#fff;color:#274463;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer}
   .lg-ws-pre:active{background:#eef5fc}
-  .lg-mbar{display:flex;align-items:center;gap:5px;margin-bottom:10px;background:#fff;border:1px solid #e1ebf5;border-radius:12px;padding:5px 6px}
-  .lg-mbar-nav{border:1px solid #d7e2ee;background:#f7fafe;color:#274463;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0}
-  .lg-mbar-btn{flex:1;border:1px solid transparent;background:transparent;color:#4a607a;border-radius:8px;padding:6px 4px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
-  .lg-mbar-btn.is-on{background:#1b6ec2;color:#fff;box-shadow:0 2px 6px rgba(27,110,194,.22)}
+  .lg-mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;background:#fff;border:1px solid #e1ebf5;border-radius:12px;padding:6px 10px}
+  .lg-mbar-nav{border:1px solid #d7e2ee;background:#f7fafe;color:#274463;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0}
+  .lg-mbar-nav.is-hide{visibility:hidden;pointer-events:none}
+  .lg-mbar-cur{font-size:14px;font-weight:900;color:var(--navy);letter-spacing:-.2px}
   .lg-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(15,44,76,.05)}
   .lg-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lg-row2 > div{min-width:0}
@@ -3021,7 +3021,7 @@
   }
 
   var activeWsFilter = '';
-  var wsMonthFilter = '';
+  var wsMonthFilter = curYM;
   var viewMonthYM = curYM;
 
   function shiftYM(ym, delta){
@@ -3029,30 +3029,21 @@
     var d = new Date(y, m, 1);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   }
-  function renderMBar(el, winEndYM, selYM, allowAll, onPick, onShift){
+  function renderMBar(el, selYM, onChange){
     if(!el) return;
-    var m1 = shiftYM(winEndYM, -2), m2 = shiftYM(winEndYM, -1), m3 = winEndYM;
-    var months = [m1, m2, m3];
-    var html = '';
-    if(allowAll){
-      html += '<button type="button" class="lg-mbar-btn' + (selYM === '' ? ' is-on' : '') + '" data-ym="">전체</button>';
-    }
-    html += '<button type="button" class="lg-mbar-nav" data-dir="-1">◀</button>';
-    months.forEach(function(ym){
-      var lbl = Number(ym.slice(5, 7)) + '월';
-      if(ym.slice(0, 4) !== curYM.slice(0, 4)) lbl = ym.slice(2, 4) + '.' + lbl;
-      html += '<button type="button" class="lg-mbar-btn' + (selYM === ym ? ' is-on' : '') + '" data-ym="' + ym + '">' + lbl + '</button>';
-    });
-    html += '<button type="button" class="lg-mbar-nav" data-dir="1">▶</button>';
-    el.innerHTML = html;
+    var mNum = Number(selYM.slice(5, 7));
+    var lbl = (selYM.slice(0, 4) !== curYM.slice(0, 4) ? (selYM.slice(0, 4) + '년 ') : '') + mNum + '월';
+    var hideNext = (selYM >= curYM);
+    el.innerHTML =
+      '<button type="button" class="lg-mbar-nav" data-dir="-1">◀</button>'
+      + '<span class="lg-mbar-cur">' + lbl + '</span>'
+      + '<button type="button" class="lg-mbar-nav' + (hideNext ? ' is-hide' : '') + '" data-dir="1">▶</button>';
     el.onclick = function(e){
       var nav = e.target.closest('.lg-mbar-nav');
-      if(nav){ onShift(Number(nav.getAttribute('data-dir') || 0)); return; }
-      var btn = e.target.closest('.lg-mbar-btn');
-      if(btn){ onPick(btn.getAttribute('data-ym') || ''); }
+      if(!nav || nav.classList.contains('is-hide')) return;
+      onChange(shiftYM(selYM, Number(nav.getAttribute('data-dir') || 0)));
     };
   }
-  var wsWinEnd = curYM, moWinEnd = curYM;
 
   function buildItemRowHtml(it){
     var sub = esc(it.date);
@@ -3081,12 +3072,10 @@
     var sumLblEl = document.getElementById('lg-sum-lbl');
     if(sumLblEl) sumLblEl.textContent = mNum + '월 누적 합계';
 
-    renderMBar(document.getElementById('lg-ws-mbar'), wsWinEnd, wsMonthFilter, true,
-      function(ym){ wsMonthFilter = ym; renderAll(); },
-      function(dir){ wsWinEnd = shiftYM(wsWinEnd, dir); renderAll(); });
-    renderMBar(document.getElementById('lg-mo-mbar'), moWinEnd, viewMonthYM, false,
-      function(ym){ if(ym){ viewMonthYM = ym; renderAll(); } },
-      function(dir){ moWinEnd = shiftYM(moWinEnd, dir); renderAll(); });
+    renderMBar(document.getElementById('lg-ws-mbar'), wsMonthFilter,
+      function(ym){ wsMonthFilter = ym; renderAll(); });
+    renderMBar(document.getElementById('lg-mo-mbar'), viewMonthYM,
+      function(ym){ viewMonthYM = ym; renderAll(); });
 
     var pend = loadPending();
     var delIds = loadDeleted();
@@ -4335,11 +4324,11 @@
     if(hrs >= 24) return Math.ceil(hrs / 24) + '일 후 자동삭제';
     return hrs + '시간 후 자동삭제';
   }
-  var insMonthFilter = '';
-  var insWinEnd = (function(){
+  var insCurYM = (function(){
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   })();
+  var insMonthFilter = insCurYM;
   function insShiftYM(ym, delta){
     var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + delta;
     var d = new Date(y, m, 1);
@@ -4348,22 +4337,18 @@
   function renderInsMBar(){
     var el = document.getElementById('lg-ins-mbar');
     if(!el) return;
-    var curY = new Date().getFullYear() + '';
-    var months = [insShiftYM(insWinEnd, -2), insShiftYM(insWinEnd, -1), insWinEnd];
-    var html = '<button type="button" class="lg-mbar-btn' + (insMonthFilter === '' ? ' is-on' : '') + '" data-ym="">전체</button>'
-      + '<button type="button" class="lg-mbar-nav" data-dir="-1">◀</button>';
-    months.forEach(function(ym){
-      var lbl = Number(ym.slice(5, 7)) + '월';
-      if(ym.slice(0, 4) !== curY) lbl = ym.slice(2, 4) + '.' + lbl;
-      html += '<button type="button" class="lg-mbar-btn' + (insMonthFilter === ym ? ' is-on' : '') + '" data-ym="' + ym + '">' + lbl + '</button>';
-    });
-    html += '<button type="button" class="lg-mbar-nav" data-dir="1">▶</button>';
-    el.innerHTML = html;
+    var mNum = Number(insMonthFilter.slice(5, 7));
+    var lbl = (insMonthFilter.slice(0, 4) !== insCurYM.slice(0, 4) ? (insMonthFilter.slice(0, 4) + '년 ') : '') + mNum + '월';
+    var hideNext = (insMonthFilter >= insCurYM);
+    el.innerHTML =
+      '<button type="button" class="lg-mbar-nav" data-dir="-1">◀</button>'
+      + '<span class="lg-mbar-cur">' + lbl + '</span>'
+      + '<button type="button" class="lg-mbar-nav' + (hideNext ? ' is-hide' : '') + '" data-dir="1">▶</button>';
     el.onclick = function(e){
       var nav = e.target.closest('.lg-mbar-nav');
-      if(nav){ insWinEnd = insShiftYM(insWinEnd, Number(nav.getAttribute('data-dir') || 0)); renderInsMBar(); return; }
-      var btn = e.target.closest('.lg-mbar-btn');
-      if(btn){ insMonthFilter = btn.getAttribute('data-ym') || ''; render(); }
+      if(!nav || nav.classList.contains('is-hide')) return;
+      insMonthFilter = insShiftYM(insMonthFilter, Number(nav.getAttribute('data-dir') || 0));
+      render();
     };
   }
   function render(){
