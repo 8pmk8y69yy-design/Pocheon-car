@@ -1441,6 +1441,84 @@
   </div>
 </div>
 
+<!-- ===== 입금확인 모달 ===== -->
+<div class="ins-modal" id="ins-modal" hidden role="dialog" aria-modal="true" aria-label="입금확인">
+  <div class="ins-m-head">
+    <div>
+      <h2>💰 입금확인</h2>
+      <div class="ins-m-sub">입금대기 · 보험 · 거래처 내역을 확인하세요</div>
+    </div>
+    <button type="button" class="ins-m-close" id="ins-close">닫기</button>
+  </div>
+  <div class="ins-m-body">
+    <div class="loan-wrap" id="loan-wrap">
+      <div class="loan-hd">
+        <div class="loan-title">
+          <span>💸 빌려준 돈</span>
+          <span class="loan-sum-pill" id="loan-sum">0명 · 0원</span>
+        </div>
+        <div class="loan-hd-btns">
+          <button type="button" class="loan-add-btn" id="loan-add-btn">+ 추가</button>
+          <button type="button" class="loan-tog-btn" id="loan-tog-btn">접기</button>
+        </div>
+      </div>
+      <div class="loan-body" id="loan-body">
+        <form class="loan-form" id="loan-form" hidden>
+          <div class="loan-f-row">
+            <input class="loan-inp" id="lf-name" placeholder="이름 (예: 김OO)" required>
+            <input class="loan-inp" id="lf-amt" placeholder="금액 (예: 1000만)" required>
+          </div>
+          <div class="loan-f-row">
+            <input class="loan-inp" id="lf-date" placeholder="빌려준 날 (예: 2023-03)">
+            <input class="loan-inp" id="lf-memo" placeholder="메모 (선택)">
+          </div>
+          <div class="loan-f-row" style="align-items:center;justify-content:space-between">
+            <label class="loan-chk"><input type="checkbox" id="lf-int"> 월 1% 이자 받음</label>
+            <div class="loan-f-acts">
+              <button type="button" class="loan-btn-c" id="lf-cancel">취소</button>
+              <button type="submit" class="loan-btn-s">저장</button>
+            </div>
+          </div>
+        </form>
+        <div class="loan-list" id="loan-list"></div>
+      </div>
+    </div>
+    <div class="lg-mbar" id="lg-ins-mbar"></div>
+    <div class="ins-sum-card">
+      <div>
+        <div class="ins-sum-l" id="ins-sum-cnt">들어올 총 금액 (0건)</div>
+        <div class="ins-sum-v" id="ins-sum-tot">0원</div>
+      </div>
+      <div class="ins-sum-r">
+        <div>입금대기 <b id="ins-sum-cr">0원</b></div>
+        <div>보험 <b id="ins-sum-ins">0원</b></div>
+      </div>
+    </div>
+    <div id="ins-cat-tabs" style="display:flex;gap:6px;margin-bottom:10px">
+      <button type="button" id="ins-tab-wait" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #2563eb;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer">⏳ 입금대기 (<span id="ins-cnt-wait">0</span>)</button>
+      <button type="button" id="ins-tab-ins" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #dbe3ef;background:#fff;color:#334155;font-weight:700;font-size:12px;cursor:pointer">🛡️ 보험 (<span id="ins-cnt-ins">0</span>)</button>
+      <button type="button" id="ins-tab-ws" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #dbe3ef;background:#fff;color:#334155;font-weight:700;font-size:12px;cursor:pointer">🏭 거래처 (<span id="lg-pend-cnt">0</span>)</button>
+    </div>
+    <div id="ins-list" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="ins-ws-pane" hidden>
+      <div class="lg-mbar" id="lg-ws-mbar"></div>
+      <div class="lg-subcard" style="margin-top:0">
+        <div class="lg-sum" id="lg-ws-sum-card" hidden style="margin-bottom:10px">
+          <div>
+            <div class="lg-sum-l" id="lg-ws-sum-lbl">등록 거래처</div>
+            <div class="lg-sum-v" id="lg-ws-sum-val">0원</div>
+          </div>
+          <div class="lg-sum-r" id="lg-ws-sum-sub">0곳 · 0건</div>
+        </div>
+        <div class="lg-ws-logos" id="lg-ws-logos"></div>
+        <div class="lg-month-body is-open" id="lg-pend-body">
+          <div id="lg-pend-list"><div class="lg-empty">아직 거래처로 저장된 내역이 없어요.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="ins-modal lg-submodal" id="lg-month-modal" hidden role="dialog" aria-modal="true" aria-label="이번 달 내역">
   <div class="ins-m-head">
     <div>
@@ -4265,84 +4343,6 @@
   });
 })();
 </script>
-
-<!-- ===== 입금확인 모달 ===== -->
-<div class="ins-modal" id="ins-modal" hidden role="dialog" aria-modal="true" aria-label="입금확인">
-  <div class="ins-m-head">
-    <div>
-      <h2>💰 입금확인</h2>
-      <div class="ins-m-sub">입금대기 · 보험 · 거래처 내역을 확인하세요</div>
-    </div>
-    <button type="button" class="ins-m-close" id="ins-close">닫기</button>
-  </div>
-  <div class="ins-m-body">
-    <div class="loan-wrap" id="loan-wrap">
-      <div class="loan-hd">
-        <div class="loan-title">
-          <span>💸 빌려준 돈</span>
-          <span class="loan-sum-pill" id="loan-sum">0명 · 0원</span>
-        </div>
-        <div class="loan-hd-btns">
-          <button type="button" class="loan-add-btn" id="loan-add-btn">+ 추가</button>
-          <button type="button" class="loan-tog-btn" id="loan-tog-btn">접기</button>
-        </div>
-      </div>
-      <div class="loan-body" id="loan-body">
-        <form class="loan-form" id="loan-form" hidden>
-          <div class="loan-f-row">
-            <input class="loan-inp" id="lf-name" placeholder="이름 (예: 김OO)" required>
-            <input class="loan-inp" id="lf-amt" placeholder="금액 (예: 1000만)" required>
-          </div>
-          <div class="loan-f-row">
-            <input class="loan-inp" id="lf-date" placeholder="빌려준 날 (예: 2023-03)">
-            <input class="loan-inp" id="lf-memo" placeholder="메모 (선택)">
-          </div>
-          <div class="loan-f-row" style="align-items:center;justify-content:space-between">
-            <label class="loan-chk"><input type="checkbox" id="lf-int"> 월 1% 이자 받음</label>
-            <div class="loan-f-acts">
-              <button type="button" class="loan-btn-c" id="lf-cancel">취소</button>
-              <button type="submit" class="loan-btn-s">저장</button>
-            </div>
-          </div>
-        </form>
-        <div class="loan-list" id="loan-list"></div>
-      </div>
-    </div>
-    <div class="lg-mbar" id="lg-ins-mbar"></div>
-    <div class="ins-sum-card">
-      <div>
-        <div class="ins-sum-l" id="ins-sum-cnt">들어올 총 금액 (0건)</div>
-        <div class="ins-sum-v" id="ins-sum-tot">0원</div>
-      </div>
-      <div class="ins-sum-r">
-        <div>입금대기 <b id="ins-sum-cr">0원</b></div>
-        <div>보험 <b id="ins-sum-ins">0원</b></div>
-      </div>
-    </div>
-    <div id="ins-cat-tabs" style="display:flex;gap:6px;margin-bottom:10px">
-      <button type="button" id="ins-tab-wait" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #2563eb;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer">⏳ 입금대기 (<span id="ins-cnt-wait">0</span>)</button>
-      <button type="button" id="ins-tab-ins" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #dbe3ef;background:#fff;color:#334155;font-weight:700;font-size:12px;cursor:pointer">🛡️ 보험 (<span id="ins-cnt-ins">0</span>)</button>
-      <button type="button" id="ins-tab-ws" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #dbe3ef;background:#fff;color:#334155;font-weight:700;font-size:12px;cursor:pointer">🏭 거래처 (<span id="lg-pend-cnt">0</span>)</button>
-    </div>
-    <div id="ins-list" style="display:flex;flex-direction:column;gap:10px"></div>
-    <div id="ins-ws-pane" hidden>
-      <div class="lg-mbar" id="lg-ws-mbar"></div>
-      <div class="lg-subcard" style="margin-top:0">
-        <div class="lg-sum" id="lg-ws-sum-card" hidden style="margin-bottom:10px">
-          <div>
-            <div class="lg-sum-l" id="lg-ws-sum-lbl">등록 거래처</div>
-            <div class="lg-sum-v" id="lg-ws-sum-val">0원</div>
-          </div>
-          <div class="lg-sum-r" id="lg-ws-sum-sub">0곳 · 0건</div>
-        </div>
-        <div class="lg-ws-logos" id="lg-ws-logos"></div>
-        <div class="lg-month-body is-open" id="lg-pend-body">
-          <div id="lg-pend-list"><div class="lg-empty">아직 거래처로 저장된 내역이 없어요.</div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
 
 <!-- ===== RECEIVABLES MODAL SCRIPT START ===== -->
 <script>
