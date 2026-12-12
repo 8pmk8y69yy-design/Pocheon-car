@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11T06:12:01Z",
+  "updatedAt": "2026-12-12T02:39:00Z",
   "photos": [
     {
       "id": "ph_kona_20261210",
@@ -31,6 +31,12 @@
       "title": "더 뉴 카니발 백도어 탈거",
       "src": "./photos/carnival-removed.jpg",
       "date": "2026-12-08"
+    },
+    {
+      "id": "ph_casper_20261212",
+      "title": "캐스퍼 앞유리 탈거",
+      "src": "./photos/casper-removed.jpg",
+      "date": "2026-12-12"
     }
   ],
   "deleted": [
