@@ -4004,6 +4004,24 @@
       saveBtn.href = p.src;
       saveBtn.setAttribute('download', (p.id || 'pocheon-photo') + '.jpg');
       saveBtn.textContent = '저장';
+      saveBtn.addEventListener('click', function(ev){
+        if(!navigator.share || !window.File) return;
+        ev.preventDefault();
+        var fname = (p.id || 'pocheon-photo') + '.jpg';
+        fetch(p.src).then(function(r){ return r.blob(); }).then(function(blob){
+          var file = new File([blob], fname, { type: blob.type || 'image/jpeg' });
+          if(navigator.canShare && navigator.canShare({ files: [file] })){
+            return navigator.share({ files: [file], title: p.title || '포천차유리 시공 사진' });
+          }
+          var u = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = u; a.download = fname; a.click();
+          setTimeout(function(){ URL.revokeObjectURL(u); }, 2000);
+        }).catch(function(){
+          var a = document.createElement('a');
+          a.href = p.src; a.download = fname; a.click();
+        });
+      });
 
       var delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -4412,6 +4430,7 @@
       render();
     };
   }
+  window.__renderIns = render;
   function render(){
     renderInsMBar();
     var raw = load();
@@ -4751,6 +4770,7 @@
           });
           if(recAdded){
             localStorage.setItem('pocheon_admin_receivables_v1', JSON.stringify(curRecs));
+            if(typeof window.__renderIns === 'function') window.__renderIns();
             changed = true;
           }
         }catch(e){}
@@ -4979,6 +4999,7 @@
     togBtn.textContent = isCollapsed ? '펼치기' : '접기';
   }
 
+  window.__renderLoans = render;
   function render(){
     var arr = load();
     var active = arr.filter(function(it){ return Number(it.remain) > 0; });
