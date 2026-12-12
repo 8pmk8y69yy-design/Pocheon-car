@@ -1,9 +1,8 @@
 {
   "month": "2026-12",
-  "lastClosedAt": "2026-12-09T12:03:22.000Z",
+  "lastClosedAt": "2026-12-12T21:05:24.227689+09:00",
   "localResetBefore": "2026-12-09T12:15:00.000Z",
-  "closedItems": [],
-  "pendingItems": [
+  "closedItems": [
     {
       "id": "lg_1797071366227",
       "date": "2026-12-12",
@@ -65,89 +64,5 @@
       "createdAt": "2026-12-12T02:14:14.324143Z"
     }
   ],
-  "receivables": [
-    {
-      "id": "lg_1797041653943",
-      "date": "2026-12-11",
-      "car": "스포티지R",
-      "work": "후면유리 + 탈부착 + 거래처(운천 오토큐)",
-      "pay": "보험",
-      "total": 0,
-      "glass": 0,
-      "tint": 0,
-      "trip": 0,
-      "deductible": 0,
-      "expected": 0,
-      "status": "미수",
-      "createdAt": "2026-12-12T02:14:14.324143Z",
-      "type": "보험",
-      "kind": "보험"
-    },
-    {
-      "id": "lg_1797071366227",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-12",
-      "car": "캐스퍼 AX1",
-      "carNo": "",
-      "ownerTel": "",
-      "workshop": "",
-      "wsNoSelf": false,
-      "work": "전면유리(차선) + 썬팅",
-      "company": "",
-      "claimNo": "",
-      "name": "",
-      "tel": "",
-      "glass": 280000,
-      "selfPay": 200000,
-      "tint": 70000,
-      "trip": 0,
-      "vat": false,
-      "amount": 350000,
-      "paidAt": 1797072997239
-    },
-    {
-      "id": "lg_1797046140030",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-11",
-      "car": "디벨론 DX400LC-7",
-      "work": "전면유리 + 썬팅 + 출장 + 거래처(철원산업)",
-      "glass": 270000,
-      "tint": 0,
-      "trip": 50000,
-      "amount": 320000,
-      "createdAt": "2026-12-12T03:29:00.457263Z"
-    },
-    {
-      "id": "lg_1797071147221",
-      "kind": "입금대기",
-      "pays": [
-        "카드"
-      ],
-      "date": "2026-12-11",
-      "car": "포터2",
-      "carNo": "",
-      "ownerTel": "",
-      "workshop": "",
-      "wsNoSelf": false,
-      "work": "전면유리(시중품)",
-      "company": "",
-      "claimNo": "",
-      "name": "",
-      "tel": "",
-      "glass": 220000,
-      "selfPay": 200000,
-      "tint": 0,
-      "trip": 0,
-      "vat": false,
-      "amount": 220000,
-      "paidAt": 1797071553234
-    }
-  ],
-  "receivablesUpdatedAt": 1797073839203
+  "pendingItems": []
 }
