@@ -1,9 +1,8 @@
 {
   "month": "2026-12",
-  "lastClosedAt": "2026-12-09T12:03:22.000Z",
+  "lastClosedAt": "2026-12-12T22:59:38.111127+09:00",
   "localResetBefore": "2026-12-09T12:15:00.000Z",
-  "closedItems": [],
-  "pendingItems": [
+  "closedItems": [
     {
       "id": "lg_1797071366227",
       "date": "2026-12-12",
@@ -65,6 +64,7 @@
       "createdAt": "2026-12-12T02:14:14.324143Z"
     }
   ],
+  "pendingItems": [],
   "receivables": [
     {
       "id": "lg_1797041653943",
