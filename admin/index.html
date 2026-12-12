@@ -3361,18 +3361,18 @@
     if(rearOpts) rearOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ rOpts.push(b.getAttribute('data-opt')); });
     var saveWork = work;
     if(fOpts.length > 0){
-      if(saveWork.indexOf('전면유리') >= 0) saveWork = saveWork.replace('전면유리', '전면유리(' + fOpts.join('·') + ')');
+      if(saveWork.indexOf('전면유리') >= 0) saveWork = saveWork.replace(/전면유리(\([^)]*\))*/g, '전면유리(' + fOpts.join('·') + ')');
       else saveWork += ' [전면: ' + fOpts.join('·') + ']';
     }
     if(rOpts.length > 0){
-      if(saveWork.indexOf('후면유리') >= 0) saveWork = saveWork.replace('후면유리', '후면유리(' + rOpts.join('·') + ')');
+      if(saveWork.indexOf('후면유리') >= 0) saveWork = saveWork.replace(/후면유리(\([^)]*\))*/g, '후면유리(' + rOpts.join('·') + ')');
       else saveWork += ' [후면: ' + rOpts.join('·') + ']';
     }
     var wsChipSave = document.getElementById('lg-ws-chip');
     var wsNameVal = (document.getElementById('lg-ws-name') && document.getElementById('lg-ws-name').value || '').trim();
     if(wsChipSave && wsChipSave.classList.contains('is-on') && wsNameVal){
-      if(saveWork.indexOf('거래처') >= 0) saveWork = saveWork.replace('거래처', '거래처(' + wsNameVal + ')');
-      else if(saveWork.indexOf('공업사') >= 0) saveWork = saveWork.replace('공업사', '거래처(' + wsNameVal + ')');
+      if(/(거래처|공업사)/.test(saveWork)) saveWork = saveWork.replace(/(거래처|공업사)(\([^)]*\))*/g, '거래처(' + wsNameVal + ')');
+      else saveWork += ' + 거래처(' + wsNameVal + ')';
     }
 
     saveBtn.disabled = true;
@@ -4712,8 +4712,59 @@
           localStorage.setItem('pocheon_ledger_pending_v1', JSON.stringify(curPend));
           changed = true;
         }
+        // Also restore insurance/credit items into pocheon_admin_receivables_v1 if missing
+        try{
+          var curRecs = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
+          if(!Array.isArray(curRecs)) curRecs = [];
+          var recMap = {};
+          curRecs.forEach(function(r){ if(r && r.id) recMap[r.id] = true; });
+          var recAdded = false;
+          curPend.forEach(function(it){
+            if(!it || !it.id || recMap[it.id] || delSet[it.id]) return;
+            var payStr = String(it.pay || '') + ' ' + (Array.isArray(it.payTags) ? it.payTags.join(' ') : '');
+            if(payStr.indexOf('보험') >= 0 || payStr.indexOf('외상') >= 0){
+              var pType = payStr.indexOf('보험') >= 0 ? '보험' : '외상';
+              curRecs.push({
+                id: it.id,
+                date: it.date || '',
+                car: it.car || '',
+                work: it.work || '',
+                pay: pType,
+                total: Number(it.total || 0),
+                glass: Number(it.glass || 0),
+                tint: Number(it.tint || 0),
+                trip: Number(it.trip || 0),
+                deductible: 0,
+                expected: Number(it.total || 0),
+                status: '미수',
+                createdAt: it.createdAt || new Date().toISOString()
+              });
+              recMap[it.id] = true;
+              recAdded = true;
+            }
+          });
+          if(recAdded){
+            localStorage.setItem('pocheon_admin_receivables_v1', JSON.stringify(curRecs));
+            changed = true;
+          }
+        }catch(e){}
       }
     }catch(e){}
+    // Restore Choi Jung-sik loan entry from server backup if localStorage was cleared
+    fetch('../s/cjs-8f4a92k1/data.json?v=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(cjs){
+      if(!cjs || !cjs.id) return;
+      try{
+        var loans = JSON.parse(localStorage.getItem('pocheon_admin_loans_v1') || '[]');
+        if(!Array.isArray(loans)) loans = [];
+        var hasCjs = loans.some(function(x){ return x && (x.id === cjs.id || String(x.name || '').indexOf('최정식') !== -1); });
+        if(!hasCjs){
+          loans.unshift(cjs);
+          localStorage.setItem('pocheon_admin_loans_v1', JSON.stringify(loans));
+          if(typeof window.__renderLoans === 'function') window.__renderLoans();
+          else setTimeout(function(){ location.reload(); }, 80);
+        }
+      }catch(e){}
+    }).catch(function(){});
     if(changed){
       var done = false;
       try{ done = sessionStorage.getItem('pc_local_purge_reload') === '1'; }catch(e){}
