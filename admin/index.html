@@ -2884,10 +2884,10 @@
   paysWrap.addEventListener('click', function(e){
     var btn = e.target.closest('.lg-pay');
     if(!btn) return;
-    var pVal = btn.getAttribute('data-pay');
-    var wasOn = btn.classList.contains('is-on');
-    if(wasOn && getSelectedPays().length <= 1) return;
-    btn.classList.toggle('is-on', !wasOn);
+    paysWrap.querySelectorAll('.lg-pay.is-on').forEach(function(b){
+      if(b !== btn) b.classList.remove('is-on');
+    });
+    btn.classList.add('is-on');
     var curPays = getSelectedPays();
     selectedPay = curPays[0] || '카드';
     toggleSubBoxes();
@@ -4721,10 +4721,20 @@
         var curMap = {};
         curPend.forEach(function(it){ if(it && it.id) curMap[it.id] = true; });
         var added = false;
+        var srvMap = {};
+        serverPend.forEach(function(it){ if(it && it.id) srvMap[it.id] = it; });
         curPend.forEach(function(it){
           if(it && typeof it.work === 'string'){
             var cw = it.work.replace(/(\([^()]+\))\1+/g, '$1');
             if(cw !== it.work){ it.work = cw; added = true; }
+          }
+          if(it && it.id && srvMap[it.id]){
+            var sv = srvMap[it.id];
+            if(it.pay !== sv.pay || JSON.stringify(it.payTags || []) !== JSON.stringify(sv.payTags || [])){
+              it.pay = sv.pay;
+              it.payTags = sv.payTags;
+              added = true;
+            }
           }
         });
         serverPend.forEach(function(it){
@@ -4737,13 +4747,29 @@
           localStorage.setItem('pocheon_ledger_pending_v1', JSON.stringify(curPend));
           changed = true;
         }
-        // Also restore insurance/credit items into pocheon_admin_receivables_v1 if missing
+        // Also restore insurance/credit items into pocheon_admin_receivables_v1 if missing, and clean non-ins items
         try{
           var curRecs = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
           if(!Array.isArray(curRecs)) curRecs = [];
+          var pendById = {};
+          curPend.forEach(function(it){ if(it && it.id) pendById[it.id] = it; });
+          var recAdded = false;
+          var filteredRecs = curRecs.filter(function(r){
+            if(!r || !r.id) return false;
+            var pit = pendById[r.id];
+            if(pit){
+              var pStr = String(pit.pay || '') + ' ' + (Array.isArray(pit.payTags) ? pit.payTags.join(' ') : '');
+              if(pStr.indexOf('보험') < 0 && pStr.indexOf('외상') < 0){
+                recAdded = true;
+                return false;
+              }
+            }
+            if(!r.type && r.pay){ r.type = r.pay; recAdded = true; }
+            return true;
+          });
+          curRecs = filteredRecs;
           var recMap = {};
           curRecs.forEach(function(r){ if(r && r.id) recMap[r.id] = true; });
-          var recAdded = false;
           curPend.forEach(function(it){
             if(!it || !it.id || recMap[it.id] || delSet[it.id]) return;
             var payStr = String(it.pay || '') + ' ' + (Array.isArray(it.payTags) ? it.payTags.join(' ') : '');
@@ -4751,6 +4777,7 @@
               var pType = payStr.indexOf('보험') >= 0 ? '보험' : '외상';
               curRecs.push({
                 id: it.id,
+                type: pType,
                 date: it.date || '',
                 car: it.car || '',
                 work: it.work || '',
