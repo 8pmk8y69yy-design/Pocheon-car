@@ -3097,6 +3097,14 @@
     var badge = paid
       ? '<span class="lg-st-badge done">입금완료</span>'
       : (it._closed ? '<span class="lg-st-badge done">마감</span>' : '<span class="lg-st-badge wait">대기</span>');
+    var workTxt = String(it.work || '').replace(/공업사/g, '거래처');
+    if(withPayBtn){
+      workTxt = workTxt.replace(/\s*\+\s*거래처\([^)]*\)/g, '').replace(/거래처\([^)]*\)\s*\+?\s*/g, '').trim();
+      var wsNm = extractWorkshop(it);
+      if(wsNm && !activeWsFilter){
+        badge += '<span class="lg-st-badge" style="background:#fff3e0;color:#b45309;margin-left:4px">' + esc(wsNm) + '</span>';
+      }
+    }
     var btns = '';
     if(it.id){
       if(withPayBtn){
@@ -3109,7 +3117,7 @@
       }
     }
     return '<div class="lg-item"' + (paid ? ' style="opacity:.68"' : '') + '>'
-      + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(String(it.work || '').replace(/공업사/g, '거래처')) + badge + '</div>'
+      + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(workTxt) + badge + '</div>'
       + '<div class="lg-isub">' + sub + '</div></div>'
       + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total) + '</div>'
       + '<div class="lg-ipay">' + esc(it.pay) + (btns ? ' ' + btns : '') + '</div></div></div>';
