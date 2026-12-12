@@ -1335,7 +1335,6 @@
             <button type="button" class="lg-pay" data-pay="계좌이체">🏦 이체</button>
             <button type="button" class="lg-pay" data-pay="현금">💵 현금</button>
             <button type="button" class="lg-pay" data-pay="보험">🛡️ 보험</button>
-            <button type="button" class="lg-pay" data-pay="외상">📝 외상</button>
           </div>
           <div class="lg-subbox" id="lg-ws-box" hidden style="margin-bottom:8px">
             <div class="lg-sub-ttl">🏭 거래처 이름 (보험 미체크 시 거래처 소개 손님)</div>
@@ -3448,11 +3447,10 @@
         renderSmsQueue();
         lgTelEl.value = '';
       }
-      if(hasPay('보험') || hasPay('외상')){
+      if(true){
         if(typeof window.__addReceivable === 'function'){
           var onInsS = hasPay('보험');
-          var onCrS = hasPay('외상');
-          var recKind = onInsS ? '보험' : '외상';
+          var recKind = onInsS ? '보험' : '입금대기';
           var compV = (document.getElementById('lg-ins-comp') && document.getElementById('lg-ins-comp').value || '').trim();
           var claimV = (document.getElementById('lg-ins-claim') && document.getElementById('lg-ins-claim').value || '').trim();
           var carNoV = (document.getElementById('lg-ins-carno') && document.getElementById('lg-ins-carno').value || '').trim();
@@ -4304,8 +4302,8 @@
 <div class="ins-modal" id="ins-modal" hidden role="dialog" aria-modal="true" aria-label="보험·외상 미수금">
   <div class="ins-m-head">
     <div>
-      <h2>🛡️ 보험 · 외상 미수금</h2>
-      <div class="ins-m-sub">입금 확인되면 완료 또는 삭제를 누르세요</div>
+      <h2>⏳ 입금대기 · 🛡️ 보험</h2>
+      <div class="ins-m-sub">실제 입금 확인 후 완료를 누르세요</div>
     </div>
     <button type="button" class="ins-m-close" id="ins-close">닫기</button>
   </div>
@@ -4349,9 +4347,13 @@
         <div class="ins-sum-v" id="ins-sum-tot">0원</div>
       </div>
       <div class="ins-sum-r">
+        <div>입금대기 <b id="ins-sum-cr">0원</b></div>
         <div>보험 <b id="ins-sum-ins">0원</b></div>
-        <div>외상 <b id="ins-sum-cr">0원</b></div>
       </div>
+    </div>
+    <div id="ins-cat-tabs" style="display:flex;gap:8px;margin-bottom:10px">
+      <button type="button" id="ins-tab-wait" style="flex:1;padding:9px 10px;border-radius:10px;border:1.5px solid #2563eb;background:#2563eb;color:#fff;font-weight:700;font-size:13px;cursor:pointer">⏳ 입금대기 (<span id="ins-cnt-wait">0</span>)</button>
+      <button type="button" id="ins-tab-ins" style="flex:1;padding:9px 10px;border-radius:10px;border:1.5px solid #dbe3ef;background:#fff;color:#334155;font-weight:700;font-size:13px;cursor:pointer">🛡️ 보험 (<span id="ins-cnt-ins">0</span>)</button>
     </div>
     <div id="ins-list" style="display:flex;flex-direction:column;gap:10px"></div>
   </div>
@@ -4371,7 +4373,28 @@
   var sumTot = document.getElementById('ins-sum-tot');
   var sumIns = document.getElementById('ins-sum-ins');
   var sumCr = document.getElementById('ins-sum-cr');
+  var tabWait = document.getElementById('ins-tab-wait');
+  var tabIns = document.getElementById('ins-tab-ins');
+  var cntWait = document.getElementById('ins-cnt-wait');
+  var cntIns = document.getElementById('ins-cnt-ins');
+  var activeCat = '입금대기';
   if(!openBtn || !modal || !listEl) return;
+  function updateCatTabs(){
+    if(tabWait){
+      var wOn = activeCat === '입금대기';
+      tabWait.style.background = wOn ? '#2563eb' : '#fff';
+      tabWait.style.borderColor = wOn ? '#2563eb' : '#dbe3ef';
+      tabWait.style.color = wOn ? '#fff' : '#334155';
+    }
+    if(tabIns){
+      var iOn = activeCat === '보험';
+      tabIns.style.background = iOn ? '#2563eb' : '#fff';
+      tabIns.style.borderColor = iOn ? '#2563eb' : '#dbe3ef';
+      tabIns.style.color = iOn ? '#fff' : '#334155';
+    }
+  }
+  if(tabWait) tabWait.addEventListener('click', function(){ activeCat = '입금대기'; render(); });
+  if(tabIns) tabIns.addEventListener('click', function(){ activeCat = '보험'; render(); });
 
   function load(){
     var arr = [];
@@ -4433,12 +4456,18 @@
   window.__renderIns = render;
   function render(){
     renderInsMBar();
+    updateCatTabs();
     var raw = load();
     // 미수금(위) → 입금완료(아래) 정렬
     var allUnpaid = raw.filter(function(it){ return !it.paidAt; });
     var unpaid = allUnpaid.filter(function(it){ return !insMonthFilter || (it.date || '').slice(0, 7) === insMonthFilter; });
     var paid = raw.filter(function(it){ return !!it.paidAt && (!insMonthFilter || (it.date || '').slice(0, 7) === insMonthFilter); });
-    var arr = unpaid.concat(paid);
+    var waitUnpaidCnt = unpaid.filter(function(it){ return it.kind !== '보험'; }).length;
+    var insUnpaidCnt = unpaid.filter(function(it){ return it.kind === '보험'; }).length;
+    if(cntWait) cntWait.textContent = String(waitUnpaidCnt);
+    if(cntIns) cntIns.textContent = String(insUnpaidCnt);
+    var catFilter = function(it){ return activeCat === '보험' ? it.kind === '보험' : it.kind !== '보험'; };
+    var arr = unpaid.filter(catFilter).concat(paid.filter(catFilter));
 
     if(badge){
       badge.textContent = String(allUnpaid.length);
@@ -4459,7 +4488,7 @@
     if(!arr.length){
       var em = document.createElement('div');
       em.className = 'ins-empty';
-      em.textContent = '들어올 보험·외상 미수금이 없습니다.';
+      em.textContent = activeCat === '보험' ? '보험 내역이 없습니다.' : '입금대기 내역이 없습니다.';
       listEl.appendChild(em);
       return;
     }
@@ -4747,53 +4776,47 @@
           localStorage.setItem('pocheon_ledger_pending_v1', JSON.stringify(curPend));
           changed = true;
         }
-        // Also restore insurance/credit items into pocheon_admin_receivables_v1 if missing, and clean non-ins items
+        // Restore all pending items into pocheon_admin_receivables_v1 (보험 vs 입금대기)
         try{
           var curRecs = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
           if(!Array.isArray(curRecs)) curRecs = [];
           var pendById = {};
           curPend.forEach(function(it){ if(it && it.id) pendById[it.id] = it; });
           var recAdded = false;
-          var filteredRecs = curRecs.filter(function(r){
-            if(!r || !r.id) return false;
+          curRecs.forEach(function(r){
+            if(!r || !r.id) return;
             var pit = pendById[r.id];
             if(pit){
               var pStr = String(pit.pay || '') + ' ' + (Array.isArray(pit.payTags) ? pit.payTags.join(' ') : '');
-              if(pStr.indexOf('보험') < 0 && pStr.indexOf('외상') < 0){
+              var wantKind = pStr.indexOf('보험') >= 0 ? '보험' : '입금대기';
+              if(r.kind !== wantKind){ r.kind = wantKind; recAdded = true; }
+              if(wantKind === '입금대기' && (!r.amount || r.amount === 0) && Number(pit.total || 0) > 0){
+                r.amount = Number(pit.total || 0);
                 recAdded = true;
-                return false;
               }
             }
-            if(!r.type && r.pay){ r.type = r.pay; recAdded = true; }
-            return true;
           });
-          curRecs = filteredRecs;
           var recMap = {};
           curRecs.forEach(function(r){ if(r && r.id) recMap[r.id] = true; });
           curPend.forEach(function(it){
             if(!it || !it.id || recMap[it.id] || delSet[it.id]) return;
             var payStr = String(it.pay || '') + ' ' + (Array.isArray(it.payTags) ? it.payTags.join(' ') : '');
-            if(payStr.indexOf('보험') >= 0 || payStr.indexOf('외상') >= 0){
-              var pType = payStr.indexOf('보험') >= 0 ? '보험' : '외상';
-              curRecs.push({
-                id: it.id,
-                type: pType,
-                date: it.date || '',
-                car: it.car || '',
-                work: it.work || '',
-                pay: pType,
-                total: Number(it.total || 0),
-                glass: Number(it.glass || 0),
-                tint: Number(it.tint || 0),
-                trip: Number(it.trip || 0),
-                deductible: 0,
-                expected: Number(it.total || 0),
-                status: '미수',
-                createdAt: it.createdAt || new Date().toISOString()
-              });
-              recMap[it.id] = true;
-              recAdded = true;
-            }
+            var pKind = payStr.indexOf('보험') >= 0 ? '보험' : '입금대기';
+            curRecs.push({
+              id: it.id,
+              kind: pKind,
+              pays: Array.isArray(it.payTags) ? it.payTags : [it.pay || ''],
+              date: it.date || '',
+              car: it.car || '',
+              work: it.work || '',
+              glass: Number(it.glass || 0),
+              tint: Number(it.tint || 0),
+              trip: Number(it.trip || 0),
+              amount: Number(it.total || 0),
+              createdAt: it.createdAt || new Date().toISOString()
+            });
+            recMap[it.id] = true;
+            recAdded = true;
           });
           if(recAdded){
             localStorage.setItem('pocheon_admin_receivables_v1', JSON.stringify(curRecs));
