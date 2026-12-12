@@ -4569,12 +4569,15 @@
       acts.className = 'ins-acts';
       var delBtn = document.createElement('button');
       delBtn.type = 'button'; delBtn.className = 'ins-del'; delBtn.textContent = '삭제';
+      delBtn.style.cssText = 'min-height:38px;padding:8px 12px;touch-action:manipulation';
       delBtn.addEventListener('click', function(){
-        var cur = load(); cur.splice(idx, 1); save(cur); render();
+        var cur = load().filter(function(x){ return x && x.id !== it.id; });
+        save(cur); render();
       });
       acts.appendChild(delBtn);
       var editBtn = document.createElement('button');
       editBtn.type = 'button'; editBtn.className = 'ins-edit'; editBtn.textContent = '수정';
+      editBtn.style.cssText = 'min-height:38px;padding:8px 12px;touch-action:manipulation';
       editBtn.addEventListener('click', function(){
         modal.hidden = true;
         if(typeof window.__editReceivable === 'function') window.__editReceivable(it);
@@ -4583,18 +4586,20 @@
       if(isPaid){
         var undoBtn = document.createElement('button');
         undoBtn.type = 'button'; undoBtn.className = 'ins-undo'; undoBtn.textContent = '되돌리기';
+        undoBtn.style.cssText = 'min-height:38px;padding:8px 14px;touch-action:manipulation';
         undoBtn.addEventListener('click', function(){
           var cur = load();
-          if(cur[idx]) delete cur[idx].paidAt;
+          cur.forEach(function(x){ if(x && x.id === it.id) delete x.paidAt; });
           save(cur); render();
         });
         acts.appendChild(undoBtn);
       }else{
         var doneBtn = document.createElement('button');
         doneBtn.type = 'button'; doneBtn.className = 'ins-done'; doneBtn.textContent = '입금완료';
+        doneBtn.style.cssText = 'min-height:38px;padding:8px 14px;touch-action:manipulation';
         doneBtn.addEventListener('click', function(){
           var cur = load();
-          if(cur[idx]) cur[idx].paidAt = Date.now();
+          cur.forEach(function(x){ if(x && x.id === it.id) x.paidAt = Date.now(); });
           save(cur); render();
         });
         acts.appendChild(doneBtn);
