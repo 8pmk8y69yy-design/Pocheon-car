@@ -856,7 +856,7 @@
   .lg-page-head{background:linear-gradient(160deg,#0f2c4c 0%,#173c64 62%,#1b4573 100%);padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-radius:0 0 22px 22px;box-shadow:0 6px 18px rgba(15,44,76,.18)}
   .lg-page-head-in{max-width:440px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
   .lg-page-body{max-width:440px;margin:0 auto;padding:14px 14px 36px}
-  .lg-logo-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:11px;padding:6px 4px;background:#fff;border:1px solid #e4ecf5;border-radius:16px;box-shadow:0 2px 10px rgba(15,44,76,.04)}
+  .lg-logo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:11px;padding:6px 4px;background:#fff;border:1px solid #e4ecf5;border-radius:16px;box-shadow:0 2px 10px rgba(15,44,76,.04)}
   .lg-logo-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px;border-radius:11px;border:0;background:transparent;color:#0f2c4c;cursor:pointer;font-family:inherit}
   .lg-logo-btn:active{transform:scale(.94);background:#f3f8ff}
   .lg-logo-ico{width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 8px rgba(15,44,76,.14)}
@@ -1218,15 +1218,10 @@
           <span class="lg-logo-ico c-mint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg></span>
           <span class="lg-logo-lbl">견적안내</span>
         </button>
-        <button type="button" class="lg-logo-btn" id="ins-open" aria-label="보험·외상 미수금 열기">
+        <button type="button" class="lg-logo-btn" id="ins-open" aria-label="입금확인 열기">
           <span class="lg-logo-cnt" id="ins-badge" hidden>0</span>
           <span class="lg-logo-ico c-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span>
-          <span class="lg-logo-lbl">보험</span>
-        </button>
-        <button type="button" class="lg-logo-btn" id="lg-open-pend">
-          <span class="lg-logo-cnt" id="lg-pend-cnt">0</span>
-          <span class="lg-logo-ico c-org"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span>
-          <span class="lg-logo-lbl">거래처</span>
+          <span class="lg-logo-lbl">입금확인</span>
         </button>
         <button type="button" class="lg-logo-btn" id="lg-open-month">
           <span class="lg-logo-ico c-pur"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span>
@@ -1441,32 +1436,6 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
           <span>견적 안내 문구 복사하기</span>
         </button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="ins-modal lg-submodal" id="lg-pend-modal" hidden role="dialog" aria-modal="true" aria-label="거래처별 내역">
-  <div class="ins-m-head">
-    <div>
-      <h2>🏭 거래처</h2>
-      <div class="ins-m-sub">거래처 이름을 적어 저장하면 로고가 자동으로 생겨요</div>
-    </div>
-    <button type="button" class="ins-m-close" data-lg-subclose="lg-pend-modal">닫기</button>
-  </div>
-  <div class="ins-m-body">
-    <div class="lg-mbar" id="lg-ws-mbar"></div>
-    <div class="lg-subcard" style="margin-top:0">
-      <div class="lg-sum" id="lg-ws-sum-card" hidden style="margin-bottom:10px">
-        <div>
-          <div class="lg-sum-l" id="lg-ws-sum-lbl">등록 거래처</div>
-          <div class="lg-sum-v" id="lg-ws-sum-val">0원</div>
-        </div>
-        <div class="lg-sum-r" id="lg-ws-sum-sub">0곳 · 0건</div>
-      </div>
-      <div class="lg-ws-logos" id="lg-ws-logos"></div>
-      <div class="lg-month-body is-open" id="lg-pend-body">
-        <div id="lg-pend-list"><div class="lg-empty">아직 거래처로 저장된 내역이 없어요.</div></div>
       </div>
     </div>
   </div>
@@ -2971,7 +2940,6 @@
   }
   bindSubModal('lg-open-out', 'lg-out-modal');
   bindSubModal('lg-open-quote', 'lg-quote-modal');
-  bindSubModal('lg-open-pend', 'lg-pend-modal');
   bindSubModal('lg-open-month', 'lg-month-modal');
   document.querySelectorAll('[data-lg-subclose]').forEach(function(btn){
     btn.addEventListener('click', function(){
@@ -4297,12 +4265,12 @@
 })();
 </script>
 
-<!-- ===== 보험·외상 미수금 모달 ===== -->
-<div class="ins-modal" id="ins-modal" hidden role="dialog" aria-modal="true" aria-label="보험·외상 미수금">
+<!-- ===== 입금확인 모달 ===== -->
+<div class="ins-modal" id="ins-modal" hidden role="dialog" aria-modal="true" aria-label="입금확인">
   <div class="ins-m-head">
     <div>
-      <h2>⏳ 입금대기 · 🛡️ 보험</h2>
-      <div class="ins-m-sub">실제 입금 확인 후 완료를 누르세요</div>
+      <h2>💰 입금확인</h2>
+      <div class="ins-m-sub">입금대기 · 보험 · 거래처 내역을 확인하세요</div>
     </div>
     <button type="button" class="ins-m-close" id="ins-close">닫기</button>
   </div>
@@ -4350,11 +4318,28 @@
         <div>보험 <b id="ins-sum-ins">0원</b></div>
       </div>
     </div>
-    <div id="ins-cat-tabs" style="display:flex;gap:8px;margin-bottom:10px">
-      <button type="button" id="ins-tab-wait" style="flex:1;padding:9px 10px;border-radius:10px;border:1.5px solid #2563eb;background:#2563eb;color:#fff;font-weight:700;font-size:13px;cursor:pointer">⏳ 입금대기 (<span id="ins-cnt-wait">0</span>)</button>
-      <button type="button" id="ins-tab-ins" style="flex:1;padding:9px 10px;border-radius:10px;border:1.5px solid #dbe3ef;background:#fff;color:#334155;font-weight:700;font-size:13px;cursor:pointer">🛡️ 보험 (<span id="ins-cnt-ins">0</span>)</button>
+    <div id="ins-cat-tabs" style="display:flex;gap:6px;margin-bottom:10px">
+      <button type="button" id="ins-tab-wait" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #2563eb;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer">⏳ 입금대기 (<span id="ins-cnt-wait">0</span>)</button>
+      <button type="button" id="ins-tab-ins" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #dbe3ef;background:#fff;color:#334155;font-weight:700;font-size:12px;cursor:pointer">🛡️ 보험 (<span id="ins-cnt-ins">0</span>)</button>
+      <button type="button" id="ins-tab-ws" style="flex:1;padding:9px 6px;border-radius:10px;border:1.5px solid #dbe3ef;background:#fff;color:#334155;font-weight:700;font-size:12px;cursor:pointer">🏭 거래처 (<span id="lg-pend-cnt">0</span>)</button>
     </div>
     <div id="ins-list" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="ins-ws-pane" hidden>
+      <div class="lg-mbar" id="lg-ws-mbar"></div>
+      <div class="lg-subcard" style="margin-top:0">
+        <div class="lg-sum" id="lg-ws-sum-card" hidden style="margin-bottom:10px">
+          <div>
+            <div class="lg-sum-l" id="lg-ws-sum-lbl">등록 거래처</div>
+            <div class="lg-sum-v" id="lg-ws-sum-val">0원</div>
+          </div>
+          <div class="lg-sum-r" id="lg-ws-sum-sub">0곳 · 0건</div>
+        </div>
+        <div class="lg-ws-logos" id="lg-ws-logos"></div>
+        <div class="lg-month-body is-open" id="lg-pend-body">
+          <div id="lg-pend-list"><div class="lg-empty">아직 거래처로 저장된 내역이 없어요.</div></div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -4374,26 +4359,43 @@
   var sumCr = document.getElementById('ins-sum-cr');
   var tabWait = document.getElementById('ins-tab-wait');
   var tabIns = document.getElementById('ins-tab-ins');
+  var tabWs = document.getElementById('ins-tab-ws');
+  var wsPane = document.getElementById('ins-ws-pane');
   var cntWait = document.getElementById('ins-cnt-wait');
   var cntIns = document.getElementById('ins-cnt-ins');
   var activeCat = '입금대기';
   if(!openBtn || !modal || !listEl) return;
   function updateCatTabs(){
+    var wOn = activeCat === '입금대기';
+    var iOn = activeCat === '보험';
+    var wsOn = activeCat === '거래처';
     if(tabWait){
-      var wOn = activeCat === '입금대기';
       tabWait.style.background = wOn ? '#2563eb' : '#fff';
       tabWait.style.borderColor = wOn ? '#2563eb' : '#dbe3ef';
       tabWait.style.color = wOn ? '#fff' : '#334155';
     }
     if(tabIns){
-      var iOn = activeCat === '보험';
       tabIns.style.background = iOn ? '#2563eb' : '#fff';
       tabIns.style.borderColor = iOn ? '#2563eb' : '#dbe3ef';
       tabIns.style.color = iOn ? '#fff' : '#334155';
     }
+    if(tabWs){
+      tabWs.style.background = wsOn ? '#d97706' : '#fff';
+      tabWs.style.borderColor = wsOn ? '#d97706' : '#dbe3ef';
+      tabWs.style.color = wsOn ? '#fff' : '#334155';
+    }
+    var insMbar = document.getElementById('lg-ins-mbar');
+    var insSum = modal.querySelector('.ins-sum-card');
+    var loanCard = document.getElementById('loan-card');
+    if(insMbar) insMbar.hidden = wsOn;
+    if(insSum) insSum.hidden = wsOn;
+    if(loanCard) loanCard.hidden = wsOn;
+    listEl.hidden = wsOn;
+    if(wsPane) wsPane.hidden = !wsOn;
   }
   if(tabWait) tabWait.addEventListener('click', function(){ activeCat = '입금대기'; render(); });
   if(tabIns) tabIns.addEventListener('click', function(){ activeCat = '보험'; render(); });
+  if(tabWs) tabWs.addEventListener('click', function(){ activeCat = '거래처'; updateCatTabs(); });
 
   function load(){
     var arr = [];
