@@ -3507,6 +3507,7 @@
         window.__removeReceivable(editingRecId);
       }
 
+      var wasEditing = !!editingRecId;
       var wsNameClear = document.getElementById('lg-ws-name'); if(wsNameClear) wsNameClear.value = '';
       carEl.value = '';
       workEl.value = '';
@@ -3514,18 +3515,26 @@
       tintEl.value = '';
       if(tripEl) tripEl.value = '';
       vatOn = false;
+      selectedPay = '카드';
+      paysWrap.querySelectorAll('.lg-pay').forEach(function(b){
+        b.classList.toggle('is-on', b.getAttribute('data-pay') === '카드');
+      });
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
       resetFrontOpts();
       resetRearOpts();
       resetSideMenus();
+      if(typeof toggleSubBoxes === 'function') toggleSubBoxes();
       updateTotal();
       renderAll();
 
       editingRecId = null;
       if(saveBtn) saveBtn.textContent = '구글 시트에 저장하기';
       msgEl.style.color = '#1f9d63';
-      msgEl.textContent = '저장 완료! 견적 문자는 메모장 밑에서 바로 보낼 수 있어요.';
+      msgEl.textContent = wasEditing ? '수정 저장 완료!' : '저장 완료!';
       saveBtn.disabled = false;
+      if(lgModal) lgModal.scrollTop = 0;
+      window.scrollTo(0, 0);
+      if(typeof showToast === 'function') showToast(wasEditing ? '수정 저장 완료!' : '저장 완료!');
       setTimeout(function(){ if(msgEl.textContent.indexOf('저장 완료') >= 0) msgEl.textContent = ''; }, 4000);
     }).catch(function(){
       msgEl.style.color = '#d93025';
