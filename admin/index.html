@@ -1332,7 +1332,7 @@
           </div>
         </div>
         <div class="lg-tot">
-          <span id="lg-total-label">합계 (유리 + 썬팅 + 출장)</span>
+          <span id="lg-total-label">합계 (부가세 10% 포함)</span>
           <strong id="lg-total">0원</strong>
         </div>
         <div class="lg-field">
@@ -1343,7 +1343,7 @@
             <button type="button" class="lg-pay" data-pay="현금">💵 현금</button>
             <button type="button" class="lg-pay" data-pay="보험">🛡️ 보험</button>
             <button type="button" class="lg-pay" data-pay="외상">📝 외상</button>
-            <button type="button" class="lg-vat-btn" id="lg-vat-btn" aria-pressed="false">+ 부가세10%</button>
+            <button type="button" class="lg-vat-btn is-on" id="lg-vat-btn" aria-pressed="true">+ 부가세10%</button>
           </div>
           <div class="lg-subbox" id="lg-ws-box" hidden style="margin-bottom:8px">
             <div class="lg-sub-ttl">🏭 거래처 이름 (보험 미체크 시 거래처 소개 손님)</div>
@@ -2387,7 +2387,7 @@
   function hasPay(name){
     return getSelectedPays().indexOf(name) >= 0;
   }
-  var vatOn = false;
+  var vatOn = true;
   var LS_DEL_KEY = 'pc_ledger_deleted_v1';
   var closedState = { month: curYM, lastClosedAt: '', closedItems: [], pendingItems: [] };
 
@@ -2899,6 +2899,15 @@
     btn.classList.toggle('is-on', !wasOn);
     var curPays = getSelectedPays();
     selectedPay = curPays[0] || '카드';
+    if(!wasOn && (pVal === '카드' || pVal === '보험')){
+      vatOn = true;
+      if(vatBtn){ vatBtn.classList.add('is-on'); vatBtn.setAttribute('aria-pressed', 'true'); }
+      updateTotal();
+    } else if(wasOn && (pVal === '카드' || pVal === '보험') && !hasPay('카드') && !hasPay('보험')){
+      vatOn = false;
+      if(vatBtn){ vatBtn.classList.remove('is-on'); vatBtn.setAttribute('aria-pressed', 'false'); }
+      updateTotal();
+    }
     toggleSubBoxes();
   });
 
@@ -2940,8 +2949,8 @@
       glassEl.value = '';
       tintEl.value = '';
       if(tripEl) tripEl.value = '';
-      vatOn = false;
-      if(vatBtn){ vatBtn.classList.remove('is-on'); vatBtn.setAttribute('aria-pressed', 'false'); }
+      vatOn = true;
+      if(vatBtn){ vatBtn.classList.add('is-on'); vatBtn.setAttribute('aria-pressed', 'true'); }
       selectedPay = '카드';
       paysWrap.querySelectorAll('.lg-pay').forEach(function(b){
         b.classList.toggle('is-on', b.getAttribute('data-pay') === '카드');
@@ -3527,8 +3536,8 @@
       glassEl.value = '';
       tintEl.value = '';
       if(tripEl) tripEl.value = '';
-      vatOn = false;
-      if(vatBtn){ vatBtn.classList.remove('is-on'); vatBtn.setAttribute('aria-pressed', 'false'); }
+      vatOn = hasPay('카드') || hasPay('보험');
+      if(vatBtn){ vatBtn.classList.toggle('is-on', vatOn); vatBtn.setAttribute('aria-pressed', vatOn ? 'true' : 'false'); }
       chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
       resetFrontOpts();
       resetRearOpts();
