@@ -4405,11 +4405,21 @@
       if(!it.paidAt) return true;
       return (now - Number(it.paidAt)) < TWO_DAYS_MS;
     });
-    if(filtered.length !== arr.length) save(filtered);
+    if(filtered.length !== arr.length) save(filtered, true);
     return filtered;
   }
-  function save(arr){
-    try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){}
+  function save(arr, skipSync){
+    try{
+      localStorage.setItem(KEY, JSON.stringify(arr));
+      if(!skipSync){
+        localStorage.setItem('pc_rec_ts_v1', String(Date.now()));
+        var fd = new FormData();
+        fd.append('entry.870925923', '추가');
+        fd.append('entry.956834861', 'rec_backup_v1');
+        fd.append('entry.639609122', JSON.stringify(arr));
+        fetch('https://docs.google.com/forms/d/e/1FAIpQLSfh402_F9blK1B7JtRe81zPSYbuaI-nN2ANp9fI2T7n7TCO3w/formResponse', {method:'POST', mode:'no-cors', body:fd}).catch(function(){});
+      }
+    }catch(e){}
   }
   function daysDiff(dtStr){
     if(!dtStr) return 0;
@@ -4844,6 +4854,27 @@
             if(typeof window.__renderIns === 'function') window.__renderIns();
             changed = true;
           }
+          if(Array.isArray(st.receivables) && st.receivables.length){
+            var localRecTs = Number(localStorage.getItem('pc_rec_ts_v1') || '0');
+            var srvRecTs = Number(st.receivablesUpdatedAt || 0);
+            var curR = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
+            if(!Array.isArray(curR) || !curR.length || srvRecTs > localRecTs){
+              localStorage.setItem('pocheon_admin_receivables_v1', JSON.stringify(st.receivables));
+              localStorage.setItem('pc_rec_ts_v1', String(srvRecTs || Date.now()));
+              if(typeof window.__renderIns === 'function') window.__renderIns();
+              changed = true;
+            }
+          }
+          if(Array.isArray(st.loans) && st.loans.length){
+            var localLoanTs = Number(localStorage.getItem('pc_loans_ts_v1') || '0');
+            var srvLoanTs = Number(st.loansUpdatedAt || 0);
+            var curL = JSON.parse(localStorage.getItem('pocheon_admin_loans_v1') || '[]');
+            if(!Array.isArray(curL) || !curL.length || srvLoanTs > localLoanTs){
+              localStorage.setItem('pocheon_admin_loans_v1', JSON.stringify(st.loans));
+              localStorage.setItem('pc_loans_ts_v1', String(srvLoanTs || Date.now()));
+              if(typeof window.__renderLoans === 'function') window.__renderLoans();
+            }
+          }
         }catch(e){}
       }
     }catch(e){}
@@ -5028,7 +5059,15 @@
     catch(e){ return []; }
   }
   function save(arr){
-    try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){}
+    try{
+      localStorage.setItem(KEY, JSON.stringify(arr));
+      localStorage.setItem('pc_loans_ts_v1', String(Date.now()));
+      var fd = new FormData();
+      fd.append('entry.870925923', '추가');
+      fd.append('entry.956834861', 'loans_backup_v1');
+      fd.append('entry.639609122', JSON.stringify(arr));
+      fetch(FORM_URL, {method:'POST', mode:'no-cors', body:fd}).catch(function(){});
+    }catch(e){}
   }
   function parseAmt(str){
     var s = String(str || '').replace(/,/g,'').replace(/\s+/g,'');
