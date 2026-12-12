@@ -874,6 +874,8 @@
   .lg-st-badge.done{background:#e3f5ec;color:#177e4e}
   .lg-st-badge.wait{background:#fff4db;color:#9a6700}
   .lg-edit{border:1px solid #cfe0f3;background:#eef5fc;color:#1b6ec2;border-radius:6px;padding:2px 6px;font-size:10.5px;font-weight:700;cursor:pointer;margin-left:5px}
+  .lg-paydone{border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:700;cursor:pointer;margin-left:4px}
+  .lg-paydone.is-paid{border-color:#cbd5e1;background:#f1f5f9;color:#475569}
   .lg-ws-logos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px;padding:6px 4px;background:#f7fafe;border:1px solid #e1ebf5;border-radius:14px}
   .lg-ws-logo{position:relative;border:1px solid transparent;background:transparent;border-radius:11px;padding:6px 2px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .15s}
   .lg-ws-logo.is-on{border-color:#1b6ec2;background:#eef5fc}
@@ -3073,7 +3075,16 @@
     };
   }
 
-  function buildItemRowHtml(it){
+  function isRecPaid(id){
+    if(!id) return false;
+    try{
+      var recs = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
+      var m = recs.filter(function(r){ return r && r.id === id; })[0];
+      return !!(m && m.paidAt);
+    }catch(e){ return false; }
+  }
+
+  function buildItemRowHtml(it, withPayBtn){
     var sub = esc(it.date);
     if(it.glass || it.tint || it.trip){
       var parts = [];
@@ -3082,15 +3093,26 @@
       if(it.trip) parts.push('출장 ' + Number(it.trip).toLocaleString('ko-KR'));
       sub += ' · ' + parts.join(' + ');
     }
-    var badge = it._closed
-      ? '<span class="lg-st-badge done">마감</span>'
-      : '<span class="lg-st-badge wait">대기</span>';
-    return '<div class="lg-item">'
+    var paid = withPayBtn && isRecPaid(it.id);
+    var badge = paid
+      ? '<span class="lg-st-badge done">입금완료</span>'
+      : (it._closed ? '<span class="lg-st-badge done">마감</span>' : '<span class="lg-st-badge wait">대기</span>');
+    var btns = '';
+    if(it.id){
+      if(withPayBtn){
+        btns = '<button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>'
+          + '<button type="button" class="lg-edit" data-id="' + esc(it.id) + '" title="수정">수정</button>'
+          + '<button type="button" class="lg-paydone' + (paid ? ' is-paid' : '') + '" data-id="' + esc(it.id) + '">' + (paid ? '되돌리기' : '입금완료') + '</button>';
+      } else {
+        btns = '<button type="button" class="lg-edit" data-id="' + esc(it.id) + '" title="수정">수정</button>'
+          + '<button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>';
+      }
+    }
+    return '<div class="lg-item"' + (paid ? ' style="opacity:.68"' : '') + '>'
       + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(String(it.work || '').replace(/공업사/g, '거래처')) + badge + '</div>'
       + '<div class="lg-isub">' + sub + '</div></div>'
-      + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total)
-      + (it.id ? '<button type="button" class="lg-edit" data-id="' + esc(it.id) + '" title="수정">수정</button><button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>' : '') + '</div>'
-      + '<div class="lg-ipay">' + esc(it.pay) + '</div></div></div>';
+      + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total) + '</div>'
+      + '<div class="lg-ipay">' + esc(it.pay) + (btns ? ' ' + btns : '') + '</div></div></div>';
   }
 
   function renderAll(){
@@ -3210,6 +3232,8 @@
       }
       var showWsItems = activeWsFilter ? wsMap[activeWsFilter].items : allWsItems;
       showWsItems = showWsItems.slice().sort(function(a, b){
+        var pa = isRecPaid(a.id) ? 1 : 0, pb = isRecPaid(b.id) ? 1 : 0;
+        if(pa !== pb) return pa - pb;
         return (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '');
       });
       if(wsSumCard) wsSumCard.hidden = !activeWsFilter;
@@ -3218,7 +3242,7 @@
         if(wsSumVal) wsSumVal.textContent = fmt(wsMap[activeWsFilter].sum);
         if(wsSumSub) wsSumSub.textContent = showWsItems.length + '건';
       }
-      pendListEl.innerHTML = showWsItems.map(buildItemRowHtml).join('');
+      pendListEl.innerHTML = showWsItems.map(function(it){ return buildItemRowHtml(it, true); }).join('');
     }
 
     // 2) 월별 내역 (합계 + 수정/삭제 가능한 전체 내역)
@@ -3331,6 +3355,52 @@
   }
 
   function handleLedgerRowAction(e){
+    var payBtn = e.target.closest('.lg-paydone');
+    if(payBtn){
+      var pid = payBtn.getAttribute('data-id');
+      if(!pid) return;
+      try{
+        var recsP = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
+        if(!Array.isArray(recsP)) recsP = [];
+        var idxP = -1;
+        for(var k = 0; k < recsP.length; k++){
+          if(recsP[k] && recsP[k].id === pid){ idxP = k; break; }
+        }
+        if(idxP >= 0){
+          if(recsP[idxP].paidAt) delete recsP[idxP].paidAt;
+          else recsP[idxP].paidAt = Date.now();
+        } else {
+          var pendAll = loadPending().concat(Array.isArray(closedState.pendingItems) ? closedState.pendingItems : []);
+          var found = pendAll.filter(function(x){ return x && x.id === pid; })[0];
+          if(found){
+            var pStr = String(found.pay || '') + ' ' + (Array.isArray(found.payTags) ? found.payTags.join(' ') : '');
+            recsP.unshift({
+              id: found.id,
+              kind: pStr.indexOf('보험') >= 0 ? '보험' : '입금대기',
+              date: found.date,
+              car: found.car,
+              work: found.work,
+              glass: Number(found.glass || 0),
+              tint: Number(found.tint || 0),
+              trip: Number(found.trip || 0),
+              amount: Number(found.total || 0),
+              pays: Array.isArray(found.payTags) && found.payTags.length ? found.payTags : [found.pay || ''],
+              paidAt: Date.now()
+            });
+          }
+        }
+        localStorage.setItem('pocheon_admin_receivables_v1', JSON.stringify(recsP));
+        localStorage.setItem('pc_rec_ts_v1', String(Date.now()));
+        var rfd = new FormData();
+        rfd.append('entry.870925923', '추가');
+        rfd.append('entry.956834861', 'rec_backup_v1');
+        rfd.append('entry.639609122', JSON.stringify(recsP));
+        fetch('https://docs.google.com/forms/d/e/1FAIpQLSfh402_F9blK1B7JtRe81zPSYbuaI-nN2ANp9fI2T7n7TCO3w/formResponse', {method:'POST', mode:'no-cors', body:rfd}).catch(function(){});
+      }catch(ex){}
+      if(typeof window.__renderIns === 'function') window.__renderIns();
+      renderAll();
+      return;
+    }
     var ed = e.target.closest('.lg-edit');
     if(ed){
       var eid = ed.getAttribute('data-id');
@@ -3345,8 +3415,8 @@
         recIt = recs.filter(function(r){ return r && r.id === eid; })[0] || null;
       }catch(ex){}
       var merged = Object.assign({}, baseIt, recIt || {});
-      var pm = document.getElementById('lg-pend-modal');
-      if(pm) pm.hidden = true;
+      var im = document.getElementById('ins-modal');
+      if(im) im.hidden = true;
       var mm = document.getElementById('lg-month-modal');
       if(mm) mm.hidden = true;
       if(typeof window.__editReceivable === 'function') window.__editReceivable(merged);
@@ -3364,6 +3434,22 @@
       delIds.push(id);
       saveDeleted(delIds);
     }
+    try{
+      var recsD = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
+      if(Array.isArray(recsD)){
+        var nextRecsD = recsD.filter(function(r){ return r && r.id !== id; });
+        if(nextRecsD.length !== recsD.length){
+          localStorage.setItem('pocheon_admin_receivables_v1', JSON.stringify(nextRecsD));
+          localStorage.setItem('pc_rec_ts_v1', String(Date.now()));
+          var dfd2 = new FormData();
+          dfd2.append('entry.870925923', '추가');
+          dfd2.append('entry.956834861', 'rec_backup_v1');
+          dfd2.append('entry.639609122', JSON.stringify(nextRecsD));
+          fetch('https://docs.google.com/forms/d/e/1FAIpQLSfh402_F9blK1B7JtRe81zPSYbuaI-nN2ANp9fI2T7n7TCO3w/formResponse', {method:'POST', mode:'no-cors', body:dfd2}).catch(function(){});
+        }
+      }
+    }catch(ex){}
+    if(typeof window.__renderIns === 'function') window.__renderIns();
     renderAll();
 
     var dfd = new FormData();
