@@ -4702,6 +4702,12 @@
         var curMap = {};
         curPend.forEach(function(it){ if(it && it.id) curMap[it.id] = true; });
         var added = false;
+        curPend.forEach(function(it){
+          if(it && typeof it.work === 'string'){
+            var cw = it.work.replace(/(\([^()]+\))\1+/g, '$1');
+            if(cw !== it.work){ it.work = cw; added = true; }
+          }
+        });
         serverPend.forEach(function(it){
           if(!it || !it.id || delSet[it.id] || curMap[it.id]) return;
           curPend.push(it);
