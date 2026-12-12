@@ -4497,8 +4497,15 @@
       var card = document.createElement('div');
       card.className = 'ins-item' + (isPaid ? ' is-paid' : '');
 
+      var rawWork = String(it.work || '');
+      var wsM = rawWork.match(/(?:거래처|공업사)\(([^)]+)\)/);
+      var wsLabel = (it.workshop && String(it.workshop).trim()) || (wsM ? wsM[1].trim() : '');
+      var cleanWork = rawWork.replace(/\s*\+\s*(?:거래처|공업사)\([^)]*\)/g, '').replace(/(?:거래처|공업사)\([^)]*\)\s*\+?\s*/g, '').trim();
+
       var top = document.createElement('div');
       top.className = 'ins-it-top';
+      var topL = document.createElement('div');
+      topL.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap';
       var tag = document.createElement('span');
       if(isPaid){
         tag.className = 'ins-tag is-paid';
@@ -4508,14 +4515,22 @@
         var dDay = daysDiff(it.date);
         tag.textContent = it.kind + (it.company ? ' · ' + it.company : '') + ' · D+' + dDay;
       }
+      topL.appendChild(tag);
+      if(wsLabel){
+        var wsTag = document.createElement('span');
+        wsTag.className = 'ins-tag';
+        wsTag.style.cssText = 'background:#eef4ff;color:#1d4ed8;border:1px solid #cfe0ff';
+        wsTag.textContent = wsLabel;
+        topL.appendChild(wsTag);
+      }
       var dt = document.createElement('span');
       dt.className = 'ins-dt';
       dt.textContent = (it.date || '') + ' 시공';
-      top.appendChild(tag); top.appendChild(dt);
+      top.appendChild(topL); top.appendChild(dt);
 
       var car = document.createElement('div');
       car.className = 'ins-car';
-      car.textContent = it.car + (it.carNo ? ' (' + it.carNo + ')' : '') + ' · ' + it.work + (it.name ? ' · ' + it.name : '');
+      car.textContent = it.car + (it.carNo ? ' (' + it.carNo + ')' : '') + (cleanWork ? ' · ' + cleanWork : '') + (it.name ? ' · ' + it.name : '');
 
       var meta = document.createElement('div');
       meta.className = 'ins-meta';
