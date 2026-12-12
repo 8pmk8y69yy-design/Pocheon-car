@@ -4666,12 +4666,12 @@
 (function(){
   if(!window.fetch) return;
   function tsFromId(id){ var m = String(id || '').match(/^lg_(\d{10,})$/); return m ? Number(m[1]) : 0; }
-  fetch('./ledger-state.json?v=' + Date.now()).then(function(r){ return r.ok ? r.json() : null; }).then(function(st){
-    if(!st || !st.localResetBefore) return;
-    var cut = Date.parse(st.localResetBefore);
-    if(!cut) return;
+  fetch('./ledger-state.json?v=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(st){
+    if(!st) return;
     var changed = false;
+    var cut = st.localResetBefore ? Date.parse(st.localResetBefore) : 0;
     function purge(key, getTs){
+      if(!cut) return;
       var raw;
       try{ raw = JSON.parse(localStorage.getItem(key) || '[]'); }catch(e){ return; }
       if(!Array.isArray(raw) || !raw.length) return;
@@ -4688,6 +4688,32 @@
       return Date.parse((it && it.createdAt) || '') || tsFromId(it && it.id);
     });
     purge('pc_ledger_deleted_v1', function(it){ return typeof it === 'string' ? tsFromId(it) : tsFromId(it && it.id); });
+    // Restore missing pendingItems from server backup when localStorage was cleared (e.g., Safari data clear)
+    try{
+      var serverPend = Array.isArray(st.pendingItems) ? st.pendingItems : [];
+      if(serverPend.length){
+        var curPend = JSON.parse(localStorage.getItem('pocheon_ledger_pending_v1') || '[]');
+        if(!Array.isArray(curPend)) curPend = [];
+        var delA = JSON.parse(localStorage.getItem('pc_ledger_deleted_v1') || '[]');
+        var delB = JSON.parse(localStorage.getItem('pocheon_ledger_deleted_v1') || '[]');
+        var delSet = {};
+        if(Array.isArray(delA)) delA.forEach(function(id){ delSet[id] = true; });
+        if(Array.isArray(delB)) delB.forEach(function(id){ delSet[id] = true; });
+        var curMap = {};
+        curPend.forEach(function(it){ if(it && it.id) curMap[it.id] = true; });
+        var added = false;
+        serverPend.forEach(function(it){
+          if(!it || !it.id || delSet[it.id] || curMap[it.id]) return;
+          curPend.push(it);
+          curMap[it.id] = true;
+          added = true;
+        });
+        if(added){
+          localStorage.setItem('pocheon_ledger_pending_v1', JSON.stringify(curPend));
+          changed = true;
+        }
+      }
+    }catch(e){}
     if(changed){
       var done = false;
       try{ done = sessionStorage.getItem('pc_local_purge_reload') === '1'; }catch(e){}
