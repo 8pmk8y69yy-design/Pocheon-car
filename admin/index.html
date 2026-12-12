@@ -3185,7 +3185,7 @@
     });
 
     var sumAll = 0, sumCard = 0, sumBank = 0, sumCash = 0;
-    var sumGlass = 0, sumGlassTint = 0, sumTintBase = 0, sumTintVat = 0, sumIns = 0, sumWsIns = 0, sumWsGlass = 0, sumWsVat = 0;
+    var sumGlassBase = 0, sumGlassTintBase = 0, sumGlassVat = 0, sumTintBase = 0, sumTintVat = 0, sumIns = 0, sumWsIns = 0, sumWsGlass = 0, sumWsVat = 0;
     monthItems.forEach(function(it){
       var amt = Number(it.total) || 0;
       var p = it.pay || '';
@@ -3194,8 +3194,6 @@
       var hasVat = !!it.vat || p.indexOf('부가세') >= 0;
       var gBase = Number(it.glass) || 0;
       var tBase = Number(it.tint) || 0;
-      var gAmt = hasVat ? Math.round(gBase * 1.1) : gBase;
-      var tAmt = hasVat ? Math.round(tBase * 1.1) : tBase;
       sumAll += amt;
       if(p.indexOf('카드') === 0) sumCard += amt;
       else if(p.indexOf('계좌이체') === 0) sumBank += amt;
@@ -3211,8 +3209,12 @@
         sumWsGlass += gBase;
         if(hasVat && gBase > 0) sumWsVat += Math.round(gBase * 0.1);
       } else {
-        sumGlass += gAmt;
-        if(gBase > 0 && tBase > 0) sumGlassTint += tAmt;
+        sumGlassBase += gBase;
+        if(hasVat && gBase > 0) sumGlassVat += Math.round(gBase * 0.1);
+        if(gBase > 0 && tBase > 0){
+          sumGlassTintBase += tBase;
+          if(hasVat) sumGlassVat += Math.round(tBase * 0.1);
+        }
       }
     });
     sumTotalEl.textContent = fmt(sumAll);
@@ -3220,9 +3222,15 @@
 
     var moStatsEl = document.getElementById('lg-mo-stats');
     if(moStatsEl){
-      var glassStat = sumGlassTint > 0
-        ? { k:'glass', lbl:'유리(손님)', lines:[fmt(sumGlass), ('썬팅 ' + fmt(sumGlassTint))], cls:'c-sky', svg:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 9l-3 3m6-3l-5 5"/></svg>' }
-        : { k:'glass', lbl:'유리(손님)', val:sumGlass, cls:'c-sky', svg:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 9l-3 3m6-3l-5 5"/></svg>' };
+      var glassLines = [];
+      if(sumGlassTintBase > 0 || sumGlassVat > 0){
+        glassLines.push('금액 ' + fmt(sumGlassBase));
+        if(sumGlassTintBase > 0) glassLines.push('썬팅 ' + fmt(sumGlassTintBase));
+        if(sumGlassVat > 0) glassLines.push('부가세 ' + fmt(sumGlassVat));
+      }
+      var glassStat = glassLines.length > 0
+        ? { k:'glass', lbl:'유리(손님)', lines:glassLines, cls:'c-sky', svg:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 9l-3 3m6-3l-5 5"/></svg>' }
+        : { k:'glass', lbl:'유리(손님)', val:sumGlassBase, cls:'c-sky', svg:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 9l-3 3m6-3l-5 5"/></svg>' };
       var tintStat = sumTintVat > 0
         ? { k:'tint', lbl:'썬팅', lines:[('금액 ' + fmt(sumTintBase)), ('부가세 ' + fmt(sumTintVat))], cls:'c-mint', svg:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>' }
         : { k:'tint', lbl:'썬팅', val:sumTintBase, cls:'c-mint', svg:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>' };
