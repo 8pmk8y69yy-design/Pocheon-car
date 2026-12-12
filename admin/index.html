@@ -3515,6 +3515,7 @@
   }).catch(function(){
     renderAll();
   });
+  window.__renderAll = renderAll;
 })();
 </script>
 <!-- ===== SALES LEDGER SCRIPT END ===== -->
@@ -4390,12 +4391,17 @@
     if(insMbar) insMbar.hidden = wsOn;
     if(insSum) insSum.hidden = wsOn;
     if(loanCard) loanCard.hidden = wsOn;
+    listEl.style.display = wsOn ? 'none' : 'flex';
     listEl.hidden = wsOn;
     if(wsPane) wsPane.hidden = !wsOn;
   }
   if(tabWait) tabWait.addEventListener('click', function(){ activeCat = '입금대기'; render(); });
   if(tabIns) tabIns.addEventListener('click', function(){ activeCat = '보험'; render(); });
-  if(tabWs) tabWs.addEventListener('click', function(){ activeCat = '거래처'; updateCatTabs(); });
+  if(tabWs) tabWs.addEventListener('click', function(){
+    activeCat = '거래처';
+    if(typeof window.__renderAll === 'function') window.__renderAll();
+    updateCatTabs();
+  });
 
   function load(){
     var arr = [];
@@ -4894,6 +4900,8 @@
         }
       }catch(e){}
     }).catch(function(){});
+    if(typeof window.__renderAll === 'function') window.__renderAll();
+    if(typeof window.__renderIns === 'function') window.__renderIns();
     if(changed){
       var done = false;
       try{ done = sessionStorage.getItem('pc_local_purge_reload') === '1'; }catch(e){}
