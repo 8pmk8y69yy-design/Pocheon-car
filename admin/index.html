@@ -206,6 +206,17 @@
     font-size:10.5px;font-weight:700;line-height:1;padding:4px 6px;cursor:pointer;
   }
   .memo-edit:active{background:#e9eff7;color:#0f2c4c}
+  /* 플레이스 좋은 점 / 부족한 점 2칸 카드 */
+  .pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .pf-box{border-radius:11px;padding:10px 10px 9px;border:1px solid #e3eaf3;background:#f8fafd;min-width:0}
+  .pf-box.good{border-color:rgba(22,163,74,.38);background:rgba(22,163,74,.05)}
+  .pf-box.bad{border-color:rgba(220,38,38,.36);background:rgba(220,38,38,.05)}
+  .pf-hd{font-size:11.5px;font-weight:800;display:flex;align-items:center;gap:4px;margin-bottom:6px}
+  .pf-box.good .pf-hd{color:#15803d}
+  .pf-box.bad .pf-hd{color:#b91c1c}
+  .pf-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+  .pf-list li{font-size:11px;line-height:1.42;color:#27425e;word-break:keep-all}
+  .pf-list li b{color:#0f2c4c;font-weight:800}
   .memo-del{
     flex-shrink:0;border:1px solid #f2c4c4;border-radius:6px;background:#fff5f5;color:#d93838;
     font-size:10.5px;font-weight:700;line-height:1;padding:4px 6px;cursor:pointer;
@@ -1190,6 +1201,36 @@
             <div class="rk-item"><span>포천자동차유리</span><b>6위</b></div>
           </div>
           <div class="rk-note">매일 09:30 자동 갱신</div>
+        </div>
+      </div>
+
+    <div class="trk-card" id="pf-card" style="margin-top:8px">
+        <div class="trk-head">
+          <div class="trk-title">📊 플레이스 · 매출 진단<span class="trk-sum">강점 3 · 보완 3</span></div>
+          <div class="trk-meta">
+            <button type="button" class="trk-fold" data-card-fold="pf-card" aria-expanded="true">▴ 접기</button>
+          </div>
+        </div>
+        <div class="trk-body">
+          <div class="pf-grid">
+            <div class="pf-box good">
+              <div class="pf-hd">▲ 좋은 점</div>
+              <ul class="pf-list">
+                <li>• <b>중장비·화물·굴삭기유리 1위</b> (특화 키워드 강점)</li>
+                <li>• <b>12월 매출 89만 원</b> (승용·중장비·거래처 고른 유입)</li>
+                <li>• <b>계좌이체 67만 · 카드 22만</b> + 톡톡·안심번호 동선 확보</li>
+              </ul>
+            </div>
+            <div class="pf-box bad">
+              <div class="pf-hd">▼ 부족한 점</div>
+              <ul class="pf-list">
+                <li>• <b>'포천 차유리' 6위 · 리뷰 0건</b> (대표 키워드·리뷰 보완)</li>
+                <li>• <b>입금대기·보험 정산</b> 놓치지 않게 입금완료 체크 필요</li>
+                <li>• <b>월 시공 건수·썬팅 동시 시공</b> 비중 확대 필요</li>
+              </ul>
+            </div>
+          </div>
+          <div class="rk-note">플레이스 순위 · 12월 가계부 기준 (2026-12-12)</div>
         </div>
       </div>
 
