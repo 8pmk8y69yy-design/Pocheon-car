@@ -1233,7 +1233,7 @@
         <button type="button" class="lg-logo-btn" id="lg-open-pend">
           <span class="lg-logo-cnt" id="lg-pend-cnt">0</span>
           <span class="lg-logo-ico c-org"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span>
-          <span class="lg-logo-lbl">공업사</span>
+          <span class="lg-logo-lbl">거래처</span>
         </button>
         <button type="button" class="lg-logo-btn" id="lg-open-month">
           <span class="lg-logo-ico c-pur"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span>
@@ -1270,7 +1270,7 @@
             <button type="button" class="lg-chip" data-work="썬팅" id="lg-tint-chip">썬팅</button>
             <button type="button" class="lg-chip" data-work="출장">출장</button>
             <button type="button" class="lg-chip" data-work="탈부착">탈부착</button>
-            <button type="button" class="lg-chip" data-work="공업사" id="lg-ws-chip">공업사</button>
+            <button type="button" class="lg-chip" data-work="거래처" id="lg-ws-chip">거래처</button>
           </div>
           <div class="lg-subchips" id="lg-front-opts">
             <span>전면 옵션(엑셀용):</span>
@@ -1346,9 +1346,9 @@
             <button type="button" class="lg-vat-btn" id="lg-vat-btn" aria-pressed="false">+ 부가세10%</button>
           </div>
           <div class="lg-subbox" id="lg-ws-box" hidden style="margin-bottom:8px">
-            <div class="lg-sub-ttl">🏭 공업사 이름 (보험 미체크 시 공업사 소개 손님)</div>
+            <div class="lg-sub-ttl">🏭 거래처 이름 (보험 미체크 시 거래처 소개 손님)</div>
             <div class="lg-ws-presets" id="lg-ws-presets"></div>
-            <input type="text" class="lg-sub-inp" id="lg-ws-name" placeholder="공업사 이름 입력" autocomplete="off" style="margin-bottom:0">
+            <input type="text" class="lg-sub-inp" id="lg-ws-name" placeholder="거래처 이름 입력" autocomplete="off" style="margin-bottom:0">
           </div>
           <div class="lg-subbox" id="lg-ins-box" hidden>
             <div class="lg-sub-ttl">🛡️ 보험 정보 &amp; 자기부담금 자동 계산 (썬팅 제외)</div>
@@ -1366,7 +1366,7 @@
             <input type="text" class="lg-sub-inp" id="lg-ins-contact" placeholder="담당자 이름 / 전화번호" autocomplete="off">
             <label id="lg-ins-ws-self-wrap" hidden style="display:none;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1b4f8c;margin:4px 0 6px;cursor:pointer">
               <input type="checkbox" id="lg-ins-ws-self" style="width:16px;height:16px;accent-color:#1b6ec2">
-              <span>자기부담금 내가 직접 받음 (체크 안 하면 공업사 수금)</span>
+              <span>자기부담금 내가 직접 받음 (체크 안 하면 거래처 수금)</span>
             </label>
             <div class="lg-ins-calc">
               <div class="lg-ins-row"><span id="lg-ins-self-lbl">자기부담금 (100만↓ 20만 · 초과 20% · 최대 50만)</span><b id="lg-ins-self">0원</b></div>
@@ -1455,11 +1455,11 @@
   </div>
 </div>
 
-<div class="ins-modal lg-submodal" id="lg-pend-modal" hidden role="dialog" aria-modal="true" aria-label="공업사별 내역">
+<div class="ins-modal lg-submodal" id="lg-pend-modal" hidden role="dialog" aria-modal="true" aria-label="거래처별 내역">
   <div class="ins-m-head">
     <div>
-      <h2>🏭 공업사</h2>
-      <div class="ins-m-sub">공업사 이름을 적어 저장하면 로고가 자동으로 생겨요</div>
+      <h2>🏭 거래처</h2>
+      <div class="ins-m-sub">거래처 이름을 적어 저장하면 로고가 자동으로 생겨요</div>
     </div>
     <button type="button" class="ins-m-close" data-lg-subclose="lg-pend-modal">닫기</button>
   </div>
@@ -1468,14 +1468,14 @@
     <div class="lg-subcard" style="margin-top:0">
       <div class="lg-sum" id="lg-ws-sum-card" hidden style="margin-bottom:10px">
         <div>
-          <div class="lg-sum-l" id="lg-ws-sum-lbl">등록 공업사</div>
+          <div class="lg-sum-l" id="lg-ws-sum-lbl">등록 거래처</div>
           <div class="lg-sum-v" id="lg-ws-sum-val">0원</div>
         </div>
         <div class="lg-sum-r" id="lg-ws-sum-sub">0곳 · 0건</div>
       </div>
       <div class="lg-ws-logos" id="lg-ws-logos"></div>
       <div class="lg-month-body is-open" id="lg-pend-body">
-        <div id="lg-pend-list"><div class="lg-empty">아직 공업사로 저장된 내역이 없어요.</div></div>
+        <div id="lg-pend-list"><div class="lg-empty">아직 거래처로 저장된 내역이 없어요.</div></div>
       </div>
     </div>
   </div>
@@ -2854,9 +2854,9 @@
     var elSpot = document.getElementById('lg-ins-spot');
     var elSelfLbl = document.getElementById('lg-ins-self-lbl');
     var elSpotLbl = document.getElementById('lg-ins-spot-lbl');
-    if(elSelfLbl) elSelfLbl.textContent = noSelf ? '자기부담금 (공업사 수금)' : '자기부담금 (100만↓ 20만 · 초과 20% · 최대 50만)';
+    if(elSelfLbl) elSelfLbl.textContent = noSelf ? '자기부담금 (거래처 수금)' : '자기부담금 (100만↓ 20만 · 초과 20% · 최대 50만)';
     if(elSpotLbl) elSpotLbl.textContent = noSelf ? '내 현장 수금 (썬팅 + 출장)' : '현장 수금 (자기부담 + 썬팅 + 출장)';
-    if(elSelf) elSelf.textContent = noSelf ? '0원 (공업사 수금)' : (selfPay.toLocaleString('ko-KR') + '원');
+    if(elSelf) elSelf.textContent = noSelf ? '0원 (거래처 수금)' : (selfPay.toLocaleString('ko-KR') + '원');
     if(elSpot) elSpot.textContent = spot.toLocaleString('ko-KR') + '원';
     if(claimAmtInp && (forceAuto || !claimManual)){
       claimAmtInp.value = claimAmt > 0 ? String(claimAmt) : '';
@@ -3008,7 +3008,7 @@
   function extractWorkshop(it){
     if(!it) return '';
     if(it.workshop && String(it.workshop).trim()) return String(it.workshop).trim();
-    var m = String(it.work || '').match(/공업사\(([^)]+)\)/);
+    var m = String(it.work || '').match(/(?:거래처|공업사)\(([^)]+)\)/);
     return m && m[1] ? m[1].trim() : '';
   }
 
@@ -3051,7 +3051,7 @@
       ? '<span class="lg-st-badge done">마감</span>'
       : '<span class="lg-st-badge wait">대기</span>';
     return '<div class="lg-item">'
-      + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(it.work) + badge + '</div>'
+      + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(String(it.work || '').replace(/공업사/g, '거래처')) + badge + '</div>'
       + '<div class="lg-isub">' + sub + '</div></div>'
       + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total)
       + (it.id ? '<button type="button" class="lg-edit" data-id="' + esc(it.id) + '" title="수정">수정</button><button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>' : '') + '</div>'
@@ -3140,7 +3140,7 @@
     if(wsOrder.length === 0){
       if(wsLogosEl) wsLogosEl.innerHTML = '';
       if(wsSumCard) wsSumCard.hidden = true;
-      pendListEl.innerHTML = '<div class="lg-empty">아직 공업사로 저장된 내역이 없어요.<br>가계부에서 <b>공업사</b>를 누르고 이름을 적어 저장하면 여기에 로고가 자동으로 생겨요.</div>';
+      pendListEl.innerHTML = '<div class="lg-empty">아직 거래처로 저장된 내역이 없어요.<br>가계부에서 <b>거래처</b>를 누르고 이름을 적어 저장하면 여기에 로고가 자동으로 생겨요.</div>';
     } else {
       var allWsItems = [];
       wsOrder.forEach(function(wk){
@@ -3185,25 +3185,28 @@
     });
 
     var sumAll = 0, sumCard = 0, sumBank = 0, sumCash = 0;
-    var sumGlass = 0, sumTint = 0, sumIns = 0, sumWsIns = 0, sumWsGlass = 0;
+    var sumGlass = 0, sumTintBase = 0, sumTintVat = 0, sumIns = 0, sumWsIns = 0, sumWsGlass = 0, sumWsVat = 0;
     monthItems.forEach(function(it){
       var amt = Number(it.total) || 0;
       var p = it.pay || '';
       var isWs = !!extractWorkshop(it);
       var isIns = p.indexOf('보험') >= 0;
       var hasVat = !!it.vat || p.indexOf('부가세') >= 0;
-      var gAmt = hasVat ? Math.round((Number(it.glass) || 0) * 1.1) : (Number(it.glass) || 0);
-      var tAmt = hasVat ? Math.round((Number(it.tint) || 0) * 1.1) : (Number(it.tint) || 0);
+      var gBase = Number(it.glass) || 0;
+      var tBase = Number(it.tint) || 0;
+      var gAmt = hasVat ? Math.round(gBase * 1.1) : gBase;
       sumAll += amt;
       if(p.indexOf('카드') === 0) sumCard += amt;
       else if(p.indexOf('계좌이체') === 0) sumBank += amt;
       else if(p.indexOf('현금') === 0) sumCash += amt;
-      sumTint += tAmt;
+      sumTintBase += tBase;
+      if(hasVat && tBase > 0) sumTintVat += Math.round(tBase * 0.1);
       if(isIns){
         sumIns += amt;
         if(isWs) sumWsIns += amt;
       } else if(isWs){
-        sumWsGlass += gAmt;
+        sumWsGlass += gBase;
+        if(hasVat && gBase > 0) sumWsVat += Math.round(gBase * 0.1);
       } else {
         sumGlass += gAmt;
       }
@@ -3213,11 +3216,16 @@
 
     var moStatsEl = document.getElementById('lg-mo-stats');
     if(moStatsEl){
+      var tintStat = sumTintVat > 0
+        ? { k:'tint', lbl:'썬팅', lines:[('금액 ' + fmt(sumTintBase)), ('부가세 ' + fmt(sumTintVat))], cls:'c-mint', svg:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>' }
+        : { k:'tint', lbl:'썬팅', val:sumTintBase, cls:'c-mint', svg:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>' };
+      var wsLines = [('보험 ' + fmt(sumWsIns)), ('유리 ' + fmt(sumWsGlass))];
+      if(sumWsVat > 0) wsLines.push('부가세 ' + fmt(sumWsVat));
       var statDefs = [
         { k:'glass', lbl:'유리(손님)', val:sumGlass, cls:'c-sky', svg:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 9l-3 3m6-3l-5 5"/></svg>' },
-        { k:'tint',  lbl:'썬팅', val:sumTint,  cls:'c-mint', svg:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>' },
+        tintStat,
         { k:'ins',   lbl:'보험', val:sumIns,   cls:'c-blue', svg:'<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>' },
-        { k:'ws',    lbl:'공업사', lines:[('보험 ' + fmt(sumWsIns)), ('유리 ' + fmt(sumWsGlass))], cls:'c-org', svg:'<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>' }
+        { k:'ws',    lbl:'거래처', lines:wsLines, cls:'c-org', svg:'<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>' }
       ];
       moStatsEl.innerHTML = statDefs.map(function(st){
         var bodyHtml = st.lines
@@ -3362,7 +3370,8 @@
     var wsChipSave = document.getElementById('lg-ws-chip');
     var wsNameVal = (document.getElementById('lg-ws-name') && document.getElementById('lg-ws-name').value || '').trim();
     if(wsChipSave && wsChipSave.classList.contains('is-on') && wsNameVal){
-      saveWork = saveWork.replace('공업사', '공업사(' + wsNameVal + ')');
+      if(saveWork.indexOf('거래처') >= 0) saveWork = saveWork.replace('거래처', '거래처(' + wsNameVal + ')');
+      else if(saveWork.indexOf('공업사') >= 0) saveWork = saveWork.replace('공업사', '거래처(' + wsNameVal + ')');
     }
 
     saveBtn.disabled = true;
@@ -4467,7 +4476,7 @@
       var note = document.createElement('div');
       note.className = 'ins-note';
       if(it.kind === '보험'){
-        note.textContent = '유리 ' + Number(it.glass||0).toLocaleString('ko-KR') + '원 (' + (it.wsNoSelf ? '공업사 수금 · 자기부담 0원' : ('자기부담 ' + Number(it.selfPay||0).toLocaleString('ko-KR') + '원')) + (it.tint ? ' · 썬팅 ' + Number(it.tint).toLocaleString('ko-KR') + '원' : '') + ' 현장수금)';
+        note.textContent = '유리 ' + Number(it.glass||0).toLocaleString('ko-KR') + '원 (' + (it.wsNoSelf ? '거래처 수금 · 자기부담 0원' : ('자기부담 ' + Number(it.selfPay||0).toLocaleString('ko-KR') + '원')) + (it.tint ? ' · 썬팅 ' + Number(it.tint).toLocaleString('ko-KR') + '원' : '') + ' 현장수금)';
       }else{
         note.textContent = isPaid ? '외상 입금 확인됨' : '외상 입금 대기';
       }
