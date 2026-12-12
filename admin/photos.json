@@ -1,24 +1,12 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T02:39:00Z",
+  "updatedAt": "2026-12-12T10:38:36Z",
   "photos": [
     {
       "id": "ph_kona_20261210",
       "title": "코나 백도어 유리 탈거",
       "src": "./photos/kona-removed.jpg",
       "date": "2026-12-03"
-    },
-    {
-      "id": "ph_sonata_20261210",
-      "title": "LF 쏘나타 앞유리 탈거",
-      "src": "./photos/sonata-removed.jpg",
-      "date": "2026-12-04"
-    },
-    {
-      "id": "ph_sorento_20261210",
-      "title": "쏘렌토 앞유리 탈거",
-      "src": "./photos/sorento-removed.jpg",
-      "date": "2026-12-07"
     },
     {
       "id": "ph_grand_carnival_20261210",
@@ -40,6 +28,8 @@
     }
   ],
   "deleted": [
-    "ph_dx400lc7_20261211"
+    "ph_dx400lc7_20261211",
+    "ph_sonata_20261210",
+    "ph_sorento_20261210"
   ]
 }
