@@ -4535,7 +4535,8 @@
       if(it.kind === '보험'){
         note.textContent = '유리 ' + Number(it.glass||0).toLocaleString('ko-KR') + '원 (' + (it.wsNoSelf ? '거래처 수금 · 자기부담 0원' : ('자기부담 ' + Number(it.selfPay||0).toLocaleString('ko-KR') + '원')) + (it.tint ? ' · 썬팅 ' + Number(it.tint).toLocaleString('ko-KR') + '원' : '') + ' 현장수금)';
       }else{
-        note.textContent = isPaid ? '외상 입금 확인됨' : '외상 입금 대기';
+        var pLbl = (Array.isArray(it.pays) && it.pays.length && it.pays[0]) ? it.pays.join('·') + ' · ' : '';
+        note.textContent = isPaid ? (pLbl + '입금 확인됨') : (pLbl + '입금 대기');
       }
 
       var bot = document.createElement('div');
