@@ -1,8 +1,23 @@
 {
   "month": "2026-12",
-  "lastClosedAt": "2026-12-12T22:59:38.111127+09:00",
+  "lastClosedAt": "2026-12-14T21:08:24.294810+09:00",
   "localResetBefore": "2026-12-09T12:15:00.000Z",
   "closedItems": [
+    {
+      "id": "lg_1797239532459",
+      "date": "2026-12-14",
+      "car": "Dx400Lc-7",
+      "work": "붐대 pc작업",
+      "glass": 600000,
+      "tint": 0,
+      "trip": 60000,
+      "total": 660000,
+      "pay": "계좌이체",
+      "payTags": [
+        "계좌이체"
+      ],
+      "createdAt": "2026-12-14T09:12:12.956Z"
+    },
     {
       "id": "lg_1797071366227",
       "date": "2026-12-12",
@@ -64,23 +79,7 @@
       "createdAt": "2026-12-12T02:14:14.324143Z"
     }
   ],
-  "pendingItems": [
-    {
-      "id": "lg_1797239545673",
-      "date": "2026-12-14",
-      "car": "Dx400Lc-7",
-      "work": "거래처(태형물산)",
-      "glass": 600000,
-      "tint": 0,
-      "trip": 60000,
-      "total": 660000,
-      "pay": "계좌이체",
-      "payTags": [
-        "계좌이체"
-      ],
-      "createdAt": "2026-12-14T09:12:26.212767Z"
-    }
-  ],
+  "pendingItems": [],
   "receivables": [
     {
       "id": "lg_1797239545673",
@@ -187,7 +186,22 @@
       "vat": false,
       "amount": 220000,
       "paidAt": 1797071553234
+    },
+    {
+      "id": "lg_1797239532459",
+      "kind": "입금대기",
+      "pays": [
+        "계좌이체"
+      ],
+      "date": "2026-12-14",
+      "car": "Dx400Lc-7",
+      "work": "붐대 pc작업",
+      "glass": 600000,
+      "tint": 0,
+      "trip": 60000,
+      "amount": 660000,
+      "createdAt": "2026-12-14T09:12:12.956Z"
     }
   ],
-  "receivablesUpdatedAt": 1797241318223
+  "receivablesUpdatedAt": 1797250104294
 }
