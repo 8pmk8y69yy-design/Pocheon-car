@@ -64,8 +64,48 @@
       "createdAt": "2026-12-12T02:14:14.324143Z"
     }
   ],
-  "pendingItems": [],
+  "pendingItems": [
+    {
+      "id": "lg_1797239545673",
+      "date": "2026-12-14",
+      "car": "Dx400Lc-7",
+      "work": "거래처(태형물산)",
+      "glass": 600000,
+      "tint": 0,
+      "trip": 60000,
+      "total": 660000,
+      "pay": "계좌이체",
+      "payTags": [
+        "계좌이체"
+      ],
+      "createdAt": "2026-12-14T09:12:26.212767Z"
+    }
+  ],
   "receivables": [
+    {
+      "id": "lg_1797239545673",
+      "kind": "입금대기",
+      "pays": [
+        "계좌이체"
+      ],
+      "date": "2026-12-14",
+      "car": "Dx400Lc-7",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "태형물산",
+      "wsNoSelf": false,
+      "work": "거래처(태형물산)",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 600000,
+      "selfPay": 200000,
+      "tint": 0,
+      "trip": 60000,
+      "vat": false,
+      "amount": 660000
+    },
     {
       "id": "lg_1797041653943",
       "date": "2026-12-11",
@@ -149,5 +189,5 @@
       "paidAt": 1797071553234
     }
   ],
-  "receivablesUpdatedAt": 1797073839203
+  "receivablesUpdatedAt": 1797241318223
 }
