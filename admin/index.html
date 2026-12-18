@@ -64,7 +64,10 @@
   .brandline .logo:active{transform:scale(.93)}
   .brandline .logo svg{width:74%;height:74%;display:block}
   .brandline .brand-txt{display:flex;flex-direction:column;min-width:0;gap:1px}
+  .brandline .brand-txt .nm-row{display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap}
   .brandline .brand-txt .nm{font-size:14px;font-weight:800;color:#fff;letter-spacing:-.01em;line-height:1.15}
+  .brandline .brand-txt .hdr-mwork{display:inline-flex;align-items:baseline;gap:3px;font-size:10.5px;font-weight:700;color:#b8cde2;letter-spacing:0;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .brandline .brand-txt .hdr-mwork b{color:var(--yellow);font-weight:900;font-size:13px;letter-spacing:-.01em}
   .brandline .brand-txt .sub{font-size:9.5px;font-weight:700;color:#9fb5cc;letter-spacing:0}
   .top-head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
   .top-head-row .brandline{margin-bottom:0}
@@ -542,6 +545,9 @@
 
   /* 아주 좁은 화면(구형 SE 등) */
   @media (max-width:350px){
+    .brandline .brand-txt .nm-row{gap:5px}
+    .brandline .brand-txt .hdr-mwork{font-size:9px;gap:2px}
+    .brandline .brand-txt .hdr-mwork b{font-size:11.5px}
     .copy-row .cv{font-size:12px}
     .sc .nm{font-size:9px}
     .sc{padding:8px 2px 7px}
@@ -1024,7 +1030,7 @@
       <div class="top-head-row">
         <div class="brandline">
           <a class="logo" href="https://diamondglass.azurewebsites.net/OrderSystem/Index" target="_blank" rel="noopener" aria-label="다이아몬드 유리주문" title="다이아몬드 유리주문"><svg class="i"><use href="#i-diamond"/></svg></a>
-          <span class="brand-txt"><span class="nm">포천차유리</span><span class="sub">차량·중장비 유리 교환 · 일동면</span></span>
+          <span class="brand-txt"><span class="nm-row"><span class="nm">포천차유리</span><span class="hdr-mwork" id="hdr-month-work" title="이번 달 작업 건수"><span>이번달 작업</span><b id="hdr-month-work-num">0</b><span>건</span></span></span><span class="sub">차량·중장비 유리 교환 · 일동면</span></span>
         </div>
         <div class="top-queue">
           <span class="tq-item">블로그 <b>4건</b></span>
@@ -3297,6 +3303,13 @@
     var monthItems = savedList.filter(function(it){
       return (it.date || '').slice(0, 7) === viewMonthYM;
     });
+
+    // 헤더 상단 '이번달 작업 N건' — 이번 달 내역 목록과 같은 기준(savedList·삭제 제외)으로 집계
+    var curMonthItems = (viewMonthYM === curYM) ? monthItems : savedList.filter(function(it){
+      return (it.date || '').slice(0, 7) === curYM;
+    });
+    var hdrMonthNumEl = document.getElementById('hdr-month-work-num');
+    if(hdrMonthNumEl) hdrMonthNumEl.textContent = String(curMonthItems.length);
 
     var sumAll = 0, sumCard = 0, sumBank = 0, sumCash = 0;
     var sumGlass = 0, sumGlassTint = 0, sumTint = 0, sumIns = 0, sumWsIns = 0, sumWsGlass = 0;
