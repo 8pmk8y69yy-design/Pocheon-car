@@ -353,6 +353,12 @@
   .cal-work-hd strong{font-size:12px;color:#1b6ec2}
   .cal-work-list{display:flex;flex-direction:column;gap:6px}
   .cal-work-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#f5f8fc;border:1px solid #e3ecf6}
+  a.cal-work-item{text-decoration:none;color:inherit;cursor:pointer;background:#eef6ff;border-color:#c9e0fa}
+  a.cal-work-item:active{background:#e0eefc}
+  .cal-work-item.is-nophoto{cursor:pointer}
+  .cal-work-item.is-nophoto:active{background:#eaf0f7}
+  .cal-photo-tag{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;color:#1b6ec2;background:#dcecff;border:1px solid #b9d7f7;vertical-align:1px;white-space:nowrap}
+  .cal-photo-none{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;color:#8a9aad;background:#edf1f6;vertical-align:1px;white-space:nowrap}
   .cal-work-main{font-size:12.5px;font-weight:800;color:#0f2c4c;line-height:1.3}
   .cal-work-amt{font-size:12.5px;font-weight:800;color:#1b6ec2;text-align:right;white-space:nowrap}
   .cal-work-pay{font-size:10.5px;color:#5a6b7d;text-align:right}
@@ -4289,6 +4295,149 @@
   var workList = document.getElementById('cal-work-list');
   if(!openBtn || !modal || !gridEl) return;
 
+  // 시공 사진 원본(비공개 구글 드라이브) 폴더 매핑: admin/work-photos.json
+  var workPhotoMap = null;
+  var workPhotoLoading = false;
+  var lastWorkItems = null;
+  var lastWorkDate = '';
+  var calToastEl = document.getElementById('toast');
+  var calToastTxt = document.getElementById('toast-txt');
+  var calToastTimer = null;
+  function calToast(msg){
+    if(!calToastEl || !calToastTxt) return;
+    calToastTxt.textContent = msg;
+    calToastEl.classList.add('show');
+    if(calToastTimer) clearTimeout(calToastTimer);
+    calToastTimer = setTimeout(function(){ calToastEl.classList.remove('show'); }, 1900);
+  }
+  var CAR_BRAND_WORDS = ['현대','기아','두산','디벨론','대우','쌍용','르노','벤츠','bmw','아우디','폭스바겐','볼보','포드','쉐보레','지엠','kgm','테슬라','토요타','도요타','혼다','닛산','렉서스','푸조','시트로엥','뉴','더','올뉴','신형'];
+  function normCar(s){
+    return String(s || '').toLowerCase().replace(/[\s()\[\]{}·.,\-_\/]+/g, '');
+  }
+  function carTokens(s){
+    return String(s || '').toLowerCase().split(/[^0-9a-z가-힣]+/).filter(function(t){ return t.length >= 1; });
+  }
+  function findWorkPhotoUrl(dateKey, car){
+    if(!workPhotoMap || !dateKey) return '';
+    var dayMap = workPhotoMap[dateKey];
+    if(!dayMap || typeof dayMap !== 'object') return '';
+    var raw = String(car || '').trim();
+    if(!raw) return '';
+    if(dayMap[raw]) return dayMap[raw];
+    var target = normCar(raw);
+    if(!target) return '';
+    var keys = Object.keys(dayMap);
+    var i, k, nk;
+    // 1) 공백·기호 제거 후 정확 일치
+    for(i = 0; i < keys.length; i++){
+      k = keys[i]; nk = normCar(k);
+      if(nk && nk === target) return dayMap[k];
+    }
+    // 2) 한쪽이 다른 쪽을 포함 (예: 봉고3 ↔ 기아 봉고3, 스포티지R ↔ 기아 스포티지 R)
+    if(target.length >= 2){
+      for(i = 0; i < keys.length; i++){
+        k = keys[i]; nk = normCar(k);
+        if(nk && (nk.indexOf(target) >= 0 || target.indexOf(nk) >= 0)) return dayMap[k];
+      }
+    }
+    // 3) 모델명 토큰 일치 (예: 캐스퍼 AX1 ↔ 현대 캐스퍼, 현대 마이티(심재) ↔ 현대 e-마이티)
+    var tk = carTokens(raw);
+    var best = '', bestScore = 0;
+    for(i = 0; i < keys.length; i++){
+      k = keys[i];
+      var ks = carTokens(k);
+      var hit = 0, used = {};
+      for(var a = 0; a < ks.length; a++){
+        var kt = ks[a];
+        if(kt.length < 2 || CAR_BRAND_WORDS.indexOf(kt) >= 0) continue;
+        for(var b = 0; b < tk.length; b++){
+          var tt = tk[b];
+          if(tt.length < 2 || CAR_BRAND_WORDS.indexOf(tt) >= 0) continue;
+          if(kt === tt || kt.indexOf(tt) >= 0 || tt.indexOf(kt) >= 0){
+            if(!used[b]){ used[b] = true; hit++; }
+            break;
+          }
+        }
+      }
+      if(hit >= 1 && hit > bestScore){ best = dayMap[k]; bestScore = hit; }
+    }
+    return best;
+  }
+  // 마감된 작업(ledger-state.json closedItems)도 달력에 보이도록 불러온다.
+  // (예전 코드는 #lg-closed-json 요소를 읽었는데 페이지에 그 요소가 없어 마감된 날이 비어 보였음)
+  var closedStateCal = null;
+  var closedStateLoading = false;
+  function loadClosedState(){
+    if(closedStateCal || closedStateLoading) return;
+    closedStateLoading = true;
+    fetch('./ledger-state.json?v=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(st){ closedStateCal = (st && Array.isArray(st.closedItems)) ? st : { closedItems: [] }; })
+      .catch(function(){ closedStateCal = closedStateCal || { closedItems: [] }; })
+      .then(function(){
+        closedStateLoading = false;
+        render();
+        if(selDay) selectDate(selDay);
+      });
+  }
+  function loadWorkPhotos(){
+    if(workPhotoMap || workPhotoLoading) return;
+    workPhotoLoading = true;
+    fetch('./work-photos.json?v=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        workPhotoMap = (d && d.folders && typeof d.folders === 'object') ? d.folders : {};
+      })
+      .catch(function(){ workPhotoMap = workPhotoMap || {}; })
+      .then(function(){
+        workPhotoLoading = false;
+        if(selDay && lastWorkItems) renderWorkList(lastWorkItems, lastWorkDate);
+      });
+  }
+  function renderWorkList(items, dateKey){
+    lastWorkItems = items;
+    lastWorkDate = dateKey;
+    if(!workList) return;
+    if(!items.length){
+      workList.innerHTML = '<div class="cal-work-empty">이 날 가계부에 적은 작업이 없어요.</div>';
+      return;
+    }
+    workList.innerHTML = items.map(function(it){
+      var url = findWorkPhotoUrl(it.date || dateKey, it.car);
+      if(!workPhotoMap){
+        // 매핑 목록을 아직 불러오는 중이면 사진 배지 없이 표시(불러오면 다시 그려짐)
+        return '<div class="cal-work-item">'
+          + '<div class="cal-work-main">' + escHtml(it.car || '-') + ' · ' + escHtml(it.work || '-') + '</div>'
+          + '<div><div class="cal-work-amt">' + fmtWonCal(it.total) + '</div>'
+          + '<div class="cal-work-pay">' + escHtml(it.pay || '') + '</div></div>'
+          + '</div>';
+      }
+      if(url){
+        return '<a class="cal-work-item is-photo" href="' + escHtml(url) + '" target="_blank" rel="noopener noreferrer" title="구글 드라이브에서 시공 사진 보기">'
+          + '<div class="cal-work-main">' + escHtml(it.car || '-') + ' · ' + escHtml(it.work || '-') + '<span class="cal-photo-tag">📷 사진</span></div>'
+          + '<div><div class="cal-work-amt">' + fmtWonCal(it.total) + '</div>'
+          + '<div class="cal-work-pay">' + escHtml(it.pay || '') + '</div></div>'
+          + '</a>';
+      }
+      return '<div class="cal-work-item is-nophoto" data-nophoto="1" role="button" tabindex="0">'
+        + '<div class="cal-work-main">' + escHtml(it.car || '-') + ' · ' + escHtml(it.work || '-') + '<span class="cal-photo-none">사진 없음</span></div>'
+        + '<div><div class="cal-work-amt">' + fmtWonCal(it.total) + '</div>'
+        + '<div class="cal-work-pay">' + escHtml(it.pay || '') + '</div></div>'
+        + '</div>';
+    }).join('');
+  }
+  if(workList){
+    workList.addEventListener('click', function(e){
+      var el = e.target && e.target.closest ? e.target.closest('.cal-work-item.is-nophoto') : null;
+      if(el) calToast('등록된 시공 사진이 아직 없어요.');
+    });
+    workList.addEventListener('keydown', function(e){
+      if(e.key !== 'Enter' && e.key !== ' ') return;
+      var el = e.target && e.target.closest ? e.target.closest('.cal-work-item.is-nophoto') : null;
+      if(el){ e.preventDefault(); calToast('등록된 시공 사진이 아직 없어요.'); }
+    });
+  }
+
   function escHtml(s){
     return String(s || '').replace(/[&<>"']/g, function(c){
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
@@ -4302,7 +4451,7 @@
     var seen = {};
     try{
       var closedEl = document.getElementById('lg-closed-json');
-      var closed = closedEl ? JSON.parse(closedEl.textContent || '{}') : {};
+      var closed = closedEl ? JSON.parse(closedEl.textContent || '{}') : (closedStateCal || {});
       var cArr = Array.isArray(closed.closedItems) ? closed.closedItems : [];
       cArr.forEach(function(it){
         if(!it || !it.date) return;
@@ -4350,19 +4499,7 @@
       if(workLbl) workLbl.textContent = selPrefix + ' 작업 내역 (' + items.length + '건)';
       var tot = items.reduce(function(a, it){ return a + (Number(it.total) || 0); }, 0);
       if(workSum) workSum.textContent = items.length ? ('합계 ' + fmtWonCal(tot)) : '';
-      if(workList){
-        if(!items.length){
-          workList.innerHTML = '<div class="cal-work-empty">이 날 가계부에 적은 작업이 없어요.</div>';
-        } else {
-          workList.innerHTML = items.map(function(it){
-            return '<div class="cal-work-item">'
-              + '<div class="cal-work-main">' + escHtml(it.car || '-') + ' · ' + escHtml(it.work || '-') + '</div>'
-              + '<div><div class="cal-work-amt">' + fmtWonCal(it.total) + '</div>'
-              + '<div class="cal-work-pay">' + escHtml(it.pay || '') + '</div></div>'
-              + '</div>';
-          }).join('');
-        }
-      }
+      renderWorkList(items, dateKey);
     }
     if(memoBox) memoBox.hidden = false;
     if(memoLbl) memoLbl.textContent = selPrefix + ' 메모 (메모장에 바로 저장돼요)';
@@ -4432,6 +4569,8 @@
   }
 
   openBtn.addEventListener('click', function(){
+    loadWorkPhotos();
+    loadClosedState();
     var cur = kstNow();
     viewY = cur.getUTCFullYear();
     viewM = cur.getUTCMonth();
@@ -4459,6 +4598,8 @@
     if(memoBox) memoBox.hidden = true;
     render();
   });
+  loadWorkPhotos();
+  loadClosedState();
 })();
 </script>
 
