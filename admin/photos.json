@@ -1,30 +1,12 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-18T13:04:00+09:00",
+  "updatedAt": "2026-12-21T02:10:11Z",
   "photos": [
     {
       "id": "ph_bongo3_20261218",
       "title": "봉고3 앞유리 탈거",
       "src": "./photos/bongo3-removed-20261218.jpg?v=20261218",
       "date": "2026-12-18"
-    },
-    {
-      "id": "ph_kona_20261210",
-      "title": "코나 백도어 유리 탈거",
-      "src": "./photos/kona-removed.jpg?v=20261214",
-      "date": "2026-12-03"
-    },
-    {
-      "id": "ph_grand_carnival_20261210",
-      "title": "그랜드 카니발 후면유리 탈거",
-      "src": "./photos/grand-carnival-removed.jpg?v=20261214",
-      "date": "2026-12-07"
-    },
-    {
-      "id": "ph_carnival_20261210",
-      "title": "더 뉴 카니발 백도어 탈거",
-      "src": "./photos/carnival-removed.jpg?v=20261214",
-      "date": "2026-12-08"
     },
     {
       "id": "ph_casper_20261212",
@@ -36,6 +18,9 @@
   "deleted": [
     "ph_dx400lc7_20261211",
     "ph_sonata_20261210",
-    "ph_sorento_20261210"
+    "ph_sorento_20261210",
+    "ph_kona_20261210",
+    "ph_grand_carnival_20261210",
+    "ph_carnival_20261210"
   ]
 }
