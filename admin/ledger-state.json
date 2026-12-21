@@ -290,6 +290,21 @@
       "createdAt": "2026-12-21T00:32:39.485551Z"
     },
     {
+      "id": "lg_1797836825254",
+      "date": "2026-12-21",
+      "car": "그렌져",
+      "work": "조수석 뒷유리 + 후면유리 + 탈부착 + 거래처(운천 블루)",
+      "glass": 0,
+      "tint": 0,
+      "trip": 0,
+      "total": 0,
+      "pay": "계좌이체",
+      "payTags": [
+        "계좌이체"
+      ],
+      "createdAt": "2026-12-21T07:07:06.356511Z"
+    },
+    {
       "id": "lg_1797567313919",
       "date": "2026-12-18",
       "car": "봉고3",
@@ -321,6 +336,30 @@
     }
   ],
   "receivables": [
+    {
+      "id": "lg_1797836825254",
+      "kind": "입금대기",
+      "pays": [
+        "계좌이체"
+      ],
+      "date": "2026-12-21",
+      "car": "그렌져",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "운천 블루",
+      "wsNoSelf": true,
+      "work": "조수석 뒷유리 + 후면유리 + 탈부착 + 거래처(운천 블루)",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 0,
+      "selfPay": 0,
+      "tint": 0,
+      "trip": 0,
+      "vat": false,
+      "amount": 0
+    },
     {
       "id": "lg_1797813157265",
       "kind": "입금대기",
@@ -636,7 +675,7 @@
       "paidAt": 1797670438898
     }
   ],
-  "receivablesUpdatedAt": 1797819011980,
+  "receivablesUpdatedAt": 1797880239132,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
