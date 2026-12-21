@@ -5063,6 +5063,37 @@
             }
           }
         });
+        // 서버에서 옮겨진·취소된 항목(예: 날짜 변경으로 새 번호로 다시 저장된 건)은 폰 목록에서도 정리한다
+        var srvGone = Array.isArray(st.deletedPendingIds) ? st.deletedPendingIds : [];
+        if(srvGone.length){
+          var goneSet = {};
+          srvGone.forEach(function(id){ if(id) goneSet[id] = true; });
+          var keptPend = curPend.filter(function(it){ return !(it && it.id && goneSet[it.id]); });
+          if(keptPend.length !== curPend.length){
+            curPend = keptPend;
+            added = true;
+          }
+          try{
+            var delNew = false;
+            if(!Array.isArray(delB)) delB = [];
+            srvGone.forEach(function(id){ if(id && delB.indexOf(id) < 0){ delB.push(id); delNew = true; } });
+            if(delNew){
+              localStorage.setItem('pocheon_ledger_deleted_v1', JSON.stringify(delB));
+              delB.forEach(function(id){ delSet[id] = true; });
+            }
+          }catch(e){}
+          try{
+            var curRecsG = JSON.parse(localStorage.getItem('pocheon_admin_receivables_v1') || '[]');
+            if(Array.isArray(curRecsG)){
+              var recKept = curRecsG.filter(function(r){ return !(r && r.id && goneSet[r.id] && !r.paidAt); });
+              if(recKept.length !== curRecsG.length){
+                localStorage.setItem('pocheon_admin_receivables_v1', JSON.stringify(recKept));
+                if(typeof window.__renderIns === 'function') window.__renderIns();
+                changed = true;
+              }
+            }
+          }catch(e){}
+        }
         serverPend.forEach(function(it){
           if(!it || !it.id || delSet[it.id] || curMap[it.id]) return;
           curPend.push(it);
