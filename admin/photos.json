@@ -1,7 +1,13 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T04:40:17Z",
+  "updatedAt": "2026-12-22T05:42:00Z",
   "photos": [
+    {
+      "id": "ph_grand_carnival_removed_20261222",
+      "title": "그랜드 카니발 후면유리 탈거",
+      "src": "./photos/grand-carnival-removed-20261222.jpg?v=20261222",
+      "date": "2026-12-22"
+    },
     {
       "id": "ph_porter2_removed_20261222",
       "title": "현대 포터2 앞유리 탈거",
