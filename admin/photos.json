@@ -1,17 +1,11 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T03:58:07Z",
+  "updatedAt": "2026-12-22T04:39:35Z",
   "photos": [
     {
       "id": "ph_porter2_removed_20261222",
       "title": "현대 포터2 앞유리 탈거",
       "src": "./photos/porter2-removed-20261222.jpg?v=20261222",
-      "date": "2026-12-22"
-    },
-    {
-      "id": "ph_porter2_before_20261222",
-      "title": "현대 포터2 앞유리 교환 전",
-      "src": "./photos/porter2-before-20261222.jpg?v=20261222",
       "date": "2026-12-22"
     },
     {
@@ -52,6 +46,7 @@
     "ph_kona_20261210",
     "ph_grand_carnival_20261210",
     "ph_carnival_20261210",
-    "ph_grandeur_gn7_sealant_20261222"
+    "ph_grandeur_gn7_sealant_20261222",
+    "ph_porter2_before_20261222"
   ]
 }
