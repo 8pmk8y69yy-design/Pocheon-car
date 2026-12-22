@@ -275,6 +275,21 @@
   ],
   "pendingItems": [
     {
+      "id": "lg_1797925123817",
+      "date": "2026-12-22",
+      "car": "Dx400 Lc-7",
+      "work": "전면유리+발판유리+붐대 + 썬팅 + 거래처(철원산업)",
+      "glass": 748000,
+      "tint": 88000,
+      "trip": 55000,
+      "total": 891000,
+      "pay": "계좌이체",
+      "payTags": [
+        "계좌이체"
+      ],
+      "createdAt": "2026-12-22T07:38:44.955727Z"
+    },
+    {
       "id": "lg_1797917863731",
       "date": "2026-12-22",
       "car": "그랜드카니발(대진카)",
@@ -366,6 +381,30 @@
     }
   ],
   "receivables": [
+    {
+      "id": "lg_1797925123817",
+      "kind": "입금대기",
+      "pays": [
+        "계좌이체"
+      ],
+      "date": "2026-12-22",
+      "car": "Dx400 Lc-7",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "철원산업",
+      "wsNoSelf": true,
+      "work": "전면유리+발판유리+붐대 + 썬팅 + 거래처(철원산업)",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 748000,
+      "selfPay": 0,
+      "tint": 88000,
+      "trip": 55000,
+      "vat": false,
+      "amount": 891000
+    },
     {
       "id": "lg_1797917863731",
       "kind": "입금대기",
@@ -660,7 +699,7 @@
       "createdAt": "2026-12-18T04:15:14.937Z"
     }
   ],
-  "receivablesUpdatedAt": 1797917968632,
+  "receivablesUpdatedAt": 1797925173348,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
