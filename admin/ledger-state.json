@@ -275,6 +275,21 @@
   ],
   "pendingItems": [
     {
+      "id": "lg_1797917863731",
+      "date": "2026-12-22",
+      "car": "그랜드카니발(대진카)",
+      "work": "후면유리(열선) + 썬팅 + 출장",
+      "glass": 275000,
+      "tint": 55000,
+      "trip": 22000,
+      "total": 352000,
+      "pay": "카드",
+      "payTags": [
+        "카드"
+      ],
+      "createdAt": "2026-12-22T05:37:44.673935Z"
+    },
+    {
       "id": "lg_1797911628571",
       "date": "2026-12-22",
       "car": "포터2",
@@ -351,6 +366,30 @@
     }
   ],
   "receivables": [
+    {
+      "id": "lg_1797917863731",
+      "kind": "입금대기",
+      "pays": [
+        "카드"
+      ],
+      "date": "2026-12-22",
+      "car": "그랜드카니발(대진카)",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "",
+      "wsNoSelf": false,
+      "work": "후면유리(열선) + 썬팅 + 출장",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 275000,
+      "selfPay": 200000,
+      "tint": 55000,
+      "trip": 22000,
+      "vat": false,
+      "amount": 352000
+    },
     {
       "id": "lg_1797911628571",
       "kind": "입금대기",
@@ -621,7 +660,7 @@
       "createdAt": "2026-12-18T04:15:14.937Z"
     }
   ],
-  "receivablesUpdatedAt": 1797912578412,
+  "receivablesUpdatedAt": 1797917968632,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
