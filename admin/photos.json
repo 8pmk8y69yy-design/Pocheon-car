@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T04:39:35Z",
+  "updatedAt": "2026-12-22T04:40:17Z",
   "photos": [
     {
       "id": "ph_porter2_removed_20261222",
@@ -9,15 +9,9 @@
       "date": "2026-12-22"
     },
     {
-      "id": "ph_grandeur_ig_removed_20261221",
-      "title": "더 뉴 그랜저 IG 후면유리 탈거",
-      "src": "./photos/grandeur-ig-removed-20261221.jpg?v=20261221",
-      "date": "2026-12-21"
-    },
-    {
-      "id": "ph_grandeur_ig_quarter_20261221",
-      "title": "더 뉴 그랜저 IG 뒤 삼각유리 탈거",
-      "src": "./photos/grandeur-ig-quarter-20261221.jpg?v=20261221",
+      "id": "ph_grandeur_ig_combined_20261221",
+      "title": "더 뉴 그랜저 IG 후면·뒤 삼각유리 탈거",
+      "src": "./photos/grandeur-ig-combined-20261221.jpg?v=20261221",
       "date": "2026-12-21"
     },
     {
@@ -47,6 +41,8 @@
     "ph_grand_carnival_20261210",
     "ph_carnival_20261210",
     "ph_grandeur_gn7_sealant_20261222",
-    "ph_porter2_before_20261222"
+    "ph_porter2_before_20261222",
+    "ph_grandeur_ig_removed_20261221",
+    "ph_grandeur_ig_quarter_20261221"
   ]
 }
