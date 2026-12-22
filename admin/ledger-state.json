@@ -275,6 +275,21 @@
   ],
   "pendingItems": [
     {
+      "id": "lg_1797931618394",
+      "date": "2026-12-22",
+      "car": "Ec6e",
+      "work": "전면유리 + 썬팅",
+      "glass": 0,
+      "tint": 0,
+      "trip": 0,
+      "total": 0,
+      "pay": "계좌이체",
+      "payTags": [
+        "계좌이체"
+      ],
+      "createdAt": "2026-12-22T09:26:59.507919Z"
+    },
+    {
       "id": "lg_1797925123817",
       "date": "2026-12-22",
       "car": "Dx400 Lc-7",
@@ -381,6 +396,30 @@
     }
   ],
   "receivables": [
+    {
+      "id": "lg_1797931618394",
+      "kind": "입금대기",
+      "pays": [
+        "계좌이체"
+      ],
+      "date": "2026-12-22",
+      "car": "Ec6e",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "",
+      "wsNoSelf": false,
+      "work": "전면유리 + 썬팅",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 0,
+      "selfPay": 0,
+      "tint": 0,
+      "trip": 0,
+      "vat": false,
+      "amount": 0
+    },
     {
       "id": "lg_1797925123817",
       "kind": "입금대기",
@@ -699,7 +738,7 @@
       "createdAt": "2026-12-18T04:15:14.937Z"
     }
   ],
-  "receivablesUpdatedAt": 1797925173348,
+  "receivablesUpdatedAt": 1797932512928,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
