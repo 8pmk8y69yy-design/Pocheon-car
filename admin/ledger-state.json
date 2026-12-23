@@ -393,351 +393,50 @@
       "createdAt": "2026-12-02T01:00:00.000Z"
     }
   ],
-  "pendingItems": [],
-  "receivables": [
+  "pendingItems": [
     {
-      "id": "lg_1797931618394",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-22",
-      "car": "Ec6e",
-      "carNo": "",
-      "ownerTel": "",
-      "workshop": "",
-      "wsNoSelf": false,
-      "work": "전면유리 + 썬팅",
-      "company": "",
-      "claimNo": "",
-      "name": "",
-      "tel": "",
+      "id": "lg_1797997514358",
+      "date": "2026-12-23",
+      "car": "Hx-300",
+      "work": "붐대유리",
       "glass": 0,
-      "selfPay": 0,
       "tint": 0,
       "trip": 0,
-      "vat": false,
-      "amount": 0
-    },
-    {
-      "id": "lg_1797925123817",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-22",
-      "car": "Dx400 Lc-7",
-      "carNo": "",
-      "ownerTel": "",
-      "workshop": "철원산업",
-      "wsNoSelf": true,
-      "work": "전면유리+발판유리+붐대 + 썬팅 + 거래처(철원산업)",
-      "company": "",
-      "claimNo": "",
-      "name": "",
-      "tel": "",
-      "glass": 748000,
-      "selfPay": 0,
-      "tint": 88000,
-      "trip": 55000,
-      "vat": false,
-      "amount": 891000
-    },
-    {
-      "id": "lg_1797917863731",
-      "kind": "입금대기",
-      "pays": [
-        "카드"
-      ],
-      "date": "2026-12-22",
-      "car": "그랜드카니발(대진카)",
-      "carNo": "",
-      "ownerTel": "",
-      "workshop": "",
-      "wsNoSelf": false,
-      "work": "후면유리(열선) + 썬팅 + 출장",
-      "company": "",
-      "claimNo": "",
-      "name": "",
-      "tel": "",
-      "glass": 275000,
-      "selfPay": 200000,
-      "tint": 55000,
-      "trip": 22000,
-      "vat": false,
-      "amount": 352000
-    },
-    {
-      "id": "lg_1797911628571",
-      "kind": "입금대기",
-      "pays": [
-        "현금"
-      ],
-      "date": "2026-12-22",
-      "car": "포터2",
-      "carNo": "",
-      "ownerTel": "",
-      "workshop": "",
-      "wsNoSelf": false,
-      "work": "전면유리(시중품)",
-      "company": "",
-      "claimNo": "",
-      "name": "",
-      "tel": "",
-      "glass": 200000,
-      "selfPay": 200000,
-      "tint": 0,
-      "trip": 0,
-      "vat": false,
-      "amount": 200000
-    },
-    {
-      "id": "lg_1797836825254",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-21",
-      "car": "그렌져",
-      "carNo": "",
-      "ownerTel": "",
-      "workshop": "운천 블루",
-      "wsNoSelf": true,
-      "work": "조수석 뒷유리 + 후면유리 + 탈부착 + 거래처(운천 블루)",
-      "company": "",
-      "claimNo": "",
-      "name": "",
-      "tel": "",
-      "glass": 0,
-      "selfPay": 0,
-      "tint": 0,
-      "trip": 0,
-      "vat": false,
-      "amount": 0
-    },
-    {
-      "id": "lg_1797813157265",
-      "kind": "입금대기",
-      "pays": [
-        "카드"
-      ],
-      "date": "2026-12-22",
-      "car": "그렌져 Gn7 (노곡목장)",
-      "carNo": "",
-      "ownerTel": "",
-      "workshop": "",
-      "wsNoSelf": false,
-      "work": "전면유리(쏠라·센서·차선·차음·습기) + 썬팅",
-      "company": "",
-      "claimNo": "",
-      "name": "",
-      "tel": "",
-      "glass": 550000,
-      "selfPay": 200000,
-      "tint": 140000,
-      "trip": 0,
-      "vat": false,
-      "amount": 690000
-    },
-    {
-      "id": "lg_1797041653943",
-      "date": "2026-12-11",
-      "car": "스포티지R",
-      "work": "후면유리 + 탈부착 + 거래처(운천 오토큐)",
-      "pay": "보험",
       "total": 0,
-      "glass": 0,
-      "tint": 0,
-      "trip": 0,
-      "deductible": 0,
-      "expected": 0,
-      "status": "미수",
-      "createdAt": "2026-12-12T02:14:14.324143Z",
-      "type": "보험",
-      "kind": "보험"
-    },
-    {
-      "id": "lg_1797046140030",
-      "kind": "입금대기",
-      "pays": [
+      "pay": "계좌이체",
+      "payTags": [
         "계좌이체"
       ],
-      "date": "2026-12-11",
-      "car": "디벨론 DX400LC-7",
-      "work": "전면유리 + 썬팅 + 출장 + 거래처(철원산업)",
-      "glass": 270000,
-      "tint": 0,
-      "trip": 50000,
-      "amount": 320000,
-      "createdAt": "2026-12-12T03:29:00.457263Z"
-    },
-    {
-      "id": "lg_1797071147221",
-      "kind": "입금대기",
-      "pays": [
-        "카드"
-      ],
-      "date": "2026-12-11",
-      "car": "포터2",
-      "work": "전면유리(시중품)",
-      "glass": 220000,
-      "tint": 0,
-      "trip": 0,
-      "amount": 220000,
-      "createdAt": "2026-12-12T10:25:48.161Z"
-    },
-    {
-      "id": "lg_1797071366227",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-12",
-      "car": "캐스퍼 AX1",
-      "work": "전면유리(차선) + 썬팅",
-      "glass": 280000,
-      "tint": 70000,
-      "trip": 0,
-      "amount": 350000,
-      "createdAt": "2026-12-12T10:29:27.097Z"
-    },
-    {
-      "id": "lg_1797239545673",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-14",
-      "car": "Dx400Lc-7",
-      "work": "거래처(태형물산)",
-      "glass": 600000,
-      "tint": 0,
-      "trip": 60000,
-      "amount": 660000,
-      "createdAt": "2026-12-14T09:12:26.550Z"
-    },
-    {
-      "id": "lg_1797316569664",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-15",
-      "car": "봉고3",
-      "work": "전면유리(쏠라) + 썬팅",
-      "glass": 200000,
-      "tint": 150000,
-      "trip": 30000,
-      "amount": 380000,
-      "createdAt": "2026-12-15T06:36:10.385Z"
-    },
-    {
-      "id": "lg_1797319272921",
-      "kind": "입금대기",
-      "pays": [
-        "현금"
-      ],
-      "date": "2026-12-15",
-      "car": "Eg 5톤  (푸른조경)",
-      "work": "후면유리 팁5만 ㅋ",
-      "glass": 150000,
-      "tint": 0,
-      "trip": 0,
-      "amount": 150000,
-      "createdAt": "2026-12-15T07:21:13.699Z"
-    },
-    {
-      "id": "lg_1797394249892",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-16",
-      "car": "Yf쏘나타",
-      "work": "전면유리(쏠라·센서·열선)",
-      "glass": 300000,
-      "tint": 100000,
-      "trip": 0,
-      "amount": 400000,
-      "createdAt": "2026-12-16T04:10:50.720Z"
-    },
-    {
-      "id": "lg_1797410446326",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-16",
-      "car": "두산 D150 지게차",
-      "work": "전면유리 + 지붕유리",
-      "glass": 1100000,
-      "tint": 0,
-      "trip": 0,
-      "amount": 1100000,
-      "createdAt": "2026-12-16T08:40:47.255Z"
-    },
-    {
-      "id": "lg_1797419122366",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-16",
-      "car": "현대 마이티(심재)",
-      "work": "조수석 앞 쪽유리 + 썬팅",
-      "glass": 220000,
-      "tint": 40000,
-      "trip": 0,
-      "amount": 260000,
-      "createdAt": "2026-12-16T11:05:23.206Z"
-    },
-    {
-      "id": "lg_1797497340193",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-17",
-      "car": "봉고3",
-      "work": "전면유리 + 거래처(동부공업사)",
-      "glass": 280000,
-      "tint": 0,
-      "trip": 0,
-      "amount": 280000,
-      "createdAt": "2026-12-17T08:49:01.006Z"
-    },
-    {
-      "id": "lg_1797566677650",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-18",
-      "car": "포터2",
-      "work": "후면유리 + 거래처(율길)",
-      "glass": 100000,
-      "tint": 0,
-      "trip": 0,
-      "amount": 100000,
-      "createdAt": "2026-12-18T04:04:38.343Z"
-    },
-    {
-      "id": "lg_1797567313919",
-      "kind": "입금대기",
-      "pays": [
-        "계좌이체"
-      ],
-      "date": "2026-12-18",
-      "car": "봉고3",
-      "work": "전면유리(시중품) + 거래처(율길)",
-      "glass": 200000,
-      "tint": 0,
-      "trip": 0,
-      "amount": 200000,
-      "createdAt": "2026-12-18T04:15:14.937Z"
+      "createdAt": "2026-12-23T03:45:14.865311Z"
     }
   ],
-  "receivablesUpdatedAt": 1797932512928,
+  "receivables": [
+    {
+      "id": "lg_1797997514358",
+      "kind": "입금대기",
+      "pays": [
+        "계좌이체"
+      ],
+      "date": "2026-12-23",
+      "car": "Hx-300",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "",
+      "wsNoSelf": false,
+      "work": "붐대유리",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 0,
+      "selfPay": 0,
+      "tint": 0,
+      "trip": 0,
+      "vat": false,
+      "amount": 0
+    }
+  ],
+  "receivablesUpdatedAt": 1797998965990,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
