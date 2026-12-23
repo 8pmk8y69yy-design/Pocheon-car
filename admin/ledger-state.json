@@ -395,6 +395,21 @@
   ],
   "pendingItems": [
     {
+      "id": "lg_1798007014996",
+      "date": "2026-12-23",
+      "car": "제네시스 G80",
+      "work": "전면유리 + 썬팅",
+      "glass": 520000,
+      "tint": 150000,
+      "trip": 0,
+      "total": 670000,
+      "pay": "현금",
+      "payTags": [
+        "현금"
+      ],
+      "createdAt": "2026-12-23T06:23:35.860127Z"
+    },
+    {
       "id": "lg_1797997514358",
       "date": "2026-12-23",
       "car": "Hx-300",
@@ -411,6 +426,30 @@
     }
   ],
   "receivables": [
+    {
+      "id": "lg_1798007014996",
+      "kind": "입금대기",
+      "pays": [
+        "현금"
+      ],
+      "date": "2026-12-23",
+      "car": "제네시스 G80",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "",
+      "wsNoSelf": false,
+      "work": "전면유리 + 썬팅",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 520000,
+      "selfPay": 200000,
+      "tint": 150000,
+      "trip": 0,
+      "vat": false,
+      "amount": 670000
+    },
     {
       "id": "lg_1797997514358",
       "kind": "입금대기",
@@ -436,7 +475,7 @@
       "amount": 0
     }
   ],
-  "receivablesUpdatedAt": 1797998965990,
+  "receivablesUpdatedAt": 1798007989690,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
