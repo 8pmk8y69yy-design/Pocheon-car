@@ -425,6 +425,21 @@
   ],
   "pendingItems": [
     {
+      "id": "lg_1798095093522",
+      "date": "2026-12-24",
+      "car": "기아 더 뉴 모하비",
+      "work": "후면유리 + 탈부착 + 거래처(현대자동차)",
+      "glass": 0,
+      "tint": 0,
+      "trip": 0,
+      "total": 0,
+      "pay": "카드",
+      "payTags": [
+        "카드"
+      ],
+      "createdAt": "2026-12-24T06:51:34.197743Z"
+    },
+    {
       "id": "lg_1798086327676",
       "date": "2026-12-24",
       "car": "케타 페로다(지게차)",
@@ -456,6 +471,30 @@
     }
   ],
   "receivables": [
+    {
+      "id": "lg_1798095093522",
+      "kind": "입금대기",
+      "pays": [
+        "카드"
+      ],
+      "date": "2026-12-24",
+      "car": "기아 더 뉴 모하비",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "현대자동차",
+      "wsNoSelf": true,
+      "work": "후면유리 + 탈부착 + 거래처(현대자동차)",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 0,
+      "selfPay": 0,
+      "tint": 0,
+      "trip": 0,
+      "vat": false,
+      "amount": 0
+    },
     {
       "id": "lg_1798086167026",
       "kind": "입금대기",
@@ -846,7 +885,7 @@
       "createdAt": "2026-12-18T04:15:14.937Z"
     }
   ],
-  "receivablesUpdatedAt": 1798087175379,
+  "receivablesUpdatedAt": 1798096332110,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
