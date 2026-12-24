@@ -1,7 +1,13 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-23T09:39:33Z",
+  "updatedAt": "2026-12-24T08:05:42Z",
   "photos": [
+    {
+      "id": "ph_dx550lc7_frame_removed_20261224",
+      "title": "두산 DX550LC-7 앞유리 프레임 탈거",
+      "src": "./photos/dx550lc7-removed-20261224.jpg?v=20261224",
+      "date": "2026-12-24"
+    },
     {
       "id": "ph_genesis_g80_removed_20261223",
       "title": "제네시스 G80 앞유리 탈거",
