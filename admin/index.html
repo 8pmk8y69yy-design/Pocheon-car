@@ -2250,6 +2250,24 @@
         if(ro) ro.classList.add('is-on');
       }
     }
+    if(ledgerMode === 'car' && sideChip){
+      [partsR, partsL].forEach(function(box){
+        if(!box) return;
+        box.querySelectorAll('.lg-part').forEach(function(p){
+          var partName = p.getAttribute('data-part') || '';
+          if(!partName || wStr.indexOf(partName) < 0) return;
+          p.classList.add('is-on');
+          sideChip.classList.add('is-on');
+          var sd = box === partsR ? 'R' : 'L';
+          if(sideOpts){
+            var sb = sideOpts.querySelector('.lg-side[data-side="' + sd + '"]');
+            if(sb) sb.classList.add('is-on');
+            sideOpts.classList.add('is-open');
+          }
+          box.classList.add('is-open');
+        });
+      });
+    }
     var wsChipE = document.getElementById('lg-ws-chip');
     var wsBoxE = document.getElementById('lg-ws-box');
     var wsNameE = document.getElementById('lg-ws-name');
