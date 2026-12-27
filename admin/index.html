@@ -3873,6 +3873,12 @@
   ];
   var START = new Date(2026, 11, 28, 19, 20, 0);   // 다음 업로드: 2026-12-28(월) 19:20
   var K_DEL = 'pocheon_admin_ig_del_v1';
+  // [삭제]를 누르면 메모 보관 Google Form(메모장과 같은 폼)으로도 신호를 보낸다(익명 POST).
+  // 하루 1회(09:30) '현황 새로고침' 예약 작업이 이 응답(ig_queue_del)을 읽어 IG_QUEUE·notes.md 에서 항목을 뺀다.
+  var IG_DEL_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfh402_F9blK1B7JtRe81zPSYbuaI-nN2ANp9fI2T7n7TCO3w/formResponse';
+  var IG_DEL_ENTRY_ACT = 'entry.870925923';   // 구분(삭제)
+  var IG_DEL_ENTRY_ID = 'entry.956834861';    // 번호(ig_queue_del)
+  var IG_DEL_ENTRY_TXT = 'entry.639609122';   // 내용(JSON {id,title,file})
   var openBtn = document.getElementById('ig-open');
   var topCnt = document.getElementById('ig-top-cnt');
   var modal = document.getElementById('ig-modal');
@@ -3981,6 +3987,14 @@
         var arr = readDel();
         if(arr.indexOf(it.id) < 0){ arr.push(it.id); writeDel(arr); }
         render();
+        // 이 기기에서는 즉시 숨기고, 다른 기기·동기화 반영용으로 구글 폼에 삭제 신호를 남긴다(하루 1회 09:30 반영).
+        try{
+          var igDelFd = new FormData();
+          igDelFd.append(IG_DEL_ENTRY_ACT, '삭제');
+          igDelFd.append(IG_DEL_ENTRY_ID, 'ig_queue_del');
+          igDelFd.append(IG_DEL_ENTRY_TXT, JSON.stringify({ id: it.id, title: it.title || '', file: it.file || '' }));
+          fetch(IG_DEL_FORM_URL, { method: 'POST', mode: 'no-cors', body: igDelFd }).catch(function(){});
+        }catch(e){}
       });
       info.appendChild(delBtn);
 
