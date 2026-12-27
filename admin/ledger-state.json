@@ -1,6 +1,6 @@
 {
   "month": "2026-12",
-  "lastClosedAt": "2026-12-24T21:10:58+09:00",
+  "lastClosedAt": "2026-12-24T21:10:34+09:00",
   "localResetBefore": "2026-12-09T12:15:00.000Z",
   "closedItems": [
     {
@@ -492,7 +492,8 @@
       "tint": 0,
       "trip": 0,
       "vat": false,
-      "amount": 0
+      "amount": 0,
+      "paidAt": 1798346549074
     },
     {
       "id": "lg_1798098810572",
@@ -884,7 +885,7 @@
       "createdAt": "2026-12-18T04:15:14.937Z"
     }
   ],
-  "receivablesUpdatedAt": 1798099769580,
+  "receivablesUpdatedAt": 1798349004528,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
