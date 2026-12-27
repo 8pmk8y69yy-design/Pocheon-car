@@ -74,6 +74,9 @@
   .top-queue{display:flex;flex-direction:column;gap:2px;align-items:flex-end;flex-shrink:0}
   .tq-item{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:#b8cde2;line-height:1.25}
   .tq-item b{color:var(--yellow);font-weight:900}
+  button.tq-item{background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+  button.tq-item:active{opacity:.72}
+  button.tq-item b{text-decoration:underline;text-underline-offset:2px}
   .top-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
   .top-row .stamp{margin-top:0}
   .top-row .lg-open-btn{position:static;right:auto;bottom:auto;box-shadow:none}
@@ -209,17 +212,6 @@
     font-size:10.5px;font-weight:700;line-height:1;padding:4px 6px;cursor:pointer;
   }
   .memo-edit:active{background:#e9eff7;color:#0f2c4c}
-  /* 플레이스 좋은 점 / 부족한 점 2칸 카드 */
-  .pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-  .pf-box{border-radius:11px;padding:10px 10px 9px;border:1px solid #e3eaf3;background:#f8fafd;min-width:0}
-  .pf-box.good{border-color:rgba(22,163,74,.38);background:rgba(22,163,74,.05)}
-  .pf-box.bad{border-color:rgba(220,38,38,.36);background:rgba(220,38,38,.05)}
-  .pf-hd{font-size:11.5px;font-weight:800;display:flex;align-items:center;gap:4px;margin-bottom:6px}
-  .pf-box.good .pf-hd{color:#15803d}
-  .pf-box.bad .pf-hd{color:#b91c1c}
-  .pf-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
-  .pf-list li{font-size:11px;line-height:1.42;color:#27425e;word-break:keep-all}
-  .pf-list li b{color:#0f2c4c;font-weight:800}
   .memo-del{
     flex-shrink:0;border:1px solid #f2c4c4;border-radius:6px;background:#fff5f5;color:#d93838;
     font-size:10.5px;font-weight:700;line-height:1;padding:4px 6px;cursor:pointer;
@@ -335,6 +327,19 @@
   .ph-btn-save{flex:1 1 0;text-align:center;text-decoration:none;background:#1b6ec2;color:#fff;border:1px solid #1b6ec2;border-radius:9px;padding:8px 0;font-size:12px;font-weight:800;cursor:pointer}
   .ph-btn-del{flex:1 1 0;background:#fff;color:#d63939;border:1px solid #f0bebe;border-radius:9px;padding:8px 0;font-size:12px;font-weight:800;font-family:inherit;cursor:pointer}
   .ph-empty{background:#fff;border:1px dashed #cfdbe8;border-radius:14px;padding:28px 16px;text-align:center;color:#6c8097;font-size:13px;font-weight:600;line-height:1.5}
+  /* 인스타 릴스 대기열 */
+  .ig-item{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:12px;box-shadow:0 2px 6px rgba(15,44,76,.04);display:flex;gap:12px;align-items:center}
+  .ig-item.is-next{border-color:#f0cd35;box-shadow:0 2px 10px rgba(255,210,0,.18)}
+  .ig-thumb-link{display:block;width:84px;height:140px;border-radius:10px;overflow:hidden;flex:0 0 auto;border:1px solid #e1e9f3;background:#0f2c4c}
+  .ig-thumb{width:100%;height:100%;object-fit:cover;display:block}
+  .ig-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .ig-order{font-size:10.5px;font-weight:800;color:#1b6ec2}
+  .ig-title{font-size:13.5px;font-weight:800;color:#0f2c4c;line-height:1.35;word-break:keep-all}
+  .ig-note{font-size:11.5px;color:#7488a0;font-weight:600;line-height:1.35;word-break:keep-all}
+  .ig-date{font-size:11.5px;font-weight:700;color:#5c7592}
+  .ig-date b{color:#0f2c4c}
+  .ig-next-tag{display:inline-block;margin-left:4px;background:#fff3bf;color:#8a6400;border-radius:5px;padding:1px 5px;font-size:9.5px;font-weight:800}
+  .ig-item .ph-btn-del{width:100%;flex:none;margin-top:2px}
   /* 달력 모달 */
   .cal-card{background:#fff;border:1px solid #e3eaf3;border-radius:16px;padding:14px;box-shadow:0 2px 8px rgba(15,44,76,.05)}
   .cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -492,41 +497,7 @@
 
   /* ---------------- 2. 이번 주 실제 반응 ---------------- */
   .reach{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .trk-card{background:#fff;border:1px solid #e3eaf3;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px rgba(15,44,76,.04)}
-  .trk-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
-  .trk-title{font-size:12px;font-weight:800;color:#0f2c4c;display:flex;align-items:center;gap:6px;min-width:0}
-  .trk-dot{width:6px;height:6px;border-radius:50%;background:#1f9d63;display:inline-block;flex:0 0 auto}
-  .trk-sum{font-size:11px;font-weight:700;color:#5c7592;margin-left:2px;white-space:nowrap}
-  .trk-meta{font-size:10.5px;font-weight:700;color:#8fa0b5;display:flex;align-items:center;gap:5px;flex:0 0 auto}
-  .trk-ref,.trk-fold{border:1px solid #dbe4f0;background:#f5f8fc;color:#4a617d;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;cursor:pointer}
-  .trk-body{margin-top:8px}
-  .trk-card.is-closed .trk-body{display:none}
-  .trk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-  .trk-box{background:#f5f8fc;border:1px solid #e6edf6;border-radius:9px;padding:6px 6px;text-align:center}
-  .trk-box.is-hi{background:#0f2c4c;border-color:#0f2c4c;color:#fff}
-  .trk-l{font-size:10px;font-weight:700;color:#7a8da5}
-  .trk-box.is-hi .trk-l{color:#cbd8e8}
-  .trk-v{font-size:14px;font-weight:900;color:#0f2c4c;margin-top:1px}
-  .trk-box.is-hi .trk-v{color:#ffd13b}
-  .trk-srcs{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
-  .trk-chip{font-size:10.5px;font-weight:700;color:#3d536e;background:#eef3f9;border-radius:999px;padding:3px 8px}
-  .trk-chip b{color:#0f2c4c;margin-left:3px}
-  .rk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-  .rk-item{display:flex;flex-direction:column;align-items:center;gap:3px;background:#f7fafe;border:1px solid #e6edf6;border-radius:11px;padding:7px 4px;text-align:center}
-  .rk-badge{width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;background:#eef3f9;color:#5c7592}
-  .rk-badge svg.i{width:15px;height:15px}
-  .rk-item.is-g{background:#fffdf4;border-color:#f5df94}
-  .rk-item.is-g .rk-badge{background:#fff3bf;color:#c78800}
-  .rk-item.is-s{background:#fafcff;border-color:#d7e1ec}
-  .rk-item.is-s .rk-badge{background:#eaeff5;color:#6b7c93}
-  .rk-item.is-b{background:#fffaf6;border-color:#f0cfb3}
-  .rk-item.is-b .rk-badge{background:#fbe8d8;color:#b5601d}
-  .rk-item span{font-size:9.5px;font-weight:800;color:#33506f;letter-spacing:-.02em;line-height:1.2;word-break:keep-all}
-  .rk-item b{font-size:8.5px;font-weight:800;color:#8fa0b5;line-height:1.1}
-  .rk-item.is-g b{color:#b87b00}
-  .rk-item.is-s b{color:#5e7087}
-  .rk-item.is-b b{color:#a85515}
-  .rk-note{margin-top:6px;font-size:10px;font-weight:600;color:#8fa0b5;text-align:right}
+  .trk-fold{border:1px solid #dbe4f0;background:#f5f8fc;color:#4a617d;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;cursor:pointer}
   .r-box{
     background:#fff;border:1px solid #e8eef6;border-radius:14px;
     padding:11px 10px 10px;box-shadow:0 1px 3px rgba(16,40,70,.05);
@@ -878,7 +849,7 @@
   .lg-page-head{background:linear-gradient(160deg,#0f2c4c 0%,#173c64 62%,#1b4573 100%);padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-radius:0 0 22px 22px;box-shadow:0 6px 18px rgba(15,44,76,.18)}
   .lg-page-head-in{max-width:440px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
   .lg-page-body{max-width:440px;margin:0 auto;padding:14px 14px 36px}
-  .lg-logo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:11px;padding:6px 4px;background:#fff;border:1px solid #e4ecf5;border-radius:16px;box-shadow:0 2px 10px rgba(15,44,76,.04)}
+  .lg-logo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:11px;padding:6px 4px;background:#fff;border:1px solid #e4ecf5;border-radius:16px;box-shadow:0 2px 10px rgba(15,44,76,.04)}
   .lg-logo-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px;border-radius:11px;border:0;background:transparent;color:#0f2c4c;cursor:pointer;font-family:inherit}
   .lg-logo-btn:active{transform:scale(.94);background:#f3f8ff}
   .lg-logo-ico{width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 8px rgba(15,44,76,.14)}
@@ -892,6 +863,17 @@
   .lg-logo-cnt{position:absolute;top:1px;right:calc(50% - 20px);background:#e5484d;color:#fff;font-size:9px;font-weight:800;padding:0 4px;min-width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.18)}
   .lg-logo-cnt[hidden]{display:none}
   .lg-submodal{z-index:950}
+  #lg-out-modal{z-index:970}
+  .lg-out-phone-row{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .lg-out-lbl{font-size:11.5px;font-weight:800;color:#1b4f8c;white-space:nowrap}
+  .lg-out-send-row{display:flex;gap:8px}
+  .lg-out-send-row .vat-send{flex:1 1 0;min-width:0;padding:14px 6px;font-size:13.5px;white-space:nowrap}
+  .vat-send.lg-out-sms{background:linear-gradient(180deg,#10b981 0%,#059669 100%);box-shadow:0 10px 22px rgba(5,150,105,.26)}
+  .vat-send.lg-out-sms:active{background:linear-gradient(180deg,#0da271 0%,#04835d 100%)}
+  .ins-out-btn{display:block;width:100%;margin-top:9px;border:1px solid #a7e3c8;background:#ecfdf5;color:#047857;border-radius:10px;padding:9px 0;font-size:12.5px;font-weight:800;font-family:inherit;cursor:pointer;touch-action:manipulation}
+  .ins-out-btn:active{background:#d9f7e9}
+  .lg-out-btn{border:1px solid #a7e3c8;background:#ecfdf5;color:#047857;border-radius:7px;padding:4px 8px;font-size:10.5px;font-weight:800;font-family:inherit;cursor:pointer}
+  .lg-out-btn:active{background:#d9f7e9}
   .lg-st-badge{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;border-radius:6px;margin-left:5px;vertical-align:middle}
   .lg-st-badge.done{background:#e3f5ec;color:#177e4e}
   .lg-st-badge.wait{background:#fff4db;color:#9a6700}
@@ -1021,7 +1003,6 @@
   <symbol id="i-follow" viewBox="0 0 24 24"><circle cx="10" cy="8.6" r="3.4"/><path d="M3.8 19.5a6.4 6.4 0 0 1 10.4-4.7"/><path d="M17.4 14.6v5.2M14.8 17.2h5.2"/></symbol>
   <symbol id="i-diamond" viewBox="0 0 24 24"><path d="M6.5 4.8h11l3.3 4.8L12 20 3.2 9.6 6.5 4.8Z"/><path d="M3.2 9.6h17.6"/><path d="M9.1 4.8 12 20l2.9-15.2"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5.2 19.6a6.8 6.8 0 0 1 13.6 0"/></symbol>
-  <symbol id="i-medal" viewBox="0 0 24 24"><path d="M7.5 3.6h9l-2 5.4h-5l-2-5.4Z"/><circle cx="12" cy="14.5" r="5.5"/><path d="M12 11.8l.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3.8-1.6Z"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.6 4.6L19 7.4"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></symbol>
   <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M4.4 10.6v2.8l11.2 5V5.6l-11.2 5Z"/><path d="M18.4 9.2a3.2 3.2 0 0 1 0 5.6"/><path d="M6.4 14.2v3.6c0 .9.7 1.6 1.6 1.6h1"/></symbol>
@@ -1039,8 +1020,7 @@
         </div>
         <div class="top-queue">
           <span class="tq-item">블로그 <b>10건</b></span>
-          <span class="tq-item">인스타 <b>10건</b></span>
-          <span class="tq-item">목소리 <b>0건</b></span>
+          <button type="button" class="tq-item" id="ig-open" aria-label="인스타 릴스 대기열 열기">인스타 <b id="ig-top-cnt">10건</b></button>
         </div>
       </div>
       <div class="top-row">
@@ -1194,55 +1174,7 @@
       </div>
     </section>
 
-    <div class="trk-card" id="rk-card" style="margin-top:8px">
-        <div class="trk-head">
-          <div class="trk-title">📍 플레이스 순위<span class="trk-sum">1위 3건 · 3위 1건 · 6위 2건</span></div>
-          <div class="trk-meta">
-            <button type="button" class="trk-fold" data-card-fold="rk-card" aria-expanded="true">▴ 접기</button>
-          </div>
-        </div>
-        <div class="trk-body">
-          <div class="rk-grid" id="rk-grid">
-            <div class="rk-item"><span>포천 중장비유리</span><b>1위</b></div>
-            <div class="rk-item"><span>포천 화물차유리</span><b>1위</b></div>
-            <div class="rk-item"><span>포천 굴삭기유리</span><b>1위</b></div>
-            <div class="rk-item"><span>포천 자동차유리교환</span><b>3위</b></div>
-            <div class="rk-item"><span>포천 차유리</span><b>6위</b></div>
-            <div class="rk-item"><span>포천자동차유리</span><b>6위</b></div>
-          </div>
-          <div class="rk-note">2026-12-24 00:21 확인 · 매일 09:30 자동 갱신</div>
-        </div>
-      </div>
 
-    <div class="trk-card" id="pf-card" style="margin-top:8px">
-        <div class="trk-head">
-          <div class="trk-title">📊 플레이스 · 매출 진단<span class="trk-sum">강점 3 · 보완 3</span></div>
-          <div class="trk-meta">
-            <button type="button" class="trk-fold" data-card-fold="pf-card" aria-expanded="true">▴ 접기</button>
-          </div>
-        </div>
-        <div class="trk-body">
-          <div class="pf-grid">
-            <div class="pf-box good">
-              <div class="pf-hd">▲ 좋은 점</div>
-              <ul class="pf-list">
-                <li>• <b>중장비·화물·굴삭기유리 1위</b> (특화 키워드 강점 유지)</li>
-                <li>• <b>12월 매출 722만 원 · 21건</b> (12-12 89만 → +633만, 승용·화물·중장비·거래처 고른 유입)</li>
-                <li>• <b>계좌이체 494만(14건) · 카드 126만 · 현금 102만</b> + 블로그 리뷰 5건 확보</li>
-              </ul>
-            </div>
-            <div class="pf-box bad">
-              <div class="pf-hd">▼ 부족한 점</div>
-              <ul class="pf-list">
-                <li>• <b>'포천 차유리'·'포천자동차유리' 6위 · 업종 '썬팅,광택'</b> (자동차유리 반영 대기, 대표 키워드 보완)</li>
-                <li>• <b>입금대기 2건 67만 원 · 보험 1건</b> (제네시스 G80 67만·Hx-300 0원 — 입금완료 체크 필요)</li>
-                <li>• <b>썬팅 동시 시공 8건(38%) · 79만 원</b> (유리 단독 13건 — 썬팅 동시 시공 확대 여지)</li>
-              </ul>
-            </div>
-          </div>
-          <div class="rk-note">플레이스 순위 · 12월 가계부 기준 (2026-12-24)</div>
-        </div>
-      </div>
 
   </main>
 
@@ -1263,14 +1195,6 @@
   </div>
   <div class="lg-page-body">
       <div class="lg-logo-grid" aria-label="가계부 바로가기">
-        <button type="button" class="lg-logo-btn" id="lg-open-out">
-          <span class="lg-logo-ico c-sky"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9 22 2Z"/></svg></span>
-          <span class="lg-logo-lbl">출고안내</span>
-        </button>
-        <button type="button" class="lg-logo-btn" id="lg-open-quote">
-          <span class="lg-logo-ico c-mint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg></span>
-          <span class="lg-logo-lbl">견적안내</span>
-        </button>
         <button type="button" class="lg-logo-btn" id="ins-open" aria-label="입금확인 열기">
           <span class="lg-logo-cnt" id="ins-badge" hidden>0</span>
           <span class="lg-logo-ico c-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span>
@@ -1419,76 +1343,44 @@
             <input type="tel" class="lg-sub-inp" id="lg-cr-tel" placeholder="전화번호" autocomplete="off">
           </div>
         </div>
-        <div class="lg-field" style="margin-top:6px;margin-bottom:4px">
-          <label class="lg-label" for="lg-tel">손님 번호 (출고 문자용 · 선택)</label>
-          <input class="lg-input" id="lg-tel" type="tel" placeholder="01012345678 (적고 저장하면 아래 발송 대기 생성)" autocomplete="off">
-        </div>
         <button type="button" class="lg-save" id="lg-save">구글 시트에 저장하기</button>
         <div class="lg-msg" id="lg-msg"></div>
-      </div>
-
-      <div class="vat-quote" id="lg-sms-card" hidden style="margin-top:10px;border-color:#bfe8d8;background:#f4fbf8">
-        <div class="vat-quote-head" style="margin-bottom:6px">
-          <span class="vat-dot" aria-hidden="true" style="background:#10b981"></span>
-          <h3>📩 출고 문자 바로 발송</h3>
-        </div>
-        <div id="lg-sms-list" style="display:flex;flex-direction:column;gap:6px"></div>
       </div>
   </div>
 </div>
 
-<!-- ===== 가계부 서브 모달 4종 ===== -->
-<div class="ins-modal lg-submodal" id="lg-out-modal" hidden role="dialog" aria-modal="true" aria-label="출고 안내 + 리뷰 부탁 복사">
+<!-- ===== 가계부 서브 모달 ===== -->
+<!-- ===== 출고안내 발송 모달 (입금확인 카드에서 열림) ===== -->
+<div class="ins-modal lg-submodal" id="lg-out-modal" hidden role="dialog" aria-modal="true" aria-label="출고안내 발송">
   <div class="ins-m-head">
     <div>
-      <h2>📩 출고 안내 + 리뷰 부탁</h2>
-      <div class="ins-m-sub">복사해서 손님께 바로 보내세요</div>
+      <h2>📩 출고안내 발송</h2>
+      <div class="ins-m-sub" id="lg-out-sub">손님께 보낼 출고 안내 문구입니다</div>
     </div>
     <button type="button" class="ins-m-close" data-lg-subclose="lg-out-modal">닫기</button>
   </div>
   <div class="ins-m-body">
     <div class="vat-quote" style="margin-top:0">
       <div id="lg-out-body">
-        <div style="display:flex;gap:6px;margin-bottom:7px">
-          <button type="button" class="vat-default" id="lg-out-tint" title="썬팅 안내 줄 포함/제외">썬팅 포함</button>
+        <div class="lg-out-phone-row">
+          <label class="lg-out-lbl" for="lg-out-tel">손님 전화번호</label>
+          <input type="tel" class="lg-sub-inp" id="lg-out-tel" placeholder="01012345678 (문자 보낼 때 필요)" autocomplete="off" inputmode="tel" style="margin-bottom:0">
+        </div>
+        <div style="display:flex;gap:6px;margin:8px 0 7px;flex-wrap:wrap">
+          <button type="button" class="vat-default" id="lg-out-tint" title="썬팅 안내 줄 포함/제외">썬팅 포함 ON</button>
           <button type="button" class="vat-acct" id="lg-out-link">리뷰 링크만</button>
+          <button type="button" class="vat-acct" id="lg-out-default" title="수정한 문구를 기본 문구로 되돌리기">기본문구</button>
         </div>
-        <textarea class="vat-preview" id="lg-out-preview" rows="9" aria-label="출고 안내 및 리뷰 부탁 문구 (직접 수정 가능)" spellcheck="false"></textarea>
-        <button type="button" class="vat-send" id="lg-out-copy">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
-          <span>출고 안내 + 리뷰 문구 복사하기</span>
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="ins-modal lg-submodal" id="lg-quote-modal" hidden role="dialog" aria-modal="true" aria-label="고객 발송용 견적 안내">
-  <div class="ins-m-head">
-    <div>
-      <h2>💬 고객 발송용 견적 안내</h2>
-      <div class="ins-m-sub">입력한 금액으로 자동 계산됩니다</div>
-    </div>
-    <button type="button" class="ins-m-close" data-lg-subclose="lg-quote-modal">닫기</button>
-  </div>
-  <div class="ins-m-body">
-    <div class="vat-quote" style="margin-top:0">
-      <div id="lg-quote-body">
-        <div style="display:flex;gap:6px;margin-bottom:7px">
-          <button type="button" class="vat-default" id="lg-quote-default" title="수정한 문구를 기본 문구로 되돌리기">기본문구</button>
-          <button type="button" class="vat-acct" id="lg-quote-acct">계좌번호만 복사</button>
+        <textarea class="vat-preview" id="lg-out-preview" rows="10" aria-label="출고 안내 문구 (직접 수정 가능)" spellcheck="false"></textarea>
+        <div class="lg-out-send-row">
+          <button type="button" class="vat-send" id="lg-out-copy">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
+            <span>문구 복사하기</span>
+          </button>
+          <button type="button" class="vat-send lg-out-sms" id="lg-out-sms">
+            <span>📩 문자 바로 발송</span>
+          </button>
         </div>
-        <textarea class="vat-preview" id="lg-quote-preview" rows="9" aria-label="고객 발송용 견적 안내 문구 (직접 수정 가능)" spellcheck="false">[포천 차유리 견적 안내]
-
-총 합계금액: 0원
-
-국민은행  엄서훈(포천차유리)
-217-801-04-203769 입니다
-감사합니다</textarea>
-        <button type="button" class="vat-send" id="lg-quote-copy">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3.4" width="12.2" height="15" rx="2.4"/><path d="M15.4 18.4a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.4V9.6a2.6 2.6 0 0 1 2.6-2.6"/></svg>
-          <span>견적 안내 문구 복사하기</span>
-        </button>
       </div>
     </div>
   </div>
@@ -2415,11 +2307,6 @@
   var totalEl = document.getElementById('lg-total');
   var totalLabelEl = document.getElementById('lg-total-label');
   var vatBtn = document.getElementById('lg-vat-btn');
-  var quoteEl = document.getElementById('lg-quote-preview');
-  var quoteCopyBtn = document.getElementById('lg-quote-copy');
-  var quoteAcctBtn = document.getElementById('lg-quote-acct');
-  var quoteDefBtn = document.getElementById('lg-quote-default');
-  var quoteEdited = false;
   var saveBtn = document.getElementById('lg-save');
   var msgEl = document.getElementById('lg-msg');
   var chipsWrap = document.getElementById('lg-chips');
@@ -2496,260 +2383,6 @@
     if(el.value !== clean) el.value = clean;
     return parseInt(clean, 10) || 0;
   }
-  function buildQuoteText(){
-    var car = (carEl.value || '').trim();
-    var work = (workEl.value || '').trim();
-    var g = numVal(glassEl);
-    var t = numVal(tintEl);
-    var tr = numVal(tripEl);
-    var base = calcEffectiveBase(g, t, tr);
-    var vatAmt = vatOn ? Math.round(base * 0.1) : 0;
-    var tot = base + vatAmt;
-    var lines = ['[포천 차유리 견적 안내]', ''];
-    if(car) lines.push('차량: ' + car);
-    if(work) lines.push('내용: ' + work);
-    if(g > 0) lines.push('유리: ' + fmt(g));
-    if(t > 0) lines.push('썬팅: ' + fmt(t));
-    if(tr > 0) lines.push('출장: ' + fmt(tr));
-    if(vatOn) lines.push('부가세(10%): ' + fmt(vatAmt));
-    lines.push('총 합계금액: ' + fmt(tot));
-    lines.push('');
-    lines.push('국민은행  엄서훈(포천차유리)');
-    lines.push('217-801-04-203769 입니다');
-    lines.push('감사합니다');
-    return lines.join('\n');
-  }
-  function updateQuotePreview(force){
-    if(!quoteEl) return;
-    if(force) quoteEdited = false;
-    if(!quoteEdited) quoteEl.value = buildQuoteText();
-  }
-  function copyText(text, label){
-    function done(){
-      var tEl = document.getElementById('toast');
-      var tTxt = document.getElementById('toast-txt');
-      if(tEl && tTxt){
-        tTxt.textContent = label || '복사됨!';
-        tEl.classList.add('show');
-        clearTimeout(copyText._tm);
-        copyText._tm = setTimeout(function(){ tEl.classList.remove('show'); }, 1800);
-      }
-      if(msgEl){
-        msgEl.style.color = '#1f9d63';
-        msgEl.textContent = label || '복사했어요!';
-        setTimeout(function(){ if(msgEl.textContent === (label || '복사했어요!')) msgEl.textContent = ''; }, 2500);
-      }
-    }
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(done).catch(function(){
-        var ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try{ document.execCommand('copy'); }catch(e){}
-        document.body.removeChild(ta);
-        done();
-      });
-    } else {
-      var ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try{ document.execCommand('copy'); }catch(e){}
-      document.body.removeChild(ta);
-      done();
-    }
-  }
-  if(quoteEl){
-    quoteEl.addEventListener('input', function(){ quoteEdited = true; });
-  }
-  if(quoteCopyBtn){
-    quoteCopyBtn.addEventListener('click', function(){
-      copyText(quoteEl ? quoteEl.value : buildQuoteText(), '견적 안내 문구 복사 완료!');
-    });
-  }
-  if(quoteAcctBtn){
-    quoteAcctBtn.addEventListener('click', function(){
-      copyText('국민은행  엄서훈(포천차유리)\n217-801-04-203769 입니다\n감사합니다', '계좌번호 복사 완료!');
-    });
-  }
-  if(quoteDefBtn){
-    quoteDefBtn.addEventListener('click', function(){ updateQuotePreview(true); });
-  }
-
-  var outEl = document.getElementById('lg-out-preview');
-  var outCopyBtn = document.getElementById('lg-out-copy');
-  var outLinkBtn = document.getElementById('lg-out-link');
-  var outTintBtn = document.getElementById('lg-out-tint');
-  var outTintOn = false;
-  var outEdited = false;
-  function hasTintWork(){
-    var w = (workEl && workEl.value) ? workEl.value : '';
-    var t = numVal(tintEl);
-    return t > 0 || w.indexOf('썬팅') !== -1;
-  }
-  function isSideWorkText(w){
-    if(w.indexOf('측면유리') !== -1) return true;
-    return /(운전석|조수석)[^+\n]*유리/.test(w);
-  }
-  function getTintPart(){
-    if(tintOpts){
-      var onBtn = tintOpts.querySelector('.lg-tpart.is-on');
-      if(onBtn) return onBtn.getAttribute('data-tpart');
-    }
-    var w = (workEl && workEl.value) ? workEl.value : '';
-    var sideOnly = isSideWorkText(w) && w.indexOf('전면유리') === -1 && w.indexOf('후면유리') === -1;
-    if(w.indexOf('전면유리') !== -1 && w.indexOf('후면유리') === -1 && !sideOnly) return '전면';
-    if(w.indexOf('후면유리') !== -1 && w.indexOf('전면유리') === -1 && !sideOnly) return '후면';
-    if(sideOnly) return '측면';
-    return '전체';
-  }
-  function buildOutText(){
-    var w = (workEl && workEl.value) ? workEl.value : '';
-    var isFront = w.indexOf('전면유리') !== -1;
-    var isRear = w.indexOf('후면유리') !== -1;
-    var isSide = isSideWorkText(w);
-    var lines = ['오늘 시공 맡겨 주셔서 감사합니다. 포천차유리입니다.', ''];
-
-    if(isFront || isRear){
-      lines.push('[출고 후 주의사항]');
-      lines.push('• 테이프는 내일(24시간 뒤) 천천히 떼어 주세요.');
-      if(isFront){
-        lines.push('• 실리콘이 굳기 전(2~3일)에는 자동·고압 세차, 문 세게 닫기, 창문을 연 고속주행(공기압으로 유리가 밀릴 수 있음)을 피해 주세요.');
-      }else{
-        lines.push('• 실리콘이 굳기 전(2~3일)에는 자동·고압 세차, 창문을 연 주행(공기 흐름으로 유리가 밀리거나 떨어질 수 있음)을 피해 주세요.');
-      }
-      lines.push('');
-    }else if(isSide && !outTintOn){
-      lines.push('바로 정상 운행 및 창문 사용 가능하시며, 혹시 주행 중 소리나 불편한 점 있으시면 언제든 연락 주세요.');
-      lines.push('');
-    }
-
-    if(outTintOn){
-      var tp = getTintPart();
-      lines.push('[썬팅 후 주의사항]');
-      if(tp === '측면' || tp === '전체'){
-        lines.push('• 2~3일(겨울철 3~5일)간은 창문을 여닫을 때 필름 끝부분이 꺾이지 않는지 보면서 닫아 주세요.');
-      }
-      if(tp === '전면' || tp === '전체'){
-        lines.push('• 앞유리 썬팅 시 2일간은 유리 방향 히터·에어컨 바람을 피해 주세요(필름 들뜸 주의).');
-      }
-      lines.push('• 마르는 동안 뿌옇게 보이거나 작은 물방울이 보일 수 있는데, 시간이 지나면 자연스럽게 사라집니다.');
-      if(tp === '후면' || tp === '전체'){
-        lines.push('• 뒷유리 열선은 2~3일 뒤부터 사용해 주세요.');
-      }
-      lines.push('');
-    }
-
-    if(isSide && outTintOn && !isFront && !isRear){
-      lines.push('혹시 주행 중 소리나 불편한 점 있으시면 언제든 연락 주세요.');
-    }
-    lines.push('작업 만족하셨다면 짧은 리뷰 한 줄 부탁드립니다.');
-    lines.push('▶ https://naver.me/5Ol2CpOj');
-    return lines.join('\n');
-  }
-  function updateOutPreview(force){
-    if(!outEl) return;
-    if(force) outEdited = false;
-    if(outTintBtn){
-      outTintBtn.textContent = outTintOn ? '썬팅 포함 ON' : '썬팅 제외';
-      outTintBtn.style.background = outTintOn ? '#ecfdf5' : '';
-      outTintBtn.style.color = outTintOn ? '#047857' : '';
-    }
-    if(!outEdited) outEl.value = buildOutText();
-  }
-  if(outEl){
-    outEl.addEventListener('input', function(){ outEdited = true; });
-    updateOutPreview(true);
-  }
-  if(outTintBtn){
-    outTintBtn.addEventListener('click', function(){
-      outTintOn = !outTintOn;
-      updateOutPreview(true);
-    });
-  }
-  if(outCopyBtn){
-    outCopyBtn.addEventListener('click', function(){
-      copyText(outEl ? outEl.value : buildOutText(), '출고 안내 + 리뷰 문구 복사 완료!');
-    });
-  }
-  if(outLinkBtn){
-    outLinkBtn.addEventListener('click', function(){
-      copyText('https://naver.me/5Ol2CpOj', '플레이스 리뷰 링크 복사 완료!');
-    });
-  }
-  var outToggleBtn = document.getElementById('lg-out-toggle');
-  var outBodyEl = document.getElementById('lg-out-body');
-  if(outToggleBtn && outBodyEl){
-    outToggleBtn.addEventListener('click', function(){
-      var open = outBodyEl.hidden;
-      outBodyEl.hidden = !open;
-      outToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      outToggleBtn.textContent = open ? '▴ 접기' : '▾ 펼치기';
-    });
-  }
-  var quoteToggleBtn = document.getElementById('lg-quote-toggle');
-  var quoteBodyEl = document.getElementById('lg-quote-body');
-  if(quoteToggleBtn && quoteBodyEl){
-    quoteToggleBtn.addEventListener('click', function(){
-      var open = quoteBodyEl.hidden;
-      quoteBodyEl.hidden = !open;
-      quoteToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      quoteToggleBtn.textContent = open ? '▴ 접기' : '▾ 펼치기';
-    });
-  }
-
-  var SMS_KEY = 'pocheon_admin_sms_queue_v1';
-  var smsCard = document.getElementById('lg-sms-card');
-  var smsList = document.getElementById('lg-sms-list');
-  var lgTelEl = document.getElementById('lg-tel');
-  function loadSmsQueue(){
-    try{ return JSON.parse(localStorage.getItem(SMS_KEY) || '[]'); }catch(e){ return []; }
-  }
-  function saveSmsQueue(arr){
-    try{ localStorage.setItem(SMS_KEY, JSON.stringify(arr)); }catch(e){}
-  }
-  function renderSmsQueue(){
-    if(!smsCard || !smsList) return;
-    var arr = loadSmsQueue();
-    smsCard.hidden = (arr.length === 0);
-    smsList.innerHTML = '';
-    arr.forEach(function(it, idx){
-      var row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid #d4ebe1;border-radius:10px;padding:8px 10px';
-      var info = document.createElement('div');
-      info.style.cssText = 'font-size:12px;font-weight:700;color:#0f2c4c;min-width:0;word-break:break-word;flex:1';
-      info.textContent = it.car + ' · ' + it.tel + ' · ' + it.work;
-      var btns = document.createElement('div');
-      btns.style.cssText = 'display:flex;gap:5px;flex-shrink:0';
-      var sendB = document.createElement('button');
-      sendB.type = 'button';
-      sendB.textContent = '📩 발송';
-      sendB.style.cssText = 'border:0;background:#10b981;color:#fff;border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:800;cursor:pointer';
-      sendB.addEventListener('click', function(){
-        var digits = String(it.tel || '').replace(/[^0-9+]/g, '');
-        var sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? '&' : '?';
-        window.location.href = 'sms:' + digits + sep + 'body=' + encodeURIComponent(it.text || '');
-      });
-      var delB = document.createElement('button');
-      delB.type = 'button';
-      delB.textContent = '×';
-      delB.setAttribute('aria-label', '삭제');
-      delB.style.cssText = 'border:1px solid #d5e1ed;background:#f7f9fc;color:#627892;border-radius:7px;padding:5px 8px;font-size:12px;font-weight:700;cursor:pointer';
-      delB.addEventListener('click', function(){
-        var cur = loadSmsQueue(); cur.splice(idx, 1); saveSmsQueue(cur); renderSmsQueue();
-      });
-      btns.appendChild(sendB); btns.appendChild(delB);
-      row.appendChild(info); row.appendChild(btns);
-      smsList.appendChild(row);
-    });
-  }
-  renderSmsQueue();
-
   function calcEffectiveBase(g, t, tr){
     if(hasPay('보험') && claimManual && claimAmtInp){
       var edited = Number(String(claimAmtInp.value || '').replace(/[^0-9]/g, ''));
@@ -2765,18 +2398,10 @@
     var tot = vatOn ? Math.round(base * 1.1) : base;
     totalEl.textContent = fmt(tot);
     if(totalLabelEl) totalLabelEl.textContent = vatOn ? '합계 (부가세 10% 포함)' : '합계 (유리 + 썬팅 + 출장)';
-    updateQuotePreview(false);
-    var autoTint = hasTintWork();
-    if(autoTint !== outTintOn){
-      outTintOn = autoTint;
-      updateOutPreview(false);
-    }
   }
   glassEl.addEventListener('input', updateTotal);
   tintEl.addEventListener('input', updateTotal);
   if(tripEl) tripEl.addEventListener('input', updateTotal);
-  carEl.addEventListener('input', function(){ updateQuotePreview(false); });
-  workEl.addEventListener('input', function(){ updateQuotePreview(false); });
   if(vatBtn){
     vatBtn.addEventListener('click', function(){
       vatOn = !vatOn;
@@ -2803,11 +2428,6 @@
       }
     });
     workEl.value = picked.join(' + ');
-    updateQuotePreview(false);
-  }
-  function refreshOut(){
-    outTintOn = hasTintWork();
-    updateOutPreview(false);
   }
 
   chipsWrap.addEventListener('click', function(e){
@@ -2851,7 +2471,6 @@
       }
     }
     syncWorkText();
-    refreshOut();
   });
 
   if(tintOpts){
@@ -2861,7 +2480,6 @@
       var wasOn = btn.classList.contains('is-on');
       tintOpts.querySelectorAll('.lg-tpart').forEach(function(b){ b.classList.remove('is-on'); });
       if(!wasOn) btn.classList.add('is-on');
-      updateOutPreview(false);
     });
   }
   [frontOpts, rearOpts].forEach(function(box){
@@ -2870,7 +2488,6 @@
       var btn = e.target.closest('.lg-opt');
       if(!btn) return;
       btn.classList.toggle('is-on');
-      refreshOut();
     });
   });
 
@@ -2889,7 +2506,6 @@
         }
       }
       syncWorkText();
-      refreshOut();
     });
   }
 
@@ -2900,7 +2516,6 @@
       if(!btn) return;
       btn.classList.toggle('is-on');
       syncWorkText();
-      refreshOut();
     });
   });
 
@@ -3046,11 +2661,8 @@
         tintOpts.classList.remove('is-open');
         tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
       }
-      outEdited = false;
-      refreshOut();
       if(msgEl) msgEl.textContent = '';
       updateTotal();
-      updateQuotePreview(true);
     });
   }
 
@@ -3069,8 +2681,6 @@
       b.addEventListener('click', function(){ m.hidden = false; });
     }
   }
-  bindSubModal('lg-open-out', 'lg-out-modal');
-  bindSubModal('lg-open-quote', 'lg-quote-modal');
   bindSubModal('lg-open-month', 'lg-month-modal');
   document.querySelectorAll('[data-lg-subclose]').forEach(function(btn){
     btn.addEventListener('click', function(){
@@ -3167,9 +2777,12 @@
           + '<button type="button" class="lg-del" data-id="' + esc(it.id) + '" title="삭제">삭제</button>';
       }
     }
+    var outBtnHtml = (withPayBtn && it.id)
+      ? '<div style="margin-top:5px"><button type="button" class="lg-out-btn" data-out-id="' + esc(it.id) + '">📩 출고안내 발송</button></div>'
+      : '';
     return '<div class="lg-item"' + (paid ? ' style="opacity:.68"' : '') + '>'
       + '<div><div class="lg-imain">' + esc(it.car) + ' · ' + esc(workTxt) + badge + '</div>'
-      + '<div class="lg-isub">' + sub + '</div></div>'
+      + '<div class="lg-isub">' + sub + '</div>' + outBtnHtml + '</div>'
       + '<div class="lg-iright"><div class="lg-iamt">' + fmt(it.total) + '</div>'
       + '<div class="lg-ipay">' + esc(it.pay) + (btns ? ' ' + btns : '') + '</div></div></div>';
   }
@@ -3421,6 +3034,16 @@
   }
 
   function handleLedgerRowAction(e){
+    var outBtn = e.target.closest('.lg-out-btn');
+    if(outBtn){
+      var oid = outBtn.getAttribute('data-out-id');
+      var pendO = loadPending();
+      var aiPendO = Array.isArray(closedState.pendingItems) ? closedState.pendingItems : [];
+      var closedO = Array.isArray(closedState.closedItems) ? closedState.closedItems : [];
+      var oIt = pendO.concat(aiPendO, closedO).filter(function(x){ return x && x.id === oid; })[0];
+      if(oIt && typeof window.__openOutModal === 'function') window.__openOutModal(oIt);
+      return;
+    }
     var payBtn = e.target.closest('.lg-paydone');
     if(payBtn){
       var pid = payBtn.getAttribute('data-id');
@@ -3620,30 +3243,6 @@
           dIds.push(editingRecId);
           saveDeleted(dIds);
         }
-      }
-      try{
-        var qPrevEl2 = document.getElementById('lg-quote-preview');
-        localStorage.setItem('pocheon_last_quote_v1', JSON.stringify({
-          id: entryId,
-          savedAt: new Date().toISOString(),
-          tel: (lgTelEl && lgTelEl.value || '').trim(),
-          car: car, work: saveWork, total: tot, pay: payLabel,
-          text: qPrevEl2 ? qPrevEl2.value : ''
-        }));
-        if(typeof window.__renderQuoteCard === 'function') window.__renderQuoteCard();
-      }catch(e){}
-      if(lgTelEl && (lgTelEl.value || '').trim()){
-        var sq = loadSmsQueue();
-        sq.unshift({
-          id: entryId,
-          car: car,
-          tel: lgTelEl.value.trim(),
-          work: saveWork,
-          text: (outEl && outEl.value) ? outEl.value : buildOutText()
-        });
-        saveSmsQueue(sq);
-        renderSmsQueue();
-        lgTelEl.value = '';
       }
       if(true){
         if(typeof window.__addReceivable === 'function'){
@@ -4241,6 +3840,161 @@
 })();
 </script>
 <!-- ===== PLACE PHOTO BOX SCRIPT END ===== -->
+
+<!-- ===== 인스타 릴스 대기열 모달 ===== -->
+<div class="ins-modal" id="ig-modal" hidden role="dialog" aria-modal="true" aria-label="인스타 릴스 대기열">
+  <div class="ins-m-head">
+    <div>
+      <h2>📸 인스타 릴스 대기열 (<span id="ig-cnt">0</span>)</h2>
+      <div class="ins-m-sub">월·수·금 저녁 19:20 업로드 · 올린 편은 삭제하세요</div>
+    </div>
+    <button type="button" class="ins-m-close" id="ig-close">닫기</button>
+  </div>
+  <div class="ins-m-body">
+    <div id="ig-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+</div>
+
+<!-- ===== 인스타 릴스 대기열 SCRIPT START ===== -->
+<script>
+(function(){
+  // 인스타 릴스 대기열 (월·수·금 19:20 업로드 순서) — 2026-12-27 기준
+  var IG_QUEUE = [
+    { id:'sonata-bottom-crack', title:'현대 LF 쏘나타 · 앞유리 교환', note:'하단부 크랙 · 1080p', thumb:'./reels/sonata-bottom-crack.jpg', file:'downloads/sonata-bottom-crack-1080p.mp4' },
+    { id:'carnival-glx-tint-catch', title:'기아 그랜드 카니발 GLX · 후면유리 교환', note:'강화유리 · 썬팅 비산 방지 · 1080p', thumb:'./reels/carnival-glx-tint-catch.jpg', file:'downloads/carnival-glx-tint-catch-1080p.mp4' },
+    { id:'porter2-front', title:'현대 포터2 · 앞유리 교환', note:'앞유리 시공 릴스', thumb:'./reels/porter2-front.jpg', file:'downloads/porter2-new-reels-voiced.mp4' },
+    { id:'new-carnival-backdoor', title:'기아 더 뉴 카니발 · 백도어 유리 탈부착', note:'공업사 출장', thumb:'./reels/new-carnival-backdoor.jpg', file:'downloads/new-carnival-reels-voiced.mp4' },
+    { id:'dx400lc7-logging-crack', title:'디벨론 DX400LC-7 · 앞유리 교환', note:'벌목 파편 크랙 · 1080p', thumb:'./reels/dx400lc7-logging-crack.jpg', file:'downloads/dx400lc7-logging-crack-1080p.mp4' },
+    { id:'grandeur-gn7', title:'현대 디 올 뉴 그랜저 GN7 · 앞유리 교환', note:'새 스타일 8컷', thumb:'./reels/grandeur-gn7.jpg', file:'downloads/grandeur-gn7-ref-style-voiced.mp4' },
+    { id:'grandeur-ig', title:'현대 더 뉴 그랜저 IG · 후면유리·뒤 삼각유리 탈부착', note:'공업사 출장 · 새 스타일 8컷', thumb:'./reels/grandeur-ig.jpg', file:'downloads/grandeur-ig-ref-style-voiced.mp4' },
+    { id:'porter2-freezer', title:'현대 포터2 냉동탑차 · 앞유리 교환', note:'새 스타일 6컷', thumb:'./reels/porter2-freezer.jpg', file:'downloads/porter2-20261222-ref-style-voiced.mp4' },
+    { id:'carnival-rear-5step', title:'기아 그랜드 카니발 · 후면 강화유리 교환·썬팅', note:'5단계 · 1080p', thumb:'./reels/carnival-rear-5step.jpg', file:'downloads/carnival-rear-5step-1080p.mp4' },
+    { id:'g80-edge-crack', title:'제네시스 G80 · 앞유리 모서리 크랙 교환', note:'1080p', thumb:'./reels/g80-edge-crack.jpg', file:'downloads/g80-edge-crack-1080p.mp4' }
+  ];
+  var START = new Date(2026, 11, 28, 19, 20, 0);   // 다음 업로드: 2026-12-28(월) 19:20
+  var K_DEL = 'pocheon_admin_ig_del_v1';
+  var openBtn = document.getElementById('ig-open');
+  var topCnt = document.getElementById('ig-top-cnt');
+  var modal = document.getElementById('ig-modal');
+  var closeBtn = document.getElementById('ig-close');
+  var cntEl = document.getElementById('ig-cnt');
+  var listEl = document.getElementById('ig-list');
+  if(!openBtn || !modal || !listEl) return;
+
+  function readDel(){
+    try{ var a = JSON.parse(localStorage.getItem(K_DEL) || '[]'); return Array.isArray(a) ? a : []; }
+    catch(e){ return []; }
+  }
+  function writeDel(arr){
+    try{ localStorage.setItem(K_DEL, JSON.stringify(arr.slice(-100))); }catch(e){}
+  }
+  function slotDates(n){
+    var out = [];
+    var cur = new Date(START.getTime());
+    while(out.length < n){
+      out.push(new Date(cur.getTime()));
+      do{ cur.setDate(cur.getDate() + 1); }while([1,3,5].indexOf(cur.getDay()) < 0);
+    }
+    return out;
+  }
+  function fmtDate(d){
+    var dow = ['일','월','화','수','목','금','토'][d.getDay()];
+    var hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2);
+    return (d.getMonth() + 1) + '/' + d.getDate() + '(' + dow + ') ' + hh + ':' + mm;
+  }
+  function visible(){
+    var del = {};
+    readDel().forEach(function(id){ del[id] = true; });
+    return IG_QUEUE.filter(function(it){ return it && it.id && !del[it.id]; });
+  }
+  function render(){
+    var items = visible();
+    var n = items.length;
+    if(cntEl) cntEl.textContent = String(n);
+    if(topCnt) topCnt.textContent = n + '건';
+    listEl.innerHTML = '';
+    if(!n){
+      var emp = document.createElement('div');
+      emp.className = 'ph-empty';
+      emp.textContent = '대기 중인 인스타 릴스가 없어요.\n새 릴스를 만들면 여기에 차례로 쌓여요!';
+      emp.style.whiteSpace = 'pre-line';
+      listEl.appendChild(emp);
+      return;
+    }
+    var dates = slotDates(n);
+    items.forEach(function(it, i){
+      var card = document.createElement('div');
+      card.className = 'ig-item' + (i === 0 ? ' is-next' : '');
+
+      var link = document.createElement('a');
+      link.className = 'ig-thumb-link';
+      link.href = it.thumb;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      var img = document.createElement('img');
+      img.className = 'ig-thumb';
+      img.src = it.thumb;
+      img.alt = it.title || '릴스 썸네일';
+      img.loading = 'lazy';
+      link.appendChild(img);
+
+      var info = document.createElement('div');
+      info.className = 'ig-info';
+
+      var order = document.createElement('div');
+      order.className = 'ig-order';
+      order.textContent = (i + 1) + '번째 · 업로드 대기';
+      info.appendChild(order);
+
+      var ttl = document.createElement('div');
+      ttl.className = 'ig-title';
+      ttl.textContent = it.title || '';
+      info.appendChild(ttl);
+
+      if(it.note){
+        var note = document.createElement('div');
+        note.className = 'ig-note';
+        note.textContent = it.note;
+        info.appendChild(note);
+      }
+
+      var dt = document.createElement('div');
+      dt.className = 'ig-date';
+      dt.appendChild(document.createTextNode('업로드 '));
+      var dtB = document.createElement('b');
+      dtB.textContent = fmtDate(dates[i]);
+      dt.appendChild(dtB);
+      if(i === 0){
+        var tag = document.createElement('span');
+        tag.className = 'ig-next-tag';
+        tag.textContent = '다음 업로드';
+        dt.appendChild(tag);
+      }
+      info.appendChild(dt);
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'ph-btn-del';
+      delBtn.textContent = '삭제';
+      delBtn.setAttribute('aria-label', (it.title || '릴스') + ' 대기열에서 삭제');
+      delBtn.addEventListener('click', function(){
+        var arr = readDel();
+        if(arr.indexOf(it.id) < 0){ arr.push(it.id); writeDel(arr); }
+        render();
+      });
+      info.appendChild(delBtn);
+
+      card.appendChild(link);
+      card.appendChild(info);
+      listEl.appendChild(card);
+    });
+  }
+  openBtn.addEventListener('click', function(){ render(); modal.hidden = false; });
+  if(closeBtn) closeBtn.addEventListener('click', function(){ modal.hidden = true; });
+  render();
+})();
+</script>
+<!-- ===== 인스타 릴스 대기열 SCRIPT END ===== -->
 
 <!-- ===== 달력 모달 ===== -->
 <div class="ins-modal" id="cal-modal" hidden role="dialog" aria-modal="true" aria-label="이번 달 달력">
@@ -4887,6 +4641,12 @@
       if(it.claimNo || it.ownerTel || it.tel) card.appendChild(meta);
       card.appendChild(note);
       card.appendChild(bot);
+      var outBtn = document.createElement('button');
+      outBtn.type = 'button'; outBtn.className = 'ins-out-btn'; outBtn.textContent = '📩 출고안내 발송';
+      outBtn.addEventListener('click', function(){
+        if(typeof window.__openOutModal === 'function') window.__openOutModal(it);
+      });
+      card.appendChild(outBtn);
       listEl.appendChild(card);
     });
   }
@@ -4926,6 +4686,157 @@
 </script>
 <!-- ===== RECEIVABLES MODAL SCRIPT END ===== -->
 
+<!-- ===== 출고안내 발송 SCRIPT START ===== -->
+<script>
+(function(){
+  var modal = document.getElementById('lg-out-modal');
+  var previewEl = document.getElementById('lg-out-preview');
+  var tintBtn = document.getElementById('lg-out-tint');
+  var linkBtn = document.getElementById('lg-out-link');
+  var defBtn = document.getElementById('lg-out-default');
+  var copyBtn = document.getElementById('lg-out-copy');
+  var smsBtn = document.getElementById('lg-out-sms');
+  var telEl = document.getElementById('lg-out-tel');
+  var subEl = document.getElementById('lg-out-sub');
+  if(!modal || !previewEl) return;
+
+  var curWork = '';
+  var tintOn = false;
+  var edited = false;
+  var baseText = '';
+
+  function isSideWorkText(w){
+    if(w.indexOf('측면유리') !== -1) return true;
+    return /(운전석|조수석)[^+\n]*유리/.test(w);
+  }
+  function getTintPart(w){
+    var sideOnly = isSideWorkText(w) && w.indexOf('전면유리') === -1 && w.indexOf('후면유리') === -1;
+    if(w.indexOf('전면유리') !== -1 && w.indexOf('후면유리') === -1 && !sideOnly) return '전면';
+    if(w.indexOf('후면유리') !== -1 && w.indexOf('전면유리') === -1 && !sideOnly) return '후면';
+    if(sideOnly) return '측면';
+    return '전체';
+  }
+  /* 기존 가계부 출고안내 문구 규칙 그대로: 전면/후면/측면 [출고 후 주의사항] + 썬팅 시 [썬팅 후 주의사항] + 리뷰 링크 */
+  function buildOutText(w, tint){
+    var isFront = w.indexOf('전면유리') !== -1;
+    var isRear = w.indexOf('후면유리') !== -1;
+    var isSide = isSideWorkText(w);
+    var lines = ['오늘 시공 맡겨 주셔서 감사합니다. 포천차유리입니다.', ''];
+
+    if(isFront || isRear){
+      lines.push('[출고 후 주의사항]');
+      lines.push('• 테이프는 내일(24시간 뒤) 천천히 떼어 주세요.');
+      if(isFront){
+        lines.push('• 실리콘이 굳기 전(2~3일)에는 자동·고압 세차, 문 세게 닫기, 창문을 연 고속주행(공기압으로 유리가 밀릴 수 있음)을 피해 주세요.');
+      }else{
+        lines.push('• 실리콘이 굳기 전(2~3일)에는 자동·고압 세차, 창문을 연 주행(공기 흐름으로 유리가 밀리거나 떨어질 수 있음)을 피해 주세요.');
+      }
+      lines.push('');
+    }else if(isSide && !tint){
+      lines.push('바로 정상 운행 및 창문 사용 가능하시며, 혹시 주행 중 소리나 불편한 점 있으시면 언제든 연락 주세요.');
+      lines.push('');
+    }
+
+    if(tint){
+      var tp = getTintPart(w);
+      lines.push('[썬팅 후 주의사항]');
+      if(tp === '측면' || tp === '전체'){
+        lines.push('• 2~3일(겨울철 3~5일)간은 창문을 여닫을 때 필름 끝부분이 꺾이지 않는지 보면서 닫아 주세요.');
+      }
+      if(tp === '전면' || tp === '전체'){
+        lines.push('• 앞유리 썬팅 시 2일간은 유리 방향 히터·에어컨 바람을 피해 주세요(필름 들뜸 주의).');
+      }
+      lines.push('• 마르는 동안 뿌옇게 보이거나 작은 물방울이 보일 수 있는데, 시간이 지나면 자연스럽게 사라집니다.');
+      if(tp === '후면' || tp === '전체'){
+        lines.push('• 뒷유리 열선은 2~3일 뒤부터 사용해 주세요.');
+      }
+      lines.push('');
+    }
+
+    if(isSide && tint && !isFront && !isRear){
+      lines.push('혹시 주행 중 소리나 불편한 점 있으시면 언제든 연락 주세요.');
+    }
+    lines.push('작업 만족하셨다면 짧은 리뷰 한 줄 부탁드립니다.');
+    lines.push('▶ https://naver.me/5Ol2CpOj');
+    return lines.join('\n');
+  }
+  function refreshTintBtn(){
+    if(!tintBtn) return;
+    tintBtn.textContent = tintOn ? '썬팅 포함 ON' : '썬팅 제외';
+    tintBtn.classList.toggle('on', tintOn);
+    tintBtn.style.background = tintOn ? '#ecfdf5' : '';
+    tintBtn.style.color = tintOn ? '#047857' : '';
+  }
+  function updatePreview(force){
+    if(force) edited = false;
+    refreshTintBtn();
+    if(!edited){
+      baseText = buildOutText(curWork, tintOn);
+      previewEl.value = baseText;
+    }
+  }
+  function toast(msg){
+    var tEl = document.getElementById('toast');
+    var tTxt = document.getElementById('toast-txt');
+    if(!tEl || !tTxt) return;
+    tTxt.textContent = msg;
+    tEl.classList.add('show');
+    clearTimeout(toast._tm);
+    toast._tm = setTimeout(function(){ tEl.classList.remove('show'); }, 1800);
+  }
+  function copyText(text, label){
+    function done(){ toast(label || '복사됨!'); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(function(){
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try{ document.execCommand('copy'); }catch(e){}
+        document.body.removeChild(ta); done();
+      });
+    }else{
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); }catch(e){}
+      document.body.removeChild(ta); done();
+    }
+  }
+
+  window.__openOutModal = function(it){
+    if(!it) return;
+    var w = String(it.work || '');
+    curWork = w;
+    tintOn = (Number(it.tint) || 0) > 0 || w.indexOf('썬팅') !== -1;
+    edited = false;
+    if(telEl) telEl.value = String(it.ownerTel || it.tel || '').trim();
+    if(subEl){
+      var parts = [];
+      if(it.car) parts.push(String(it.car));
+      if(it.carNo) parts.push(String(it.carNo));
+      if(it.date) parts.push(it.date + ' 시공');
+      subEl.textContent = parts.length ? parts.join(' · ') : '손님께 보낼 출고 안내 문구입니다';
+    }
+    updatePreview(true);
+    modal.hidden = false;
+    modal.scrollTop = 0;
+  };
+
+  if(tintBtn) tintBtn.addEventListener('click', function(){ tintOn = !tintOn; updatePreview(true); });
+  if(linkBtn) linkBtn.addEventListener('click', function(){ copyText('https://naver.me/5Ol2CpOj', '플레이스 리뷰 링크 복사 완료!'); });
+  if(defBtn) defBtn.addEventListener('click', function(){ updatePreview(true); });
+  previewEl.addEventListener('input', function(){ edited = true; });
+  if(copyBtn) copyBtn.addEventListener('click', function(){ copyText(previewEl.value, '출고 안내 + 리뷰 문구 복사 완료!'); });
+  if(smsBtn) smsBtn.addEventListener('click', function(){
+    var digits = String((telEl && telEl.value) || '').replace(/[^0-9+]/g, '');
+    if(!digits){ toast('손님 번호를 먼저 적어 주세요'); if(telEl) telEl.focus(); return; }
+    var sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? '&' : '?';
+    window.location.href = 'sms:' + digits + sep + 'body=' + encodeURIComponent(previewEl.value);
+  });
+})();
+</script>
+<!-- ===== 출고안내 발송 SCRIPT END ===== -->
+
 <script>
 (function(){
   var sb = document.getElementById('vin-share-btn');
@@ -4953,59 +4864,6 @@
 })();
 </script>
 
-<script>
-(function(){
-  var KEY = 'pocheon_last_quote_v1';
-  var card = document.getElementById('quote-card');
-  if(!card) return;
-  var metaEl = document.getElementById('quote-card-meta');
-  var telEl = document.getElementById('quote-card-tel');
-  var txtEl = document.getElementById('quote-card-text');
-  var sendBtn = document.getElementById('quote-card-send');
-  var copyBtn = document.getElementById('quote-card-copy');
-  var toastEl = document.getElementById('toast');
-  var toastTxt = document.getElementById('toast-txt');
-  var timer = null;
-  function showToast(msg){
-    if(!toastEl || !toastTxt) return;
-    toastTxt.textContent = msg;
-    toastEl.classList.add('show');
-    if(timer) clearTimeout(timer);
-    timer = setTimeout(function(){ toastEl.classList.remove('show'); }, 1700);
-  }
-  function fmt(n){ return Number(n || 0).toLocaleString('ko-KR'); }
-  function load(){ try{ return JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ return null; } }
-  function save(it){ try{ localStorage.setItem(KEY, JSON.stringify(it)); }catch(e){} }
-  function render(){
-    var it = load();
-    if(!it){ card.hidden = true; return; }
-    card.hidden = false;
-    if(metaEl) metaEl.textContent = (it.car || '') + ' · ' + (it.work || '') + ' · ' + fmt(it.total) + '원' + (it.pay ? ' · ' + it.pay : '');
-    if(telEl && document.activeElement !== telEl) telEl.value = it.tel || '';
-    if(txtEl && document.activeElement !== txtEl) txtEl.value = it.text || '';
-  }
-  window.__renderQuoteCard = render;
-  if(telEl) telEl.addEventListener('input', function(){ var it = load(); if(it){ it.tel = telEl.value.trim(); save(it); } });
-  if(txtEl) txtEl.addEventListener('input', function(){ var it = load(); if(it){ it.text = txtEl.value; save(it); } });
-  if(copyBtn) copyBtn.addEventListener('click', function(){
-    var t = txtEl ? txtEl.value : '';
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(t).then(function(){ showToast('견적 문구 복사했어요'); }).catch(function(){ showToast('복사가 안 됐어요'); });
-    }else{
-      try{ txtEl.select(); document.execCommand('copy'); showToast('견적 문구 복사했어요'); }catch(e){ showToast('복사가 안 됐어요'); }
-    }
-  });
-  if(sendBtn) sendBtn.addEventListener('click', function(){
-    var it = load();
-    if(!it) return;
-    var digits = String((telEl && telEl.value) || '').replace(/[^0-9+]/g, '');
-    if(!digits){ showToast('손님 번호를 먼저 적어 주세요'); if(telEl) telEl.focus(); return; }
-    var sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? '&' : '?';
-    window.location.href = 'sms:' + digits + sep + 'body=' + encodeURIComponent(txtEl ? txtEl.value : (it.text || ''));
-  });
-  render();
-})();
-</script>
 
 <script>
 (function(){
@@ -5027,7 +4885,6 @@
       }
     }
     purge('pocheon_admin_receivables_v1', function(it){ return typeof it === 'string' ? tsFromId(it) : tsFromId(it && it.id); });
-    purge('pocheon_admin_sms_queue_v1', function(it){ return typeof it === 'string' ? tsFromId(it) : tsFromId(it && it.id); });
     purge('pocheon_ledger_pending_v1', function(it){
       if(typeof it === 'string') return tsFromId(it);
       return Date.parse((it && it.createdAt) || '') || tsFromId(it && it.id);
@@ -5278,44 +5135,6 @@
   });
 })();
 
-/* ===== 플레이스 순위 메달 로고 & 상위순위 정렬 ===== */
-(function(){
-  var grid = document.getElementById('rk-grid');
-  if(!grid) return;
-  var items = Array.prototype.slice.call(grid.querySelectorAll('.rk-item'));
-  items.sort(function(a, b){
-    var ra = parseInt((a.querySelector('b') || {}).textContent, 10) || 999;
-    var rb = parseInt((b.querySelector('b') || {}).textContent, 10) || 999;
-    return ra - rb;
-  });
-  var tiers = [];
-  items.forEach(function(el){
-    var rk = parseInt((el.querySelector('b') || {}).textContent, 10) || 999;
-    if(rk < 999 && tiers.indexOf(rk) === -1) tiers.push(rk);
-  });
-  items.forEach(function(el){
-    var bEl = el.querySelector('b');
-    var rk = parseInt(bEl ? bEl.textContent : '', 10) || 999;
-    var tier = tiers.indexOf(rk);
-    var badge = document.createElement('div');
-    badge.className = 'rk-badge';
-    el.classList.remove('is-g','is-s','is-b');
-    if(tier === 0){
-      el.classList.add('is-g');
-      badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
-    } else if(tier === 1){
-      el.classList.add('is-s');
-      badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
-    } else if(tier === 2){
-      el.classList.add('is-b');
-      badge.innerHTML = '<svg class="i"><use href="#i-medal"/></svg>';
-    } else {
-      badge.textContent = rk < 999 ? String(rk) : '-';
-    }
-    el.insertBefore(badge, el.firstChild);
-    grid.appendChild(el);
-  });
-})();
 
 /* ===== 개인 대여(빌려준 돈) 컴팩트 관리 ===== */
 (function(){
