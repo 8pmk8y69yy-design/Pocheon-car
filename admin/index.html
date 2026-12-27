@@ -916,6 +916,14 @@
   .lg-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
   .lg-chip{border:none;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;background:#eef2f7;color:var(--navy);cursor:pointer;transition:.15s}
   .lg-chip.is-on{background:var(--navy);color:var(--yellow)}
+  .lg-mode{display:flex;gap:3px;margin:0 0 12px;padding:3px;border:1.5px solid #1b6ec2;border-radius:12px;background:#fff}
+  .lg-mode-btn{flex:1 1 0;min-width:0;border:none;border-radius:9px;padding:9px 0;font-size:13px;font-weight:800;background:transparent;color:#274463;cursor:pointer;font-family:inherit;transition:.15s;white-space:nowrap}
+  .lg-mode-btn.is-on{background:var(--navy);color:#fff}
+  .lg-chips .lg-heavy-only{display:none}
+  .lg-chips.is-heavy .lg-veh-only{display:none}
+  .lg-chips.is-heavy .lg-heavy-only{display:inline-block}
+  .lg-heavy-hint{margin:0 0 10px;padding:9px 12px;border:1px solid #f2d675;border-radius:10px;background:#fffbeb;color:#8a6d1a;font-size:12px;font-weight:700;line-height:1.45}
+  .lg-heavy-hint[hidden]{display:none}
   .lg-subchips{display:none;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 8px;padding:6px 8px;border-radius:10px;background:#f3f6fb;border:1px solid #d5e0ee}
   .lg-subchips.is-open{display:flex}
   .lg-subchips span{font-size:11px;font-weight:700;color:var(--muted);margin-right:2px}
@@ -1213,6 +1221,10 @@
             <button type="button" class="lg-reset" id="lg-reset">초기화</button>
           </div>
         </div>
+        <div class="lg-mode" id="lg-mode" role="tablist" aria-label="가계부 입력 모드">
+          <button type="button" class="lg-mode-btn is-on" id="lg-mode-car" data-mode="car" role="tab" aria-selected="true">🚗 차량</button>
+          <button type="button" class="lg-mode-btn" id="lg-mode-heavy" data-mode="heavy" role="tab" aria-selected="false">🚜 중장비</button>
+        </div>
         <div class="lg-row2">
           <div class="lg-field">
             <label class="lg-label" for="lg-date">날짜</label>
@@ -1222,20 +1234,30 @@
             </div>
           </div>
           <div class="lg-field">
-            <label class="lg-label" for="lg-car">차량</label>
+            <label class="lg-label" for="lg-car" id="lg-car-label">차량</label>
             <input class="lg-inp" id="lg-car" type="text" placeholder="예: 쏘렌토 MQ4">
           </div>
         </div>
         <div class="lg-field">
-          <label class="lg-label" for="lg-work">작업내용 (여러 개 체크 · 직접 수정 가능)</label>
+          <label class="lg-label" for="lg-work" id="lg-work-label">작업내용 (여러 개 체크 · 직접 수정 가능)</label>
           <div class="lg-chips" id="lg-chips">
             <button type="button" class="lg-chip" data-work="전면유리" id="lg-front-chip">전면유리</button>
-            <button type="button" class="lg-chip" data-work="측면유리" id="lg-side-chip">측면유리</button>
-            <button type="button" class="lg-chip" data-work="후면유리" id="lg-rear-chip">후면유리</button>
+            <button type="button" class="lg-chip lg-veh-only" data-work="측면유리" id="lg-side-chip">측면유리</button>
+            <button type="button" class="lg-chip lg-veh-only" data-work="후면유리" id="lg-rear-chip">후면유리</button>
+            <button type="button" class="lg-chip lg-heavy-only" data-work="발판" id="lg-plate-chip">발판</button>
+            <button type="button" class="lg-chip lg-heavy-only" data-work="붐대" id="lg-boom-chip">붐대</button>
+            <button type="button" class="lg-chip lg-heavy-only" data-work="뒷유리" id="lg-hrear-chip">뒷유리</button>
+            <button type="button" class="lg-chip lg-heavy-only" data-work="출입문" id="lg-door-chip">출입문</button>
             <button type="button" class="lg-chip" data-work="썬팅" id="lg-tint-chip">썬팅</button>
             <button type="button" class="lg-chip" data-work="출장">출장</button>
-            <button type="button" class="lg-chip" data-work="탈부착">탈부착</button>
+            <button type="button" class="lg-chip lg-veh-only" data-work="탈부착">탈부착</button>
             <button type="button" class="lg-chip" data-work="거래처" id="lg-ws-chip">거래처</button>
+          </div>
+          <div class="lg-subchips" id="lg-door-opts">
+            <span>출입문 부위:</span>
+            <button type="button" class="lg-opt lg-doorpart" data-door="창문">창문</button>
+            <button type="button" class="lg-opt lg-doorpart" data-door="하단">하단</button>
+            <button type="button" class="lg-opt lg-doorpart" data-door="출입문뒤">출입문뒤</button>
           </div>
           <div class="lg-subchips" id="lg-front-opts">
             <span>전면 옵션(엑셀용):</span>
@@ -1343,6 +1365,7 @@
             <input type="tel" class="lg-sub-inp" id="lg-cr-tel" placeholder="전화번호" autocomplete="off">
           </div>
         </div>
+        <div class="lg-heavy-hint" id="lg-heavy-hint" hidden>* '출입문' 누르면 [창문 · 하단 · 출입문뒤] 하위 버튼이 열려요!</div>
         <button type="button" class="lg-save" id="lg-save">구글 시트에 저장하기</button>
         <div class="lg-msg" id="lg-msg"></div>
       </div>
@@ -2193,26 +2216,34 @@
     dateEl.value = it.date || todayStr();
     if(dateTxtEl) dateTxtEl.textContent = dateEl.value;
     carEl.value = it.car || '';
-    workEl.value = it.work || '';
-
-    chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
-    resetFrontOpts(); resetRearOpts(); resetSideMenus();
-    if(tintOpts){
-      tintOpts.classList.remove('is-open');
-      tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
-    }
     var wStr = it.work || '';
+    setLedgerMode(isHeavyWorkText(wStr) ? 'heavy' : 'car', true);
+    workEl.value = wStr;
     chipsWrap.querySelectorAll('.lg-chip').forEach(function(b){
       var dw = b.getAttribute('data-work') || '';
-      if(dw && wStr.indexOf(dw) >= 0) b.classList.add('is-on');
+      if(!dw) return;
+      if(ledgerMode === 'car' && b.classList.contains('lg-heavy-only')) return;
+      if(ledgerMode === 'heavy' && b.classList.contains('lg-veh-only')) return;
+      if(dw === '뒷유리'){
+        if(ledgerMode === 'heavy' && /(^|\+)\s*뒷유리/.test(wStr)) b.classList.add('is-on');
+        return;
+      }
+      if(wStr.indexOf(dw) >= 0) b.classList.add('is-on');
     });
-    if(frontChip && frontChip.classList.contains('is-on') && frontOpts){
+    syncDoorOpts();
+    if(doorChip && doorChip.classList.contains('is-on') && doorOpts){
+      doorOpts.querySelectorAll('.lg-doorpart').forEach(function(p){
+        var dv = p.getAttribute('data-door') || '';
+        if(dv && wStr.indexOf(dv) >= 0) p.classList.add('is-on');
+      });
+    }
+    if(ledgerMode === 'car' && frontChip && frontChip.classList.contains('is-on') && frontOpts){
       frontOpts.classList.add('is-open');
       frontOpts.querySelectorAll('.lg-opt').forEach(function(o){
         if(wStr.indexOf(o.getAttribute('data-opt') || '') >= 0) o.classList.add('is-on');
       });
     }
-    if(rearChip && rearChip.classList.contains('is-on') && rearOpts){
+    if(ledgerMode === 'car' && rearChip && rearChip.classList.contains('is-on') && rearOpts){
       rearOpts.classList.add('is-open');
       if(wStr.indexOf('열선') >= 0){
         var ro = rearOpts.querySelector('.lg-opt[data-opt="열선"]');
@@ -2320,6 +2351,16 @@
   var sideOpts = document.getElementById('lg-side-opts');
   var partsR = document.getElementById('lg-parts-R');
   var partsL = document.getElementById('lg-parts-L');
+  var modeWrap = document.getElementById('lg-mode');
+  var modeCarBtn = document.getElementById('lg-mode-car');
+  var modeHeavyBtn = document.getElementById('lg-mode-heavy');
+  var doorChip = document.getElementById('lg-door-chip');
+  var doorOpts = document.getElementById('lg-door-opts');
+  var hRearChip = document.getElementById('lg-hrear-chip');
+  var heavyHint = document.getElementById('lg-heavy-hint');
+  var carLabelEl = document.getElementById('lg-car-label');
+  var workLabelEl = document.getElementById('lg-work-label');
+  var ledgerMode = 'car';
   var paysWrap = document.getElementById('lg-pays');
   var pendListEl = document.getElementById('lg-pend-list');
   var pendCntEl = document.getElementById('lg-pend-cnt');
@@ -2423,6 +2464,10 @@
           });
         });
         if(parts.length > 0) picked.push(parts.join('·'));
+      } else if(b === doorChip){
+        var dparts = [];
+        if(doorOpts) doorOpts.querySelectorAll('.lg-doorpart.is-on').forEach(function(p){ dparts.push(p.getAttribute('data-door')); });
+        picked.push(dparts.length ? '출입문(' + dparts.join('·') + ')' : '출입문');
       } else {
         picked.push(b.getAttribute('data-work'));
       }
@@ -2436,7 +2481,7 @@
     btn.classList.toggle('is-on');
     var on = btn.classList.contains('is-on');
     if(btn === frontChip && frontOpts){
-      if(on) frontOpts.classList.add('is-open');
+      if(on && ledgerMode === 'car') frontOpts.classList.add('is-open');
       else resetFrontOpts();
     }
     if(btn === rearChip && rearOpts){
@@ -2453,7 +2498,8 @@
         if(!tintOpts.querySelector('.lg-tpart.is-on')){
           var defPart = (frontChip && frontChip.classList.contains('is-on')) ? '전면'
                       : (rearChip && rearChip.classList.contains('is-on')) ? '후면'
-                      : (sideChip && sideChip.classList.contains('is-on')) ? '측면' : '전체';
+                      : (hRearChip && ledgerMode === 'heavy' && hRearChip.classList.contains('is-on')) ? '후면'
+                      : (sideChip && ledgerMode === 'car' && sideChip.classList.contains('is-on')) ? '측면' : '전체';
           var defBtn = tintOpts.querySelector('.lg-tpart[data-tpart="' + defPart + '"]');
           if(defBtn) defBtn.classList.add('is-on');
         }
@@ -2462,6 +2508,7 @@
         tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
       }
     }
+    if(btn === doorChip) syncDoorOpts();
     if(btn.id === 'lg-ws-chip'){
       var wsBox = document.getElementById('lg-ws-box');
       if(wsBox) wsBox.hidden = !on;
@@ -2518,6 +2565,68 @@
       syncWorkText();
     });
   });
+
+  function resetDoorOpts(){
+    if(!doorOpts) return;
+    doorOpts.classList.remove('is-open');
+    doorOpts.querySelectorAll('.lg-doorpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+  }
+  function syncDoorOpts(){
+    if(!doorOpts) return;
+    var on = ledgerMode === 'heavy' && doorChip && doorChip.classList.contains('is-on');
+    doorOpts.classList.toggle('is-open', !!on);
+    if(!on) doorOpts.querySelectorAll('.lg-doorpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+  }
+  function isHeavyWorkText(wStr){
+    var s = String(wStr || '');
+    if(/(발판|붐대|출입문)/.test(s)) return true;
+    if(/(^|\+)\s*뒷유리/.test(s)) return true;
+    return false;
+  }
+  function setLedgerMode(mode, keepWork){
+    ledgerMode = mode === 'heavy' ? 'heavy' : 'car';
+    var hv = ledgerMode === 'heavy';
+    if(chipsWrap) chipsWrap.classList.toggle('is-heavy', hv);
+    if(modeCarBtn){
+      modeCarBtn.classList.toggle('is-on', !hv);
+      modeCarBtn.setAttribute('aria-selected', hv ? 'false' : 'true');
+    }
+    if(modeHeavyBtn){
+      modeHeavyBtn.classList.toggle('is-on', hv);
+      modeHeavyBtn.setAttribute('aria-selected', hv ? 'true' : 'false');
+    }
+    if(heavyHint) heavyHint.hidden = !hv;
+    if(carLabelEl) carLabelEl.textContent = hv ? '차종 (장비명)' : '차량';
+    if(carEl) carEl.placeholder = hv ? '예: 두산 DX550LC-7' : '예: 쏘렌토 MQ4';
+    if(workLabelEl) workLabelEl.textContent = hv ? '작업내용 (중장비 전용 · 여러 개 체크)' : '작업내용 (여러 개 체크 · 직접 수정 가능)';
+    chipsWrap.querySelectorAll('.lg-chip.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+    resetFrontOpts(); resetRearOpts(); resetSideMenus(); resetDoorOpts();
+    if(tintOpts){
+      tintOpts.classList.remove('is-open');
+      tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
+    }
+    var wsBoxM = document.getElementById('lg-ws-box'); if(wsBoxM) wsBoxM.hidden = true;
+    var wsNameM = document.getElementById('lg-ws-name'); if(wsNameM) wsNameM.value = '';
+    var wsSelfM = document.getElementById('lg-ins-ws-self'); if(wsSelfM) wsSelfM.checked = false;
+    if(!keepWork && workEl) workEl.value = '';
+  }
+  if(modeWrap){
+    modeWrap.addEventListener('click', function(e){
+      var btn = e.target.closest('.lg-mode-btn');
+      if(!btn) return;
+      var m = btn.getAttribute('data-mode') === 'heavy' ? 'heavy' : 'car';
+      if(m === ledgerMode) return;
+      setLedgerMode(m);
+    });
+  }
+  if(doorOpts){
+    doorOpts.addEventListener('click', function(e){
+      var btn = e.target.closest('.lg-doorpart');
+      if(!btn) return;
+      btn.classList.toggle('is-on');
+      syncWorkText();
+    });
+  }
 
   function isWsInsNoSelf(){
     var wsChip = document.getElementById('lg-ws-chip');
@@ -2657,6 +2766,7 @@
       resetFrontOpts();
       resetRearOpts();
       resetSideMenus();
+      resetDoorOpts();
       if(tintOpts){
         tintOpts.classList.remove('is-open');
         tintOpts.querySelectorAll('.lg-tpart.is-on').forEach(function(b){ b.classList.remove('is-on'); });
@@ -3177,8 +3287,10 @@
     if(!work){ msgEl.style.color = '#d93025'; msgEl.textContent = '작업내용을 선택하거나 입력해 주세요.'; workEl.focus(); return; }
 
     var fOpts = [], rOpts = [];
-    if(frontOpts) frontOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ fOpts.push(b.getAttribute('data-opt')); });
-    if(rearOpts) rearOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ rOpts.push(b.getAttribute('data-opt')); });
+    if(ledgerMode === 'car'){
+      if(frontOpts) frontOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ fOpts.push(b.getAttribute('data-opt')); });
+      if(rearOpts) rearOpts.querySelectorAll('.lg-opt.is-on').forEach(function(b){ rOpts.push(b.getAttribute('data-opt')); });
+    }
     var saveWork = work;
     if(fOpts.length > 0){
       if(saveWork.indexOf('전면유리') >= 0) saveWork = saveWork.replace(/전면유리(\([^)]*\))*/g, '전면유리(' + fOpts.join('·') + ')');
@@ -3318,6 +3430,7 @@
       resetFrontOpts();
       resetRearOpts();
       resetSideMenus();
+      resetDoorOpts();
       if(typeof toggleSubBoxes === 'function') toggleSubBoxes();
       updateTotal();
       renderAll();
@@ -4723,17 +4836,22 @@
     if(w.indexOf('측면유리') !== -1) return true;
     return /(운전석|조수석)[^+\n]*유리/.test(w);
   }
+  function hasRearGlass(w){
+    var s = String(w || '');
+    return s.indexOf('후면유리') !== -1 || /(^|\+)\s*뒷유리/.test(s);
+  }
   function getTintPart(w){
-    var sideOnly = isSideWorkText(w) && w.indexOf('전면유리') === -1 && w.indexOf('후면유리') === -1;
-    if(w.indexOf('전면유리') !== -1 && w.indexOf('후면유리') === -1 && !sideOnly) return '전면';
-    if(w.indexOf('후면유리') !== -1 && w.indexOf('전면유리') === -1 && !sideOnly) return '후면';
+    var rearOn = hasRearGlass(w);
+    var sideOnly = isSideWorkText(w) && w.indexOf('전면유리') === -1 && !rearOn;
+    if(w.indexOf('전면유리') !== -1 && !rearOn && !sideOnly) return '전면';
+    if(rearOn && w.indexOf('전면유리') === -1 && !sideOnly) return '후면';
     if(sideOnly) return '측면';
     return '전체';
   }
   /* 기존 가계부 출고안내 문구 규칙 그대로: 전면/후면/측면 [출고 후 주의사항] + 썬팅 시 [썬팅 후 주의사항] + 리뷰 링크 */
   function buildOutText(w, tint){
     var isFront = w.indexOf('전면유리') !== -1;
-    var isRear = w.indexOf('후면유리') !== -1;
+    var isRear = hasRearGlass(w);
     var isSide = isSideWorkText(w);
     var lines = ['오늘 시공 맡겨 주셔서 감사합니다. 포천차유리입니다.', ''];
 
