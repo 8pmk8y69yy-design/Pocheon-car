@@ -498,6 +498,23 @@
   /* ---------------- 2. 이번 주 실제 반응 ---------------- */
   .reach{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .trk-fold{border:1px solid #dbe4f0;background:#f5f8fc;color:#4a617d;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;cursor:pointer}
+  /* 📍 플레이스 순위 (작게) */
+  .trk-card{background:#fff;border:1px solid #e3eaf3;border-radius:12px;padding:8px 10px;margin-top:8px;box-shadow:0 2px 8px rgba(15,44,76,.04)}
+  .trk-card.is-closed .trk-body{display:none}
+  .trk-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .trk-title{flex:1 1 auto;min-width:0;font-size:11.5px;font-weight:800;color:#0f2c4c;letter-spacing:-.01em;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+  .trk-sum{font-size:9.5px;font-weight:700;color:#5c7592;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .trk-card .trk-fold{flex:0 0 auto;padding:2px 6px;font-size:10px}
+  .trk-body{margin-top:6px}
+  .rk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .rk-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;background:#f7fafe;border:1px solid #e6edf6;border-radius:8px;padding:4px 3px;text-align:center}
+  .rk-item span{font-size:9.5px;font-weight:800;color:#33506f;letter-spacing:-.03em;line-height:1.15;word-break:keep-all}
+  .rk-item b{display:inline-block;font-size:8.5px;font-weight:900;line-height:1.25;padding:0 5px;border-radius:999px;background:#eef3f9;color:#6b7c93}
+  .rk-item.is-g{background:#fffdf4;border-color:#f5df94}
+  .rk-item.is-g b{background:#fff3bf;color:#b07800}
+  .rk-item.is-b{background:#fffaf6;border-color:#f0cfb3}
+  .rk-item.is-b b{background:#fbe8d8;color:#b5601d}
+  .rk-note{margin-top:4px;font-size:9.5px;font-weight:600;color:#8fa0b5;text-align:right}
   .r-box{
     background:#fff;border:1px solid #e8eef6;border-radius:14px;
     padding:11px 10px 10px;box-shadow:0 1px 3px rgba(16,40,70,.05);
@@ -1182,7 +1199,24 @@
       </div>
     </section>
 
-
+    <!-- ============ 📍 플레이스 순위 (작게) ============ -->
+    <div class="trk-card" id="rk-card">
+      <div class="trk-head">
+        <div class="trk-title">📍 플레이스 순위<span class="trk-sum">1위 3건 · 3위 1건 · 6위 2건</span></div>
+        <button type="button" class="trk-fold" data-card-fold="rk-card" aria-expanded="true">▴ 접기</button>
+      </div>
+      <div class="trk-body">
+        <div class="rk-grid" id="rk-grid">
+          <div class="rk-item is-g"><span>포천 중장비유리</span><b>1위</b></div>
+          <div class="rk-item is-g"><span>포천 화물차유리</span><b>1위</b></div>
+          <div class="rk-item is-g"><span>포천 굴삭기유리</span><b>1위</b></div>
+          <div class="rk-item is-b"><span>포천 자동차유리교환</span><b>3위</b></div>
+          <div class="rk-item"><span>포천 차유리</span><b>6위</b></div>
+          <div class="rk-item"><span>포천자동차유리</span><b>6위</b></div>
+        </div>
+        <div class="rk-note">2026-12-27 09:42 확인 · 매주 일요일 09:30 갱신</div>
+      </div>
+    </div>
 
   </main>
 
