@@ -1,0 +1,1268 @@
+# -*- coding: utf-8 -*-
+import json
+import math
+import os
+import platform
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import check
+
+BASE_DIR = Path(__file__).resolve().parent
+BOT_SCRIPT = BASE_DIR / "music_bot.py"
+RSI_SCRIPT = BASE_DIR / "rsi_loop.py"
+TOKEN_FILE = BASE_DIR / "token.txt"
+WEBHOOK_FILE = BASE_DIR / "rsi_webhook.txt"
+PIN_FILE = BASE_DIR / "pin.txt"
+LOG_FILE = BASE_DIR / "bot.log"
+RSI_LOG_FILE = BASE_DIR / "rsi.log"
+RSI_LATEST_FILE = BASE_DIR / "rsi_latest.json"
+RELOAD_FILE = BASE_DIR / "rsi_reload.flag"
+CF_BIN = BASE_DIR / "cloudflared"
+CF_LOG = BASE_DIR / "cf.log"
+CF_TOKEN_FILE = BASE_DIR / "cf_token.txt"
+CF_LAST_FILE = BASE_DIR / "cf_last_url.txt"
+CF_PID_FILE = BASE_DIR / "cf.pid"
+STATE_FILE = BASE_DIR / "panel_state.json"
+PORT = int(os.environ.get("SEONSIM_PORT", "8090"))
+
+# ---- GitHub 자동 업데이트 (phone-panel/ 폴더의 version.json 을 60초마다 확인)
+UPDATE_BASE_URL = os.environ.get(
+    "SEONSIM_UPDATE_URL",
+    "https://raw.githubusercontent.com/8pmk8y69yy-design/Pocheon-car/main/phone-panel",
+).rstrip("/")
+try:
+    UPDATE_CHECK_SECONDS = max(5, int(os.environ.get("SEONSIM_UPDATE_SECONDS", "60") or 60))
+except ValueError:
+    UPDATE_CHECK_SECONDS = 60
+UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
+UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
+LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
+DEFAULT_LOCAL_VERSION = 5
+_update_lock = threading.Lock()
+
+# ---- 매일 KST 05:00 선심봇 자동 OFF
+AUTO_OFF_HOUR = 5           # 05:00:00 ~ 05:01:59 사이에 하루 1번만
+AUTO_OFF_WINDOW_MINUTES = 2
+AUTO_OFF_CHECK_SECONDS = 20
+
+_procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
+_tunnel_url: str = ""
+_tunnel_lock = threading.Lock()
+
+
+def _pid_alive(pid: int, needle: str | None = None) -> bool:
+    """PID 가 살아 있는지 (needle 이 있으면 /proc cmdline 에 그 이름이 든 프로세스인지) 확인."""
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    except OSError:
+        return False
+    if needle:
+        try:
+            cmd = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace")
+            if cmd and needle not in cmd:
+                return False
+        except OSError:
+            pass
+    return True
+
+
+def _read_cf_pid() -> int:
+    try:
+        if CF_PID_FILE.exists():
+            return int(CF_PID_FILE.read_text(encoding="utf-8", errors="replace").strip())
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def _normalize_cf_url(text: str) -> str:
+    """cf_last_url.txt 값(예전 형식 https://.../?pin=... 포함)에서 뒤에 핀을 뗄고 순수 주소만 뽑는다."""
+    t = (text or "").strip()
+    if not t:
+        return ""
+    return t.split("?", 1)[0].rstrip("/")
+
+
+def read_cf_last_url() -> str:
+    try:
+        if CF_LAST_FILE.exists():
+            return _normalize_cf_url(CF_LAST_FILE.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        pass
+    return ""
+
+
+def _cf_pid_running() -> bool:
+    """cf.pid 에 적힌 cloudflared 가 (이전 bot_panel 이 띄운 것이라도) 살아 있으면 True.
+
+    살아 있으면 _tunnel_url 을 cf_last_url.txt 에서 복구한다 (자동 업데이트 때 주소 유지).
+    """
+    global _tunnel_url
+    pid = _read_cf_pid()
+    if pid <= 0:
+        return False
+    if _pid_alive(pid, "cloudflared"):
+        with _tunnel_lock:
+            if not _tunnel_url and not get_cf_token():
+                _tunnel_url = read_cf_last_url()
+        return True
+    try:
+        CF_PID_FILE.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return False
+
+
+def is_running(key: str) -> bool:
+    p = _procs.get(key)
+    if p is None:
+        if key == "cf":
+            return _cf_pid_running()
+        return False
+    if p.poll() is not None:
+        _procs[key] = None
+        if key == "cf":
+            return _cf_pid_running()
+        return False
+    return True
+
+
+def get_lan_ip() -> str:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+def _load_panel_state() -> dict:
+    try:
+        if STATE_FILE.exists():
+            data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
+
+
+def _save_panel_state() -> None:
+    try:
+        # last_auto_off_date 같은 다른 필드는 보존하고 켜짐/꺼짐 상태만 새로 쓴다
+        data = _load_panel_state()
+        data.update({
+            "bot": is_running("bot"),
+            "rsi": is_running("rsi"),
+            "cf": is_running("cf"),
+        })
+        STATE_FILE.write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def start_proc(key: str) -> tuple[bool, str]:
+    if is_running(key):
+        return True, "이미 실행 중"
+    if key == "bot":
+        if not TOKEN_FILE.exists() or not TOKEN_FILE.read_text(encoding="utf-8", errors="replace").strip():
+            return False, "봇 토큰을 먼저 저장해 주세요."
+        script, log_path = BOT_SCRIPT, LOG_FILE
+    else:
+        script, log_path = RSI_SCRIPT, RSI_LOG_FILE
+
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    log_fp = open(log_path, "a", encoding="utf-8")
+    _procs[key] = subprocess.Popen(
+        [sys.executable, "-u", str(script)],
+        cwd=str(BASE_DIR),
+        stdout=log_fp,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        env=env,
+        start_new_session=True,
+    )
+    _save_panel_state()
+    return True, "켰어요!"
+
+
+def stop_proc(key: str) -> tuple[bool, str]:
+    p = _procs.get(key)
+    if not is_running(key):
+        return True, "이미 꺼져 있음"
+    if p is not None and p.poll() is None:
+        try:
+            os.killpg(os.getpgid(p.pid), signal.SIGTERM)
+            p.wait(timeout=4)
+        except Exception:
+            try:
+                p.kill()
+            except Exception:
+                pass
+    elif key == "cf":
+        # 이전 bot_panel(자동 업데이트 전)이 띄운 cloudflared — cf.pid 로 종료한다
+        pid = _read_cf_pid()
+        if pid > 0:
+            try:
+                os.killpg(os.getpgid(pid), signal.SIGTERM)
+            except Exception:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except Exception:
+                    pass
+            for _ in range(25):
+                if not _pid_alive(pid, "cloudflared"):
+                    break
+                time.sleep(0.1)
+            if _pid_alive(pid, "cloudflared"):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except Exception:
+                    pass
+    _procs[key] = None
+    if key == "cf":
+        global _tunnel_url
+        with _tunnel_lock:
+            _tunnel_url = ""
+        try:
+            CF_PID_FILE.unlink(missing_ok=True)
+        except OSError:
+            pass
+    _save_panel_state()
+    return True, "껐어요!"
+
+
+def ensure_cloudflared() -> bool:
+    if CF_BIN.exists() and os.access(CF_BIN, os.X_OK):
+        return True
+    arch = platform.machine().lower()
+    if "aarch64" in arch or "arm64" in arch:
+        fname = "cloudflared-linux-arm64"
+    elif "arm" in arch:
+        fname = "cloudflared-linux-arm"
+    else:
+        fname = "cloudflared-linux-amd64"
+    url = f"https://github.com/cloudflare/cloudflared/releases/latest/download/{fname}"
+    try:
+        urllib.request.urlretrieve(url, CF_BIN)
+        os.chmod(CF_BIN, 0o755)
+        return True
+    except Exception:
+        return False
+
+
+def get_cf_token() -> str:
+    try:
+        if CF_TOKEN_FILE.exists():
+            return CF_TOKEN_FILE.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        pass
+    return ""
+
+
+def touch_reload() -> None:
+    """rsi_loop 가 쉬는 중이어도 변경 사항을 즉시 반영하게 깨운다."""
+    try:
+        RELOAD_FILE.write_text(str(time.time()), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def notify_new_tunnel_url(url: str) -> None:
+    """새 trycloudflare 주소가 잡히면 저장된 디스코드 웹훅으로 접속 링크를 보낸다."""
+    pin = get_pin()
+    link = url + (f"/?pin={pin}" if pin else "")
+    webhook = ""
+    try:
+        if WEBHOOK_FILE.exists():
+            webhook = WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        webhook = ""
+    last = read_cf_last_url()
+    if last == _normalize_cf_url(url):
+        return  # 같은 주소를 이미 알렸다 (자동 업데이트 뒤 주소가 그대로일 때 중복 알림 방지)
+    if not webhook:
+        try:
+            CF_LAST_FILE.write_text(_normalize_cf_url(url), encoding="utf-8")
+        except OSError:
+            pass
+        return
+    payload = {
+        "username": check.WEBHOOK_USERNAME,
+        "avatar_url": check.WEBHOOK_AVATAR_URL,
+        "allowed_mentions": {"parse": []},
+        "content": f"📱 공기계 리모컨 새 주소가 열렸어요!\n{link}",
+    }
+    try:
+        check.post_discord(webhook, payload)
+        CF_LAST_FILE.write_text(_normalize_cf_url(url), encoding="utf-8")
+    except Exception as exc:
+        print(f"[cf] 새 주소 디코 알림 실패: {exc}")
+
+
+def _watch_cf_log() -> None:
+    global _tunnel_url
+    pat = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+    found = ""
+    for _ in range(90):
+        if not is_running("cf"):
+            break
+        if CF_LOG.exists():
+            try:
+                txt = CF_LOG.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                txt = ""
+            m = pat.search(txt)
+            if m:
+                found = m.group(0)
+                break
+        time.sleep(0.5)
+    if not found:
+        return
+    with _tunnel_lock:
+        _tunnel_url = found
+    notify_new_tunnel_url(found)
+
+
+def start_tunnel() -> tuple[bool, str]:
+    global _tunnel_url
+    if is_running("cf"):
+        with _tunnel_lock:
+            return True, _tunnel_url or "연결 중..."
+    if not ensure_cloudflared():
+        return False, "cloudflared 다운로드 실패"
+    with _tunnel_lock:
+        _tunnel_url = ""
+    if CF_LOG.exists():
+        CF_LOG.unlink(missing_ok=True)
+    token = get_cf_token()
+    log_fp = open(CF_LOG, "w", encoding="utf-8")
+    if token:
+        # Cloudflare Named Tunnel: 재시작해도 주소가 고정된다.
+        cmd = [str(CF_BIN), "tunnel", "--no-autoupdate", "run", "--token", token]
+    else:
+        # 임시 터널(trycloudflare.com)
+        cmd = [str(CF_BIN), "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{PORT}"]
+    _procs["cf"] = subprocess.Popen(
+        cmd,
+        cwd=str(BASE_DIR),
+        stdout=log_fp,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    try:
+        CF_PID_FILE.write_text(str(_procs["cf"].pid), encoding="utf-8")
+    except OSError:
+        pass
+    if not token:
+        threading.Thread(target=_watch_cf_log, daemon=True).start()
+        _save_panel_state()
+        return True, "외부 주소 여는 중..."
+    _save_panel_state()
+    return True, "고정 도메인 터널 여는 중..."
+
+
+def read_rsi_latest() -> dict:
+    if not RSI_LATEST_FILE.exists():
+        return {"updated_at": "", "rows": []}
+    try:
+        return json.loads(RSI_LATEST_FILE.read_text(encoding="utf-8", errors="replace"))
+    except Exception:
+        return {"updated_at": "", "rows": []}
+
+
+def get_pin() -> str:
+    if not PIN_FILE.exists():
+        return ""
+    return PIN_FILE.read_text(encoding="utf-8", errors="replace").strip()
+
+
+# ---------------------------------------------------------------- GitHub 자동 업데이트
+
+def get_local_version() -> int:
+    """로컬에 적용된 리모컨 버전 (local_version.txt, 없으면 기본값 5)."""
+    try:
+        if LOCAL_VERSION_FILE.exists():
+            return int(LOCAL_VERSION_FILE.read_text(encoding="utf-8", errors="replace").strip())
+    except (OSError, ValueError):
+        pass
+    return DEFAULT_LOCAL_VERSION
+
+
+def fetch_remote_version(base_url: str | None = None, timeout: float = 8.0) -> dict | None:
+    """GitHub raw 의 version.json 을 캐시 없이 읽어 dict 로 돌려준다."""
+    base = (base_url or UPDATE_BASE_URL).rstrip("/")
+    url = f"{base}/version.json?t={int(time.time())}"
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0",
+        "Accept": "application/json",
+        "Cache-Control": "no-cache",
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        if getattr(resp, "status", 200) != 200:
+            return None
+        raw = resp.read(65536)
+    data = json.loads(raw.decode("utf-8"))
+    return data if isinstance(data, dict) else None
+
+
+def _download_and_verify(files: list[str], base_url: str | None = None) -> tuple[Path, list[Path]]:
+    """새 파일들을 임시 폴더에 내려받고 각각 py_compile 문법 검사를 통과해야 돌려준다.
+
+    허용 목록(UPDATE_ALLOWED_FILES)에 없는 파일 이름은 거부한다 (토큰·웹훅·PIN 등 보호).
+    """
+    base = (base_url or UPDATE_BASE_URL).rstrip("/")
+    tmp = Path(tempfile.mkdtemp(prefix="seonsim_update_"))
+    downloaded: list[Path] = []
+    try:
+        for name in files:
+            if not isinstance(name, str) or name not in UPDATE_ALLOWED_FILES:
+                raise ValueError(f"허용되지 않은 파일: {name!r}")
+            url = f"{base}/{name}?t={int(time.time())}"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = resp.read(2_000_000)
+            if not data:
+                raise ValueError(f"{name} 빈 파일")
+            target = tmp / name
+            target.write_bytes(data)
+            proc = subprocess.run(
+                [sys.executable, "-m", "py_compile", str(target)],
+                capture_output=True, text=True, timeout=30,
+            )
+            if proc.returncode != 0:
+                raise ValueError(f"{name} 문법 검사 실패: {(proc.stderr or proc.stdout).strip()[:200]}")
+            downloaded.append(target)
+        return tmp, downloaded
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+
+
+def notify_update(applied: list[str], remote_version: int) -> bool:
+    """업데이트 적용을 디스코드 웹훅(rsi_webhook.txt)으로 알린다."""
+    webhook = ""
+    try:
+        if WEBHOOK_FILE.exists():
+            webhook = WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        webhook = ""
+    if not webhook:
+        return False
+    payload = {
+        "username": check.WEBHOOK_USERNAME,
+        "avatar_url": check.WEBHOOK_AVATAR_URL,
+        "allowed_mentions": {"parse": []},
+        "content": f"🔄 공기계 리모컨 v{remote_version} 자동 업데이트 적용 중... ({', '.join(applied)})",
+    }
+    try:
+        check.post_discord(webhook, payload)
+        return True
+    except Exception as exc:
+        print(f"[업데이트] 디코 알림 실패: {exc}")
+        return False
+
+
+def restart_panel() -> None:
+    """자동 업데이트 재시작: bot · rsi 만 끄고 cf(외부 터널)는 살려둔 채 bot_panel.py 만 다시 실행한다.
+
+    cloudflared 는 start_new_session=True 로 띄웠으니 부모가 execv 로 바뀌어도 살아남고,
+    새 bot_panel 이 같은 포트를 다시 열면 기존 trycloudflare 주소가 그대로 유지된다.
+    """
+    _save_panel_state()  # 지금 켜져 있던 상태(봇·RSI·cf)를 남겨 _restore_state() 가 다시 켜게 한다
+    for key in ("bot", "rsi"):
+        p = _procs.get(key)
+        if p is not None and p.poll() is None:
+            try:
+                os.killpg(os.getpgid(p.pid), signal.SIGTERM)
+            except Exception:
+                pass
+            try:
+                p.wait(timeout=4)
+            except Exception:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+        _procs[key] = None
+    script = str(Path(__file__).resolve())
+    os.execv(sys.executable, [sys.executable, script])
+
+
+def check_for_update(base_url: str | None = None, restart: bool = True) -> dict:
+    """원격 version.json 이 로컬 버전보다 높으면 받아서 검증 후 교체·재시작한다."""
+    with _update_lock:
+        try:
+            remote = fetch_remote_version(base_url)
+        except Exception as exc:
+            return {"updated": False, "reason": f"버전 확인 실패: {exc}"}
+        if not remote:
+            return {"updated": False, "reason": "version.json 형식 오류"}
+        try:
+            remote_version = int(remote.get("version"))
+        except (TypeError, ValueError):
+            return {"updated": False, "reason": "version 값 오류"}
+        local_version = get_local_version()
+        if remote_version <= local_version:
+            return {"updated": False, "version": local_version, "remote": remote_version}
+        files = remote.get("files")
+        if not isinstance(files, list) or not files:
+            files = list(UPDATE_DEFAULT_FILES)
+        try:
+            tmp, downloaded = _download_and_verify(files, base_url)
+        except Exception as exc:
+            return {"updated": False, "reason": f"다운로드·검증 실패: {exc}"}
+        applied: list[str] = []
+        try:
+            for src in downloaded:
+                dst = BASE_DIR / src.name
+                if dst.name in ("token.txt", "rsi_webhook.txt", "pin.txt"):
+                    continue
+                staged = dst.with_name(dst.name + ".new")
+                staged.write_bytes(src.read_bytes())
+                os.replace(staged, dst)
+                applied.append(dst.name)
+            LOCAL_VERSION_FILE.write_text(f"{remote_version}\n", encoding="utf-8")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        notify_update(applied, remote_version)
+        print(f"[업데이트] v{local_version} → v{remote_version} 적용: {', '.join(applied)}")
+        if restart:
+            restart_panel()
+        return {"updated": True, "from": local_version, "to": remote_version, "files": applied}
+
+
+def update_watcher() -> None:
+    """60초마다 GitHub version.json 을 확인하는 백그라운드 스레드 본체."""
+    while True:
+        try:
+            res = check_for_update()
+            if not res.get("updated") and res.get("reason"):
+                print(f"[업데이트] {res['reason']}")
+        except Exception as exc:
+            print(f"[업데이트] 확인 오류: {exc}")
+        time.sleep(UPDATE_CHECK_SECONDS)
+
+
+def start_update_watcher() -> None:
+    if os.environ.get("SEONSIM_AUTO_UPDATE", "1") == "0":
+        print("[업데이트] 자동 업데이트 감시 꺼짐 (SEONSIM_AUTO_UPDATE=0)")
+        return
+    print(f"[업데이트] 자동 업데이트 감시 시작 · 로컬 v{get_local_version()} · {UPDATE_CHECK_SECONDS}초마다 확인")
+    threading.Thread(target=update_watcher, daemon=True, name="seonsim-update").start()
+
+
+# ---------------------------------------------------------------- 선심봇 05:00 자동 OFF
+
+def _now_kst(now: datetime | None = None) -> datetime:
+    if now is not None:
+        return now
+    return datetime.now(check.KST)
+
+
+def maybe_auto_off_bot(now: datetime | None = None) -> bool:
+    """KST 매일 05:00~05:01:59 사이에 선심봇이 켜져 있으면 1번 자동으로 끈다.
+
+    · panel_state.json 의 last_auto_off_date 로 같은 날 두 번 실행하지 않는다.
+    · 봇이 이미 꺼져 있어도 그 날 05시 처리를 마친 것으로 기록한다(수동 ON 을 막지 않음).
+    · 05시 창 밖(05:00~17:00 이든 17:00 이후든)에는 사용자가 버튼으로 켜면 그대로 켜져 있다.
+    반환: 이번에 실제로 껐으면 True.
+    """
+    t = _now_kst(now)
+    if t.hour != AUTO_OFF_HOUR or t.minute >= AUTO_OFF_WINDOW_MINUTES:
+        return False
+    today = t.strftime("%Y-%m-%d")
+    state = _load_panel_state()
+    if state.get("last_auto_off_date") == today:
+        return False
+    state["last_auto_off_date"] = today
+    try:
+        STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+    except OSError:
+        pass
+    if is_running("bot"):
+        stop_proc("bot")
+        print(f"[자동OFF] {today} {AUTO_OFF_HOUR:02d}:{t.minute:02d} KST · 선심봇 자동 종료!")
+        return True
+    print(f"[자동OFF] {today} {AUTO_OFF_HOUR:02d}시 · 선심봇이 이미 꺼져 있음")
+    return False
+
+
+def auto_off_watcher() -> None:
+    while True:
+        try:
+            maybe_auto_off_bot()
+        except Exception as exc:
+            print(f"[자동OFF] 오류: {exc}")
+        time.sleep(AUTO_OFF_CHECK_SECONDS)
+
+
+def start_auto_off_watcher() -> None:
+    if os.environ.get("SEONSIM_AUTO_OFF", "1") == "0":
+        print("[자동OFF] 05시 자동 OFF 감시 꺼짐 (SEONSIM_AUTO_OFF=0)")
+        return
+    threading.Thread(target=auto_off_watcher, daemon=True, name="seonsim-autooff").start()
+
+
+HTML_PAGE = """<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>선심 · RSI 리모컨</title>
+<style>
+  *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif}
+  body{margin:0;background:#111318;color:#f1f3f5;min-height:100vh;display:flex;justify-content:center;padding:12px}
+  .wrap{width:100%;max-width:460px}
+  .card{background:#1b1f27;border:1px solid #2b313d;border-radius:18px;padding:12px;margin-bottom:10px}
+  .bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .mini{display:flex;align-items:center;gap:8px;border-radius:14px;padding:9px 10px;cursor:pointer;border:1.5px solid #2b313d;background:#151820;text-align:left;color:#f1f3f5;transition:.12s}
+  .mini:active{transform:scale(.97)}
+  .mini.on{background:#143524;border-color:#22c55e}
+  .mini.off{background:#241c21;border-color:#ef444488}
+  .ico{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0}
+  .mini.on .ico{background:#22c55e;color:#052e16}
+  .mini.off .ico{background:#ef4444;color:#fff}
+  .m-name{font-size:13px;font-weight:800;line-height:1.2}
+  .m-st{font-size:10.5px;margin-top:2px}
+  .autohint{font-size:9.5px;color:#6b7280;text-align:right;margin-top:5px;line-height:1.2;letter-spacing:-.1px}
+  .mini.on .m-st{color:#4ade80}
+  .mini.off .m-st{color:#f87171}
+  .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+  .title{font-size:15px;font-weight:800}
+  .muted{font-size:11px;color:#9ca3af}
+  .cfg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .cfg-row{display:flex;align-items:center;gap:4px;background:#141821;border:1px solid #2b313d;border-radius:10px;padding:4px 6px;flex:1 1 158px;min-width:0}
+  .cfg-row.full{flex:1 1 100%}
+  .cfg-row label{font-size:10px;color:#9ca3af;white-space:nowrap}
+  .cfg-row input{width:44px;padding:6px 2px;border-radius:7px;border:1px solid #374151;background:#0f1217;color:#fff;font-size:12px;text-align:center;margin:0;min-width:0}
+  .cfg-row input.wide{width:100%;flex:1;text-align:left;padding:6px 7px}
+  .cfg-row button{border:0;border-radius:7px;background:#2b313d;color:#e5e7eb;padding:6px 7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
+  .cfg-row button.blue{background:#2563eb;color:#fff}
+  table{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px;table-layout:fixed}
+  th,td{padding:6px 1px;text-align:right;border-bottom:1px solid #262b35;white-space:nowrap;overflow:hidden}
+  th:first-child,td:first-child{text-align:left}
+  th{color:#9ca3af;font-size:10px;font-weight:700;padding-bottom:4px}
+  td{vertical-align:middle}
+  .tk{display:inline-block;padding:2px 4px;border-radius:6px;font-weight:800;font-size:11px;line-height:1.25;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  .delbtn{border:0;background:transparent;color:#6b7280;font-size:15px;font-weight:700;cursor:pointer;padding:2px 3px;line-height:1}
+  .delbtn:active{color:#ef4444}
+  input{width:100%;padding:10px;border-radius:10px;border:1px solid #374151;background:#0f1217;color:#fff;font-size:12px;margin:6px 0}
+  .btn-sub{width:100%;border:0;border-radius:10px;background:#2b313d;color:#e5e7eb;padding:10px;font-size:12px;font-weight:700;cursor:pointer}
+  .link-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:#9ca3af;margin-top:6px}
+  .link-row a{color:#60a5fa;text-decoration:none;word-break:break-all}
+  .pill{border:0;border-radius:8px;background:#2b313d;color:#e5e7eb;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0}
+  .cfgmsg{font-size:11px;color:#93c5fd;min-height:15px;margin-top:4px}
+  details.cfset{background:#1b1f27;border:1px solid #2b313d;border-radius:14px;padding:8px 12px;margin-bottom:10px}
+  details.cfset summary{cursor:pointer;font-size:12px;color:#9ca3af;font-weight:700;list-style:none;padding:2px 0;user-select:none}
+  details.cfset summary::-webkit-details-marker{display:none}
+  details.cfset summary::before{content:"▸ ";color:#6b7280}
+  details.cfset[open] summary::before{content:"▾ "}
+  details.cfset summary.cfsum{display:flex;align-items:center;gap:6px}
+  details.cfset summary.cfsum .cfsum-title{flex:1;color:#d1d5db;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cfstate{font-size:10.5px;font-weight:700;color:#6b7280;white-space:nowrap;flex-shrink:0}
+  .cfstate.on{color:#4ade80}
+  .cfstate.off{color:#f87171}
+  .cfbtns{display:flex;justify-content:flex-end;margin-top:6px}
+  details.cfset .cfbody{margin-top:6px}
+  details.cfset .hint{font-size:10.5px;color:#9ca3af;line-height:1.5;margin:2px 0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="bar">
+      <button id="botMini" class="mini off" onclick="toggle('bot')">
+        <div class="ico">♪</div>
+        <div><div class="m-name">선심봇</div><div id="botSt" class="m-st">● 꺼짐</div></div>
+      </button>
+      <button id="rsiMini" class="mini off" onclick="toggle('rsi')">
+        <div class="ico">R</div>
+        <div><div class="m-name">1분 RSI</div><div id="rsiSt" class="m-st">● 꺼짐</div></div>
+      </button>
+    </div>
+    <div class="autohint">선심봇 05시 자동OFF</div>
+    <div id="tokenBox" style="margin-top:8px;display:none">
+      <input id="tokenInput" type="password" placeholder="디스코드 봇 토큰 붙여넣기 (1회)">
+      <button class="btn-sub" onclick="saveSecret('token')">토큰 저장</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head">
+      <div class="title">📈 1분 주식 RSI</div>
+      <div id="rsiTime" class="muted">대기 중</div>
+    </div>
+    <div class="cfg">
+      <div class="cfg-row">
+        <label for="thInput">알림 기준</label>
+        <input id="thInput" type="number" inputmode="decimal" step="0.5" min="1" max="99" aria-label="RSI 알림 기준">
+        <button onclick="saveThreshold()">저장</button>
+      </div>
+      <div class="cfg-row">
+        <label for="ddInput">고점대비</label>
+        <input id="ddInput" type="number" inputmode="decimal" step="0.5" max="0" placeholder="-10" title="고점 대비 -10%부터 5%마다 계단식 알림 (0/빈칸이면 끔)" aria-label="고점 대비 하락 알림 시작 기준">
+        <label>%</label>
+        <button onclick="saveDdThreshold()">저장</button>
+      </div>
+      <div class="cfg-row full">
+        <input id="symInput" class="wide" type="text" placeholder="종목 추가 (예: 삼성전자, TSLA)" autocapitalize="characters" aria-label="종목 이름·티커 입력">
+        <button class="blue" onclick="addSymbol()">+ 추가</button>
+      </div>
+    </div>
+    <div id="cfgMsg" class="cfgmsg"></div>
+    <div id="rsiTable"></div>
+    <div id="whBox" style="margin-top:8px;display:none">
+      <input id="whInput" type="password" placeholder="디스코드 웹훅 주소 (고점대비 알림용 1회)">
+      <button class="btn-sub" onclick="saveSecret('webhook')">웹훅 저장</button>
+    </div>
+  </div>
+
+  <details class="cfset" id="cfSet">
+    <summary class="cfsum">
+      <span class="cfsum-title">📱 접속 주소 · 고정 도메인 설정</span>
+      <span id="cfSumState" class="cfstate off">외부주소 꺼짐</span>
+    </summary>
+    <div class="cfbody">
+      <div class="link-row">
+        <span>와이파이: <a id="lanLink" href="#">-</a></span>
+      </div>
+      <div class="link-row" id="cfRow" style="display:none">
+        <span>밖에서: <a id="cfLink" href="#" target="_blank">-</a></span>
+        <button class="pill" onclick="copyCf()">복사</button>
+      </div>
+      <div class="cfbtns">
+        <button id="cfBtn" class="pill" onclick="toggleTunnel()">외부주소 켜기</button>
+      </div>
+      <div class="hint">Cloudflare Named Tunnel 토큰을 넣으면 주소가 바뀌지 않는 고정 도메인으로 연결해요. 비우고 저장하면 임시 주소(trycloudflare.com)로 돌아갑니다.</div>
+      <input id="cfTokenInput" type="password" placeholder="Cloudflare 터널 토큰 붙여넣기" autocomplete="off">
+      <button class="btn-sub" onclick="saveCfToken()">토큰 저장</button>
+      <div id="cfTokenState" class="muted" style="margin-top:6px">○ 미설정 (임시 주소 사용)</div>
+    </div>
+  </details>
+</div>
+
+<script>
+let st = {bot:false, rsi:false, cf:false};
+let cfg = {threshold:34, symbols:["QQQ","VOO","DIA","SOXX","EWY"], dd_start:10, dd_step:5};
+let hasCfToken = false;
+
+function setMini(key, on) {
+  const el = document.getElementById(key+'Mini');
+  const tx = document.getElementById(key+'St');
+  el.className = 'mini ' + (on ? 'on' : 'off');
+  tx.textContent = on ? '● 켜짐' : '● 꺼짐';
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function rsiColor(v, T) {
+  if (v <= T - 4) return '#ef4444';
+  if (v <= T - 2) return '#fb923c';
+  if (v <= T) return '#facc15';
+  return '#e5e7eb';
+}
+function tickerStyle(chg) {
+  if (chg === null || chg === undefined || !isFinite(Number(chg))) return {bg:'', fg:'#ffffff'};
+  const c = Number(chg);
+  if (c >= 3.0) return {bg:'#7e22ce', fg:'#ffffff'};
+  if (c >= 2.0) return {bg:'#1d4ed8', fg:'#ffffff'};
+  if (c >= 1.0) return {bg:'#15803d', fg:'#ffffff'};
+  if (c > -1.0) return {bg:'', fg:'#ffffff'};
+  if (c > -2.0) return {bg:'', fg:'#facc15'};
+  if (c > -3.0) return {bg:'', fg:'#fb923c'};
+  return {bg:'', fg:'#ef4444'};
+}
+function msg(t) {
+  const el = document.getElementById('cfgMsg');
+  el.textContent = t || '';
+  clearTimeout(msg._t);
+  if (t) msg._t = setTimeout(function() { el.textContent = ''; }, 4000);
+}
+function renderTable(rsi) {
+  const T = Number(cfg.threshold);
+  const syms = (cfg.symbols && cfg.symbols.length) ? cfg.symbols : [];
+  const names = cfg.names || {};
+  const rowsBySym = {};
+  for (const row of (rsi.rows || [])) rowsBySym[row.symbol] = row;
+  if (!syms.length) {
+    document.getElementById('rsiTable').innerHTML = '<div class="muted" style="padding:10px 0">종목이 없어요. 위에서 티커를 추가해 주세요.</div>';
+    return;
+  }
+  let h = '<table><colgroup><col style="width:94px"><col><col><col><col><col><col><col style="width:18px"></colgroup>';
+  h += '<tr><th>종목</th><th>60분</th><th>120분</th><th>240분</th><th>일봉</th><th>주봉</th><th>월봉</th><th></th></tr>';
+  for (const sym of syms) {
+    const row = rowsBySym[sym];
+    const chg = row ? row.chg_pct : null;
+    const dd = (row && row.dd_pct !== null && row.dd_pct !== undefined) ? row.dd_pct : null;
+    const nm = names[sym] || (row && row.name && row.name !== sym ? row.name : sym);
+    const label = dd === null ? nm : (nm + ' ' + dd);
+    const ts = tickerStyle(chg);
+    const bg = ts.bg ? ('background:' + ts.bg + ';') : '';
+    const tk = '<span class="tk" style="' + bg + 'color:' + ts.fg + '">' + esc(label) + '</span>';
+    const t = row ? (row.tfs || {}) : {};
+    const cell = function(v) {
+      if (v === null || v === undefined) return '<span style="color:#4b5563">-</span>';
+      const c = rsiColor(Number(v), T);
+      const bold = (Number(v) <= T) ? 'font-weight:800;' : '';
+      return '<span style="' + bold + 'color:' + c + '">' + Number(v).toFixed(1) + '</span>';
+    };
+    h += '<tr><td>' + tk + '</td><td>' + cell(t['60m']) + '</td><td>' + cell(t['120m']) + '</td><td>' + cell(t['240m']) + '</td><td>' + cell(t['1d']) + '</td><td>' + cell(t['1wk']) + '</td><td>' + cell(t['1mo']) + '</td>'
+       + '<td style="text-align:center;padding:2px 0"><button class="delbtn" onclick="removeSymbol(&quot;' + esc(sym) + '&quot;)" aria-label="' + esc(sym) + ' 삭제">×</button></td></tr>';
+  }
+  h += '</table>';
+  document.getElementById('rsiTable').innerHTML = h;
+}
+async function refresh() {
+  try {
+    const r = await fetch('/status');
+    if (r.status === 401) { location.reload(); return; }
+    const d = await r.json();
+    st.bot = d.bot_running; st.rsi = d.rsi_running; st.cf = d.cf_running;
+    setMini('bot', st.bot);
+    setMini('rsi', st.rsi);
+    document.getElementById('tokenBox').style.display = d.has_token ? 'none' : 'block';
+    document.getElementById('whBox').style.display = d.has_webhook ? 'none' : 'block';
+    if (d.rsi_config) cfg = d.rsi_config;
+    const thEl = document.getElementById('thInput');
+    if (document.activeElement !== thEl) thEl.value = String(Number(cfg.threshold));
+    const ddEl = document.getElementById('ddInput');
+    if (document.activeElement !== ddEl) ddEl.value = Number(cfg.dd_start) ? String(-Number(cfg.dd_start)) : '';
+    hasCfToken = !!d.has_cf_token;
+    const cts = document.getElementById('cfTokenState');
+    cts.textContent = hasCfToken ? '● 고정 도메인 토큰 저장됨' : '○ 미설정 (임시 주소 사용)';
+    cts.style.color = hasCfToken ? '#4ade80' : '#9ca3af';
+    const rsi = d.rsi_latest || {};
+    document.getElementById('rsiTime').textContent = rsi.updated_at ? rsi.updated_at : (st.rsi ? '갱신 대기 중' : '켜면 1분마다 갱신');
+    renderTable(rsi);
+    const lan = 'http://' + d.lan_ip + ':' + (d.port || 8090);
+    const lanEl = document.getElementById('lanLink');
+    lanEl.textContent = lan; lanEl.href = lan;
+    document.getElementById('cfBtn').textContent = st.cf ? '외부주소 끄기' : '외부주소 켜기';
+    const sumState = document.getElementById('cfSumState');
+    sumState.textContent = st.cf ? '외부주소 켜짐' : '외부주소 꺼짐';
+    sumState.className = 'cfstate ' + (st.cf ? 'on' : 'off');
+    const cfRow = document.getElementById('cfRow');
+    const cfEl = document.getElementById('cfLink');
+    if (d.tunnel_url) {
+      cfRow.style.display = 'flex';
+      const full = d.pin_suffix ? (d.tunnel_url + d.pin_suffix) : d.tunnel_url;
+      cfEl.textContent = full; cfEl.href = full;
+    } else if (st.cf && d.cf_mode === 'named') {
+      cfRow.style.display = 'flex';
+      cfEl.textContent = '고정 도메인으로 연결 중'; cfEl.href = '#';
+    } else if (st.cf) {
+      cfRow.style.display = 'flex';
+      cfEl.textContent = '주소 생성 중...'; cfEl.href = '#';
+    } else {
+      cfRow.style.display = 'none';
+    }
+  } catch (e) {}
+}
+async function toggle(key) {
+  const act = st[key] ? 'stop' : 'start';
+  await fetch('/' + key + '/' + act, {method:'POST'});
+  await refresh();
+}
+async function toggleTunnel() {
+  const act = st.cf ? 'stop' : 'start';
+  await fetch('/cf/' + act, {method:'POST'});
+  await refresh();
+}
+function copyCf() {
+  const t = document.getElementById('cfLink').textContent;
+  if (t && t.startsWith('http')) navigator.clipboard.writeText(t);
+}
+async function saveSecret(kind) {
+  const id = kind === 'token' ? 'tokenInput' : 'whInput';
+  const val = document.getElementById(id).value.trim();
+  if (!val) return;
+  await fetch('/' + kind, {method:'POST', body: new URLSearchParams({val: val})});
+  document.getElementById(id).value = '';
+  await refresh();
+}
+async function postForm(url, data) {
+  try {
+    const r = await fetch(url, {method:'POST', body: new URLSearchParams(data)});
+    let d = {};
+    try { d = await r.json(); } catch (e) {}
+    if (d.ok === undefined) d = {ok: r.ok, message: r.ok ? '저장 완료' : '저장 실패'};
+    return d;
+  } catch (e) {
+    return {ok:false, message:'연결 오류'};
+  }
+}
+async function saveThreshold() {
+  const el = document.getElementById('thInput');
+  const v = el.value.trim();
+  if (v === '') { msg('기준선 숫자를 입력해 주세요.'); return; }
+  const d = await postForm('/rsi_threshold', {val: v});
+  if (d.ok) el.blur();
+  msg(d.message || (d.ok ? '저장됨' : '저장 실패'));
+  await refresh();
+}
+async function saveDdThreshold() {
+  const el = document.getElementById('ddInput');
+  const v = el.value.trim();
+  const d = await postForm('/rsi_dd_start', {val: v});
+  if (d.ok) el.blur();
+  msg(d.message || (d.ok ? '저장됨' : '저장 실패'));
+  await refresh();
+}
+async function addSymbol() {
+  const el = document.getElementById('symInput');
+  const v = el.value.trim().toUpperCase();
+  if (!v) { el.focus(); return; }
+  msg('종목 확인 중...');
+  const d = await postForm('/rsi_symbols/add', {symbol: v});
+  if (d.ok) el.value = '';
+  msg(d.message || (d.ok ? '추가 완료' : '추가 실패'));
+  await refresh();
+}
+async function removeSymbol(sym) {
+  const d = await postForm('/rsi_symbols/remove', {symbol: sym});
+  msg(d.message || (d.ok ? '삭제 완료' : '삭제 실패'));
+  await refresh();
+}
+async function saveCfToken() {
+  const el = document.getElementById('cfTokenInput');
+  const v = el.value.trim();
+  if (!v && !hasCfToken) { msg('토큰을 입력해 주세요.'); return; }
+  const d = await postForm('/cf_token', {val: v});
+  if (d.ok) el.value = '';
+  msg(d.message || (d.ok ? '저장 완료' : '저장 실패'));
+  await refresh();
+}
+refresh();
+setInterval(refresh, 2500);
+</script>
+</body>
+</html>
+"""
+
+LOCK_PAGE = """<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>잠금</title><style>body{margin:0;background:#111318;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh}
+form{background:#1b1f27;padding:24px;border-radius:16px;width:280px;text-align:center}input{width:100%;padding:12px;border-radius:10px;border:1px solid #374151;background:#0f1217;color:#fff;font-size:18px;text-align:center;margin:12px 0;box-sizing:border-box}
+button{width:100%;padding:12px;border:0;border-radius:10px;background:#22c55e;color:#052e16;font-weight:800;font-size:15px}</style></head>
+<body><form method="GET"><div style="font-weight:700">🔒 비밀번호 입력</div><input name="pin" type="password" inputmode="numeric" placeholder="4자리 숫자" autofocus><button>열기</button></form></body></html>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        return
+
+    def _is_authed(self) -> tuple[bool, bool]:
+        pin = get_pin()
+        if not pin:
+            return True, False
+        parsed = urlparse(self.path)
+        qpin = (parse_qs(parsed.query).get("pin") or [""])[0].strip()
+        if qpin == pin:
+            return True, True
+        cookie = self.headers.get("Cookie", "")
+        if f"panel_pin={pin}" in cookie:
+            return True, False
+        return False, False
+
+    def _send_json(self, obj: dict, code: int = 200) -> None:
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _send_html(self, text: str, set_cookie: bool = False) -> None:
+        data = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        if set_cookie:
+            self.send_header("Set-Cookie", f"panel_pin={get_pin()}; Path=/; Max-Age=2592000")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self) -> None:
+        authed, set_cookie = self._is_authed()
+        path = urlparse(self.path).path
+        if not authed:
+            if path == "/status":
+                self._send_json({"ok": False, "message": "unauthorized"}, 401)
+                return
+            self._send_html(LOCK_PAGE)
+            return
+
+        if path == "/status":
+            try:
+                has_token = TOKEN_FILE.exists() and bool(TOKEN_FILE.read_text(encoding="utf-8", errors="replace").strip())
+            except OSError:
+                has_token = False
+            try:
+                has_wh = WEBHOOK_FILE.exists() and bool(WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip())
+            except OSError:
+                has_wh = False
+            pin = get_pin()
+            cf_token = get_cf_token()
+            cf_running = is_running("cf")
+            with _tunnel_lock:
+                turl = _tunnel_url
+            cfg = check.load_config()
+            self._send_json({
+                "bot_running": is_running("bot"),
+                "rsi_running": is_running("rsi"),
+                "cf_running": cf_running,
+                "has_token": has_token,
+                "has_webhook": has_wh,
+                "has_cf_token": bool(cf_token),
+                "cf_mode": "named" if cf_token else "quick",
+                "lan_ip": get_lan_ip(),
+                "port": PORT,
+                "tunnel_url": turl,
+                "pin_suffix": f"/?pin={pin}" if pin else "",
+                "rsi_config": cfg,
+                "rsi_latest": read_rsi_latest(),
+            })
+            return
+
+        self._send_html(HTML_PAGE, set_cookie=set_cookie)
+
+    def do_POST(self) -> None:
+        authed, _ = self._is_authed()
+        if not authed:
+            self._send_json({"ok": False, "message": "unauthorized"}, 401)
+            return
+        path = urlparse(self.path).path
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+            body = self.rfile.read(length).decode("utf-8", errors="replace")
+        except (ValueError, OSError):
+            self._send_json({"ok": False, "message": "잘못된 요청"}, 400)
+            return
+
+        if path == "/bot/start":
+            ok, msg = start_proc("bot")
+            self._send_json({"ok": ok, "message": msg})
+            return
+        if path == "/bot/stop":
+            ok, msg = stop_proc("bot")
+            self._send_json({"ok": ok, "message": msg})
+            return
+        if path == "/rsi/start":
+            ok, msg = start_proc("rsi")
+            self._send_json({"ok": ok, "message": msg})
+            return
+        if path == "/rsi/stop":
+            ok, msg = stop_proc("rsi")
+            self._send_json({"ok": ok, "message": msg})
+            return
+        if path == "/cf/start":
+            ok, msg = start_tunnel()
+            self._send_json({"ok": ok, "message": msg})
+            return
+        if path == "/cf/stop":
+            ok, msg = stop_proc("cf")
+            self._send_json({"ok": ok, "message": msg})
+            return
+        if path in ("/token", "/webhook"):
+            parsed = parse_qs(body)
+            val = (parsed.get("val") or [""])[0].strip()
+            if not val:
+                self._send_json({"ok": False, "message": "값을 입력해 주세요."}, 400)
+                return
+            target = TOKEN_FILE if path == "/token" else WEBHOOK_FILE
+            target.write_text(val + "\n", encoding="utf-8")
+            self._send_json({"ok": True, "message": "저장 완료!"})
+            return
+
+        # ---------------------------------------------------------- RSI 기준선
+        if path == "/rsi_threshold":
+            parsed = parse_qs(body)
+            val = (parsed.get("val") or [""])[0].strip()
+            try:
+                v = float(val)
+            except ValueError:
+                self._send_json({"ok": False, "message": "숫자를 입력해 주세요."}, 400)
+                return
+            if not math.isfinite(v) or v <= 0 or v >= 100:
+                self._send_json({"ok": False, "message": "기준선은 0보다 크고 100보다 작은 숫자여야 해요."}, 400)
+                return
+            cfg = check.load_config()
+            cfg["threshold"] = v
+            check.save_config(cfg)
+            touch_reload()
+            self._send_json({"ok": True, "threshold": v, "message": f"RSI 기준선 {v:g} 저장됨"})
+            return
+
+        # ---------------------------------------------------------- 고점 대비 하락 알림 시작 기준
+        if path in ("/rsi_dd_start", "/rsi_dd_threshold"):
+            parsed = parse_qs(body)
+            val = (parsed.get("val") or [""])[0].strip()
+            if val == "":
+                ds = 0.0
+            else:
+                try:
+                    dv = float(val)
+                except ValueError:
+                    self._send_json({"ok": False, "message": "숫자를 입력해 주세요."}, 400)
+                    return
+                if not math.isfinite(dv) or abs(dv) >= 100:
+                    self._send_json({"ok": False, "message": "고점 대비 기준은 -99 ~ 99 사이 숫자여야 해요."}, 400)
+                    return
+                ds = abs(dv) if dv != 0 else 0.0
+            cfg = check.load_config()
+            cfg["dd_start"] = ds
+            check.save_config(cfg)
+            touch_reload()
+            m = (f"고점 대비 -{ds:g}%부터 {cfg['dd_step']:g}%마다 알림 저장됨"
+                 if ds > 0 else "고점 대비 알림 꺼짐")
+            self._send_json({"ok": True, "dd_start": ds, "message": m})
+            return
+
+        # ---------------------------------------------------------- 종목 추가 / 삭제
+        if path == "/rsi_symbols/add":
+            parsed = parse_qs(body)
+            raw_query = (parsed.get("symbol") or [""])[0].strip()
+            disp_name = ""
+            if check.has_hangul(raw_query):
+                # 한글 종목명(예: 삼성전자) → 네이버/Yahoo 검색으로 티커 자동 변환 + 시세 조회 검증
+                sym, disp_name = check.lookup_korean_symbol(raw_query)
+                if not sym:
+                    self._send_json({"ok": False, "message": f"'{raw_query}' 종목을 찾을 수 없어요. 종목명을 정확히 입력해 주세요."}, 400)
+                    return
+            else:
+                sym = check._clean_symbol(raw_query)
+                if not sym:
+                    self._send_json({"ok": False, "message": "티커 형식이 올바르지 않아요. (예: 삼성전자, TSLA, 005930.KS)"}, 400)
+                    return
+            cfg = check.load_config()
+            syms = list(cfg["symbols"])
+            names = dict(cfg.get("names") or {})
+            if sym in syms:
+                if disp_name and names.get(sym) != disp_name:
+                    names[sym] = disp_name
+                    cfg["names"] = names
+                    check.save_config(cfg)
+                    touch_reload()
+                self._send_json({"ok": True, "symbols": syms, "symbol": sym,
+                                 "message": f"{disp_name or sym} ({sym}) 은(는) 이미 있어요."})
+                return
+            if len(syms) >= 30:
+                self._send_json({"ok": False, "message": "종목은 최대 30개까지 넣을 수 있어요."}, 400)
+                return
+            if not disp_name and not check.probe_symbol(sym):
+                self._send_json({"ok": False, "message": f"{sym} 종목을 시세에서 찾을 수 없어요."}, 400)
+                return
+            syms.append(sym)
+            cfg["symbols"] = syms
+            if disp_name:
+                names[sym] = disp_name
+            cfg["names"] = names
+            check.save_config(cfg)
+            touch_reload()
+            label = f"{disp_name} ({sym})" if disp_name else sym
+            self._send_json({"ok": True, "symbols": syms, "symbol": sym, "name": disp_name,
+                             "message": f"{label} 추가됨!"})
+            return
+
+        if path == "/rsi_symbols/remove":
+            parsed = parse_qs(body)
+            sym = check._clean_symbol((parsed.get("symbol") or [""])[0])
+            cfg = check.load_config()
+            syms = list(cfg["symbols"])
+            if sym not in syms:
+                self._send_json({"ok": True, "symbols": syms, "message": "이미 없는 종목이에요."})
+                return
+            if len(syms) <= 1:
+                self._send_json({"ok": False, "message": "종목은 최소 1개는 남아 있어야 해요."}, 400)
+                return
+            syms.remove(sym)
+            cfg["symbols"] = syms
+            names = dict(cfg.get("names") or {})
+            names.pop(sym, None)
+            cfg["names"] = names
+            check.save_config(cfg)
+            check.clear_symbol_dd_step(sym)
+            touch_reload()
+            self._send_json({"ok": True, "symbols": syms, "message": f"{sym} 삭제됨"})
+            return
+
+        # ---------------------------------------------------------- 고정 도메인 토큰
+        if path == "/cf_token":
+            parsed = parse_qs(body)
+            val = (parsed.get("val") or [""])[0].strip()
+            was_running = is_running("cf")
+            try:
+                if val:
+                    CF_TOKEN_FILE.write_text(val + "\n", encoding="utf-8")
+                else:
+                    CF_TOKEN_FILE.unlink(missing_ok=True)
+            except OSError as exc:
+                self._send_json({"ok": False, "message": f"저장 오류: {exc}"}, 500)
+                return
+            if was_running:
+                stop_proc("cf")
+                time.sleep(0.3)
+            if val:
+                ok, m = start_tunnel()
+                self._send_json({"ok": True, "message": f"고정 도메인 토큰 저장됨! {m}"})
+            elif was_running:
+                ok, m = start_tunnel()
+                self._send_json({"ok": True, "message": f"토큰을 지웠어요. 임시 주소로 다시 연결 중... ({m})"})
+            else:
+                self._send_json({"ok": True, "message": "토큰을 지웠어요. 이제 임시 주소로 동작해요."})
+            return
+
+        self._send_json({"ok": False, "message": "not found"}, 404)
+
+
+def _restore_state() -> None:
+    """패널이 재시작되면 직전에 켜져 있던 1분 RSI · 선심봇 · 외부 터널을 다시 켠다."""
+    state = _load_panel_state()
+    if state.get("rsi"):
+        ok, m = start_proc("rsi")
+        print(f"[자동시작] 1분 RSI: {m}")
+    if state.get("bot"):
+        ok, m = start_proc("bot")
+        print(f"[자동시작] 선심봇: {m}")
+    if state.get("cf") or get_cf_token():
+        ok, m = start_tunnel()
+        print(f"[자동시작] 외부 터널: {m}")
+
+
+class PanelServer(ThreadingHTTPServer):
+    allow_reuse_address = True  # 자동 업데이트 재시작 때 같은 포트를 바로 다시 열 수 있게
+    daemon_threads = True
+
+
+if __name__ == "__main__":
+    _restore_state()
+    print(f"[리모컨] http://localhost:{PORT} 에서 실행 중! (와이파이: http://{get_lan_ip()}:{PORT})")
+    start_update_watcher()
+    start_auto_off_watcher()
+    PanelServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -1,0 +1,878 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""공기계 1분 RSI · 고점 대비 하락 알림 엔진 (Yahoo Finance 정식 차트 데이터).
+
+기존 Pickle 예약 작업 `scheduled-actions/📉-soxx-qqq-rsi-34-이하-알림/check.sh` 와
+같은 Yahoo Finance 정식 차트 데이터(query1.finance.yahoo.com/v8/finance/chart)와
+같은 RSI(14, Wilder) 계산식을 쓴다.
+
+  · 종목: rsi_config.json 의 symbols (기본 QQQ · VOO · DIA · SOXX · EWY, 웹에서 추가/삭제 가능)
+  · 봉:   60분봉 · 120분봉 · 240분봉 · 일봉 · 주봉 · 월봉
+  · 60분봉 계열은 프리·애프터마켓 봉 포함 (Yahoo Chart API includePrePost=true)
+  · RSI 기준선: rsi_config.json 의 threshold (기본 34.0) — 화면 숫자색 구분에 사용
+  · 고점 대비 하락 알림: dd_start(기본 10%)부터 dd_step(기본 5%) 계단식
+    (예: -10% 도달 → 알림, 다음은 -15% 도달 시 → 알림 ... 종목별 dd_last_step 영구 저장)
+  · 비밀값: 웹훅 주소는 환경변수 DISCORD_WEBHOOK_URL 또는 rsi_webhook.txt 에서만 읽는다.
+
+사용법:
+  DISCORD_WEBHOOK_URL=... python3 check.py         확인 후 새로 걸린 게 있으면 디스코드로 알림
+  DISCORD_WEBHOOK_URL=... python3 check.py --test  현재 종목 RSI 스냅샷으로 연결 테스트 메시지 1건 전송
+  python3 check.py --dry-run                       네트워크 조회 + 콘솔 출력만 (전송·상태 저장 안 함)
+"""
+
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+DEFAULT_SYMBOLS = ["QQQ", "VOO", "DIA", "SOXX", "EWY"]
+LABELS = {
+    "QQQ": "QQQ (나스닥100)",
+    "VOO": "VOO (S&P500)",
+    "DIA": "DIA (다우존스)",
+    "SOXX": "SOXX (반도체 ETF)",
+    "EWY": "EWY (한국 지수 ETF)",
+}
+SYMBOLS = [(sym, LABELS[sym]) for sym in DEFAULT_SYMBOLS]
+
+# (key, 라벨, Yahoo interval, Yahoo range, 60분봉에서 n개씩 묶어 만들지)
+TFS = [
+    ("60m", "60분봉", "60m", "3mo", 0),
+    ("120m", "120분봉", "60m", "3mo", 2),
+    ("240m", "240분봉", "60m", "3mo", 4),
+    ("1d", "일봉", "1d", "6mo", 0),
+    ("1wk", "주봉", "1wk", "2y", 0),
+    ("1mo", "월봉", "1mo", "5y", 0),
+]
+
+THRESHOLD = 34.0
+RSI_PERIOD = 14
+UA = "Mozilla/5.0"
+KST = timezone(timedelta(hours=9))
+ROOT = Path(__file__).resolve().parent
+DEFAULT_STATE = ROOT / "state" / "rsi_state.json"
+CONFIG_FILE = ROOT / "rsi_config.json"
+DISCORD_HOSTS = {"discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com"}
+WEBHOOK_USERNAME = "🇺🇸"
+WEBHOOK_AVATAR_URL = "https://8pmk8y69yy-design.github.io/Pocheon-car/assets/avatar-us.png"
+
+
+# ---------------------------------------------------------------- 설정 (rsi_config.json)
+
+def _clean_symbol(value):
+    """티커 문자열을 정리한다 (대문자, 허용 문자만)."""
+    s = str(value or "").strip().upper().replace(" ", "")
+    if not s or len(s) > 15:
+        return ""
+    allowed = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-^=")
+    if any(ch not in allowed for ch in s):
+        return ""
+    return s
+
+
+def load_config():
+    """rsi_config.json 을 읽는다. 없거나 깨져 있으면 기본값.
+
+    · threshold : RSI 기준선 (기본 34) — 화면 숫자색(노랑/주황/빨강) 기준
+    · symbols   : 감시 종목 (기본 QQQ·VOO·DIA·SOXX·EWY)
+    · dd_start  : 고점 대비 하락 알림 시작 % (기본 10, 0 이면 끔)
+    · dd_step   : 추가 하락 알림 간격 % (기본 5)
+    """
+    cfg = {"threshold": THRESHOLD, "symbols": list(DEFAULT_SYMBOLS),
+           "dd_start": 10.0, "dd_step": 5.0, "names": {}}
+    try:
+        if CONFIG_FILE.exists():
+            raw = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                # 종목 표시 이름 맵 (한글 종목명으로 추가한 경우: {"005930.KS": "삼성전자"})
+                nm = raw.get("names")
+                if isinstance(nm, dict):
+                    clean_nm = {}
+                    for k, v in nm.items():
+                        k2 = _clean_symbol(k)
+                        if k2 and isinstance(v, str) and v.strip():
+                            clean_nm[k2] = v.strip()[:24]
+                    cfg["names"] = clean_nm
+                # RSI 기준선
+                try:
+                    t = float(raw.get("threshold", THRESHOLD))
+                    if math.isfinite(t) and 0 < t < 100:
+                        cfg["threshold"] = t
+                except (TypeError, ValueError):
+                    pass
+                # 감시 종목
+                syms = raw.get("symbols")
+                if isinstance(syms, list):
+                    clean = []
+                    for s in syms:
+                        s2 = _clean_symbol(s)
+                        if s2 and s2 not in clean:
+                            clean.append(s2)
+                    if clean:
+                        cfg["symbols"] = clean
+                # 고점 대비 하락 알림 시작 % (음수로 넣어도 abs 로 정규화, 0/빈칸이면 끔)
+                try:
+                    d = raw.get("dd_start")
+                    if d is not None and str(d).strip() != "":
+                        dv = abs(float(d))
+                        if math.isfinite(dv) and dv < 100:
+                            cfg["dd_start"] = dv
+                except (TypeError, ValueError):
+                    pass
+                # 추가 하락 간격 %
+                try:
+                    stp = float(raw.get("dd_step", 5.0))
+                    if math.isfinite(stp) and 0 < stp < 100:
+                        cfg["dd_step"] = stp
+                except (TypeError, ValueError):
+                    pass
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        pass
+    return cfg
+
+
+def save_config(cfg):
+    """rsi_config.json 에 원자적으로 저장한다."""
+    out = {
+        "threshold": float(cfg.get("threshold", THRESHOLD)),
+        "symbols": list(cfg.get("symbols") or DEFAULT_SYMBOLS),
+        "dd_start": abs(float(cfg.get("dd_start") or 0.0)),
+        "dd_step": float(cfg.get("dd_step") or 5.0),
+        "names": {str(k): str(v) for k, v in (cfg.get("names") or {}).items() if str(v).strip()},
+    }
+    tmp = CONFIG_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, CONFIG_FILE)
+    return out
+
+
+# ---------------------------------------------------------------- 고점 대비 하락 단계 상태 (rsi_state.json)
+
+PHONE_STATE_FILE = ROOT / "rsi_state.json"
+
+
+def load_dd_state(state_path=None):
+    """rsi_state.json 의 dd_last_step(종목별 마지막 알림 단계, 영구 보관)을 읽는다."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    raw = state.get("dd_last_step")
+    out = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            try:
+                iv = int(v)
+            except (TypeError, ValueError):
+                continue
+            if iv > 0:
+                out[str(k)] = iv
+    return out
+
+
+def save_dd_state(steps, state_path=None, extra=None):
+    """dd_last_step 을 rsi_state.json 에 저장한다 (다른 필드는 유지)."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    state["dd_last_step"] = {str(k): int(v) for k, v in steps.items() if int(v) > 0}
+    if extra:
+        state.update(extra)
+    save_state(path, state)
+    return state
+
+
+def clear_symbol_dd_step(symbol, state_path=None):
+    """종목을 표에서 삭제할 때 dd_last_step 에서도 그 종목 기록을 지운다."""
+    steps = load_dd_state(state_path)
+    if symbol in steps:
+        steps.pop(symbol, None)
+        save_dd_state(steps, state_path)
+        return True
+    return False
+
+
+# ---------------------------------------------------------------- Yahoo Finance
+
+def fetch_chart(symbol, interval, rng, retries=2):
+    """Yahoo Finance 차트 API에서 봉 데이터와 meta 를 가져온다.
+
+    반환: {"bars": [(timestamp, close), ...], "highs": [high, ...], "meta": {...}}
+    includePrePost=true 를 붙여 60분봉에 프리·애프터마켓 봉까지 받는다
+    (120분·240분봉은 이 60분봉을 묶어 계산하므로 함께 반영된다. 일·주·월봉은 영향 없음).
+    """
+    qsym = urllib.parse.quote(symbol, safe="")
+    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{qsym}"
+           f"?interval={interval}&range={rng}&includePrePost=true")
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": UA,
+                "Accept": "application/json",
+                "Accept-Encoding": "identity",
+            })
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if resp.headers.get("Content-Encoding", "identity") != "identity":
+                    raise ValueError("compressed response")
+                raw = resp.read(1_048_577)
+            if len(raw) > 1_048_576:
+                raise ValueError("response too large")
+            data = json.loads(raw)
+            res = (data.get("chart") or {}).get("result") or []
+            if not res:
+                raise ValueError(f"empty chart result for {symbol} {interval}")
+            r0 = res[0]
+            meta = r0.get("meta") or {}
+            ts = r0.get("timestamp") or []
+            q = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
+            cs = q.get("close") or []
+            hs = q.get("high") or []
+            bars = []
+            for t, c in zip(ts, cs):
+                if c is not None and math.isfinite(c):
+                    bars.append((t, float(c)))
+            highs = []
+            for h in hs:
+                if h is not None and math.isfinite(h):
+                    highs.append(float(h))
+            if not bars:
+                raise ValueError(f"no closes for {symbol} {interval}")
+            return {"bars": bars, "highs": highs, "meta": meta}
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError) as err:
+            last_err = err
+            if attempt < retries:
+                time.sleep(1.5 * (attempt + 1))
+    raise ValueError(f"fetch failed for {symbol} {interval}/{rng}: {last_err}")
+
+
+def fetch_closes(symbol, interval, rng, retries=2):
+    """Yahoo Finance 차트 API에서 (타임스탬프, 종가) 목록만 가져온다."""
+    return fetch_chart(symbol, interval, rng, retries=retries)["bars"]
+
+
+def probe_symbol(symbol):
+    """티커가 실제로 시세를 조회할 수 있는지 가볍게 확인한다."""
+    try:
+        data = fetch_chart(symbol, "1d", "5d", retries=0)
+        return bool(data["bars"])
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------- 한글 종목명 → 티커 (삼성전자 → 005930.KS)
+
+def has_hangul(text):
+    """한글(가~힣, ㄱ~ㅎ, ㅏ~ㅣ)이 하나라도 있으면 True."""
+    for ch in str(text or ""):
+        if "\uac00" <= ch <= "\ud7a3" or "\u3131" <= ch <= "\u318e":
+            return True
+    return False
+
+
+def _market_suffix(market):
+    """시장 이름 → 야후 접미사 (KOSDAQ/KONEX → .KQ, KOSPI → .KS)."""
+    m = str(market or "").upper()
+    if ("KOSDAQ" in m or "KONEX" in m or "코스닥" in m or "코넥스" in m or m == "KOE"):
+        return ".KQ"
+    if "KOSPI" in m or "코스피" in m or m == "KSC":
+        return ".KS"
+    return ""
+
+
+def _http_json(url, timeout=6.0):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA,
+        "Accept": "application/json",
+        "Referer": "https://m.stock.naver.com/",
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read(200_000).decode("utf-8", errors="replace"))
+
+
+def _naver_search(query):
+    """네이버 금융 자동완성(모바일 front-api → 실패 시 ac.finance)에서 후보 {code,name,market,is_etf} 수집."""
+    out = []
+    q = urllib.parse.quote(query)
+    try:
+        data = _http_json(f"https://m.stock.naver.com/front-api/search?q={q}&target=stock&page=1&size=10")
+        items = ((data or {}).get("result") or {}).get("items") or []
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            code = str(it.get("code") or "").strip().upper()
+            name = str(it.get("name") or "").strip()
+            market = str(it.get("typeCode") or it.get("typeName") or "")
+            if not code or not name:
+                continue
+            end_type = it.get("stockEndType")
+            out.append({"code": code, "name": name, "market": market,
+                        "is_etf": bool(it.get("isEtf")) or (end_type not in (None, "stock"))})
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        pass
+    if out:
+        return out
+    try:
+        data = _http_json(f"https://ac.finance.naver.com/ac?q={q}&target=stock")
+        for group in (data or {}).get("items") or []:
+            if not isinstance(group, list):
+                continue
+            for it in group:
+                if isinstance(it, list) and len(it) >= 3:
+                    code, name, market = str(it[0]).strip().upper(), str(it[1]).strip(), str(it[2])
+                    if code and name:
+                        out.append({"code": code, "name": name, "market": market, "is_etf": False})
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        pass
+    return out
+
+
+def _yahoo_search(query):
+    """Yahoo Finance 검색 API 후보 (한국 종목 exchange: KSC=코스피, KOE=코스닥)."""
+    out = []
+    q = urllib.parse.quote(query)
+    try:
+        data = _http_json(
+            f"https://query2.finance.yahoo.com/v1/finance/search?q={q}&quotesCount=10&newsCount=0")
+        for it in (data or {}).get("quotes") or []:
+            sym = str(it.get("symbol") or "").strip().upper()
+            name = str(it.get("shortname") or it.get("longname") or it.get("shortName") or "").strip()
+            if not sym or not name:
+                continue
+            out.append({"code": sym.split(".")[0], "name": name,
+                        "market": str(it.get("exchange") or ""),
+                        "is_etf": str(it.get("quoteType") or "") != "EQUITY", "symbol": sym})
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        pass
+    return out
+
+
+def lookup_korean_symbol(query):
+    """한글 종목명(예: 삼성전자, 에코프로비엠) → (티커, 이름) 예: ('005930.KS', '삼성전자').
+
+    네이버 금융 자동완성 → Yahoo Search 순서로 후보를 모으고, Yahoo chart 조회(probe_symbol)를
+    통과한 첫 후보만 돌려준다. 못 찾으면 ('', '').
+    """
+    q = str(query or "").strip()
+    if not q:
+        return "", ""
+    cands = _naver_search(q) + _yahoo_search(q)
+    norm_q = q.replace(" ", "").lower()
+
+    def score(c):
+        name = str(c.get("name") or "").replace(" ", "").lower()
+        exact = 0 if name == norm_q else (1 if name.startswith(norm_q) else 2)
+        return (1 if c.get("is_etf") else 0, exact)
+
+    cands.sort(key=score)
+    seen = set()
+    for c in cands:
+        code = str(c.get("code") or "").upper()
+        if not code or not code.isalnum() or len(code) > 10:
+            continue
+        if c.get("symbol") and c["symbol"].endswith((".KS", ".KQ")):
+            sym = c["symbol"]
+        else:
+            suffix = _market_suffix(c.get("market"))
+            if not suffix or len(code) != 6:
+                continue
+            sym = code + suffix
+        if sym in seen:
+            continue
+        seen.add(sym)
+        if probe_symbol(sym):
+            return sym, str(c.get("name") or "").strip()
+    return "", ""
+
+
+def resolve_symbol(query):
+    """한글이면 종목명으로 티커를 찾고('삼성전자' → '005930.KS'), 아니면 티커 형식만 정리한다."""
+    q = str(query or "").strip()
+    if not q:
+        return ""
+    if has_hangul(q):
+        return lookup_korean_symbol(q)[0]
+    return _clean_symbol(q)
+
+
+def resample_n(bars, n):
+    """60분봉을 n개씩 묶어 (120분/240분봉) 종가로 만든다."""
+    out = []
+    for i in range(0, len(bars), n):
+        chunk = bars[i:i + n]
+        if chunk:
+            out.append((chunk[-1][0], chunk[-1][1]))
+    return out
+
+
+def calc_rsi(closes, period=RSI_PERIOD):
+    """Wilder RSI(14). 기존 check.sh와 같은 계산."""
+    if len(closes) < period + 1:
+        return None
+    gains, losses = [], []
+    for i in range(1, period + 1):
+        d = closes[i] - closes[i - 1]
+        gains.append(max(d, 0.0))
+        losses.append(max(-d, 0.0))
+    avg_g = sum(gains) / period
+    avg_l = sum(losses) / period
+    for i in range(period + 1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        avg_g = (avg_g * (period - 1) + max(d, 0.0)) / period
+        avg_l = (avg_l * (period - 1) + max(-d, 0.0)) / period
+    if avg_l == 0:
+        return 100.0
+    rs = avg_g / avg_l
+    return round(100.0 - (100.0 / (1.0 + rs)), 2)
+
+
+def round_half_away(value):
+    """0.5는 0에서 먼 쪽으로 반올림한 정수 (표시용 하락률 정수)."""
+    return int(math.copysign(math.floor(abs(value) + 0.5), value))
+
+
+# ---------------------------------------------------------------- 스냅샷 계산
+
+def collect_snapshot(symbols=None):
+    """종목별 시세 지표(chg_pct · dd_pct · peak)와 6개 봉 RSI 스냅샷을 만든다.
+
+    한 종목이 실패하면 그 종목만 건너뛰고 나머지는 계속 계산한다.
+    전부 실패하면 ValueError.
+    """
+    if not symbols:
+        symbols = load_config()["symbols"]
+    snapshots = []
+    ok_symbols = 0
+    for sym in symbols:
+        label = LABELS.get(sym, sym)
+        try:
+            chart60 = fetch_chart(sym, "60m", "3mo")
+            daily = fetch_chart(sym, "1d", "1y")
+            bars_60m = chart60["bars"]
+            daily_closes = daily["bars"]
+            if not bars_60m or not daily_closes:
+                raise ValueError("no bars")
+
+            price = float(bars_60m[-1][1])  # 현재가 (프리·애프터마켓 포함 최신 봉 종가)
+            meta = daily.get("meta") or {}
+            meta60 = chart60.get("meta") or {}
+
+            # 52주 최고점: 일봉 1y high 최대값 + chart meta fiftyTwoWeekHigh 중 더 큰 값
+            peak_candidates = []
+            if daily.get("highs"):
+                peak_candidates.append(max(daily["highs"]))
+            for m in (meta, meta60):
+                v = m.get("fiftyTwoWeekHigh")
+                if isinstance(v, (int, float)) and v > 0:
+                    peak_candidates.append(float(v))
+            peak = max(peak_candidates) if peak_candidates else None
+            dd_raw = round((price / peak - 1.0) * 100.0, 2) if peak else None
+            dd_pct = round_half_away((price / peak - 1.0) * 100.0) if peak else None
+
+            # 직전 정규장 종가(prev_close):
+            #   60분봉 최신 봉 날짜가 일봉 마지막 봉보다 뒤(프리마켓) → 일봉 마지막 종가
+            #   같은 날(정규장·애프터마켓·주말) → 일봉 직전 종가
+            prev_close = None
+            tzoff = int(meta.get("gmtoffset") or meta60.get("gmtoffset") or -18000)
+            tz = timezone(timedelta(seconds=tzoff))
+            d60 = datetime.fromtimestamp(bars_60m[-1][0], tz).date()
+            dlast = datetime.fromtimestamp(daily_closes[-1][0], tz).date()
+            if len(daily_closes) >= 2:
+                if d60 > dlast:
+                    prev_close = float(daily_closes[-1][1])
+                else:
+                    prev_close = float(daily_closes[-2][1])
+            if prev_close is None:
+                v = meta60.get("previousClose") or meta.get("previousClose") or meta.get("chartPreviousClose")
+                if isinstance(v, (int, float)) and v > 0:
+                    prev_close = float(v)
+            chg_pct = round((price / prev_close - 1.0) * 100.0, 2) if prev_close else None
+        except Exception as err:  # noqa: BLE001 - 한 종목 오류가 전체를 막지 않게
+            print(f"[{sym}] 데이터 오류: {err}", file=sys.stderr)
+            continue
+
+        ok_symbols += 1
+        for tf_code, tf_label, api_iv, rng, group_n in TFS:
+            try:
+                if group_n:
+                    bars = resample_n(bars_60m, group_n)
+                elif tf_code == "60m":
+                    bars = bars_60m[-220:]
+                elif tf_code == "1d":
+                    bars = daily_closes
+                else:
+                    bars = fetch_closes(sym, api_iv, rng)
+                closes = [b[1] for b in bars]
+                rsi = calc_rsi(closes, RSI_PERIOD)
+                if rsi is None:
+                    raise ValueError("insufficient bars")
+            except Exception as err:  # noqa: BLE001
+                print(f"[{sym} {tf_code}] 계산 오류: {err}", file=sys.stderr)
+                continue
+            snapshots.append({
+                "symbol": sym,
+                "label": label,
+                "tf_code": tf_code,
+                "tf": tf_label,
+                "rsi": rsi,
+                "price": round(price, 2),
+                "chg_pct": chg_pct,
+                "dd_pct": dd_pct,
+                "dd_raw": dd_raw,
+                "peak": round(peak, 2) if peak else None,
+                "prev_close": round(prev_close, 2) if prev_close else None,
+            })
+    if ok_symbols == 0:
+        raise ValueError("모든 종목 데이터 조회 실패")
+    return snapshots
+
+
+# ---------------------------------------------------------------- 디스코드 메시지
+
+def _short_tf(tf_label):
+    return (tf_label.replace("분봉", "분")
+                    .replace("일봉", "일")
+                    .replace("주봉", "주")
+                    .replace("월봉", "월"))
+
+
+def build_alert_payload(hits, today_kst, threshold=None):
+    t = THRESHOLD if threshold is None else float(threshold)
+    lines = []
+    for h in hits:
+        lines.append(
+            f"• **{h['label']}** · {h['tf']} — RSI **{h['rsi']:.2f}** · ${h['price']:,.2f}"
+        )
+    embed = {
+        "title": f"📉 RSI {t:g} 이하 감지 · {today_kst} (KST)",
+        "description": "\n".join(lines) + "\n\n오늘(한국 날짜) 같은 종목·봉은 다시 알리지 않습니다.",
+        "color": 0xE74C3C,
+        "footer": {"text": f"RSI(14) ≤ {t:g} · 1분마다 확인"},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    return {
+        "username": WEBHOOK_USERNAME,
+        "avatar_url": WEBHOOK_AVATAR_URL,
+        "allowed_mentions": {"parse": []},
+        "embeds": [embed],
+    }
+
+
+def build_dd_alert_payload(hits, today_kst, dd_start=10.0, dd_step=5.0):
+    """고점(52주 최고) 대비 하락률 계단식 알림 메시지.
+
+    hits 각 항목: symbol, price, peak, dd_raw(음수 %), level(예: 10/15/20)
+    예) 📉 [SOXX] 고점 대비 -15% 구간 도달 (현재 -15.2% · $198.40 / 52주 최고 $234.00)
+    """
+    lines = []
+    for h in hits:
+        lines.append(
+            f"📉 [{h['symbol']}] 고점 대비 -{h['level']:g}% 구간 도달 "
+            f"(현재 {h['dd_raw']:.1f}% · ${h['price']:,.2f} / 52주 최고 ${h['peak']:,.2f})"
+        )
+    embed = {
+        "title": f"📉 고점 대비 하락 알림 · {today_kst} (KST)",
+        "description": "\n".join(lines) + "\n\n같은 단계는 다시 알리지 않고, 다음 단계로 더 하락하면 알려드려요.",
+        "color": 0xE74C3C,
+        "footer": {"text": f"고점 대비 -{dd_start:g}%부터 {dd_step:g}%마다 · 1분마다 확인"},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    return {
+        "username": WEBHOOK_USERNAME,
+        "avatar_url": WEBHOOK_AVATAR_URL,
+        "allowed_mentions": {"parse": []},
+        "embeds": [embed],
+    }
+
+
+def build_test_payload(snapshots, now_kst, threshold=None):
+    t = THRESHOLD if threshold is None else float(threshold)
+    fields = []
+    seen = []
+    for s in snapshots:
+        if s["symbol"] not in seen:
+            seen.append(s["symbol"])
+    for sym in seen:
+        rows = [s for s in snapshots if s["symbol"] == sym]
+        if not rows:
+            continue
+        parts = []
+        for r in rows:
+            mark = "**" if r["rsi"] <= t else ""
+            parts.append(f"{_short_tf(r['tf'])} {mark}{r['rsi']:.2f}{mark}")
+        fields.append({
+            "name": f"{rows[0]['label']} · ${rows[0]['price']:,.2f}",
+            "value": " · ".join(parts),
+            "inline": False,
+        })
+    low = [s for s in snapshots if s["rsi"] <= t]
+    embed = {
+        "title": "✅ 디스코드 RSI 알림 봇 연결 완료",
+        "description": (
+            "60분봉 · 120분봉 · 240분봉 · 일봉 · 주봉 · 월봉 RSI(14)를 "
+            f"확인해서 **{t:g} 이하**가 되면 이 채널로 알려드려요.\n"
+            "같은 날(한국 날짜) 같은 종목·봉은 1번만 알리고, 날짜가 바뀌면 다시 알려드려요.\n\n"
+            f"**{now_kst:%Y-%m-%d %H:%M} KST 현재 RSI**"
+        ),
+        "fields": fields,
+        "color": 0xE74C3C if low else 0x2ECC71,
+        "footer": {"text": f"RSI(14) ≤ {t:g} · 디스코드 웹후크 연결 테스트"},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    return {
+        "username": WEBHOOK_USERNAME,
+        "avatar_url": WEBHOOK_AVATAR_URL,
+        "allowed_mentions": {"parse": []},
+        "embeds": [embed],
+    }
+
+
+def post_discord(webhook_url, payload):
+    """디스코드 웹후크로 메시지 1건을 보낸다. 성공하면 HTTP 상태 코드를 돌려준다."""
+    parsed = urllib.parse.urlparse(webhook_url)
+    if (parsed.scheme != "https" or parsed.hostname not in DISCORD_HOSTS
+            or not parsed.path.startswith("/api/webhooks/")):
+        raise ValueError("DISCORD_WEBHOOK_URL 형식이 올바르지 않습니다")
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    last_err = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(webhook_url, data=data, method="POST", headers={
+                "Content-Type": "application/json",
+                "User-Agent": "rsi-discord-alert/1.0",
+            })
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                status = resp.status
+                if status not in (200, 204):
+                    raise ValueError(f"discord webhook returned HTTP {status}")
+                return status
+        except urllib.error.HTTPError as err:
+            last_err = f"HTTP {err.code}: {err.reason}"
+            if err.code in (400, 401, 403, 404):
+                break  # 재시도해도 같을 오류
+        except (urllib.error.URLError, TimeoutError) as err:
+            last_err = err
+        if attempt < 2:
+            time.sleep(2 * (attempt + 1))
+    raise ValueError(f"discord webhook send failed: {last_err}")
+
+
+# ---------------------------------------------------------------- 상태 저장 / 요약
+
+def load_state(path):
+    if path.exists():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                return loaded
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
+    return {}
+
+
+def save_state(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def print_snapshot(snapshots, now_kst, threshold=None):
+    t = THRESHOLD if threshold is None else float(threshold)
+    print(f"RSI snapshot @ {now_kst:%Y-%m-%d %H:%M} KST (threshold <= {t:g})")
+    seen = []
+    for s in snapshots:
+        if s["symbol"] not in seen:
+            seen.append(s["symbol"])
+    for sym in seen:
+        rows = [s for s in snapshots if s["symbol"] == sym]
+        if not rows:
+            continue
+        vals = "  ".join(f"{_short_tf(r['tf'])}={r['rsi']:.2f}" for r in rows)
+        flag = "  <-- LOW" if any(r["rsi"] <= t for r in rows) else ""
+        r0 = rows[0]
+        chg = f"{r0['chg_pct']:+.2f}%" if r0.get("chg_pct") is not None else "-"
+        dd = f"{r0['dd_raw']:.2f}%" if r0.get("dd_raw") is not None else "-"
+        print(f"  {sym:<8} ${r0['price']:>9,.2f}  chg={chg}  dd(vs peak)={dd}  "
+              f"dd_int={r0.get('dd_pct')}  {vals}{flag}")
+
+
+def write_step_summary(snapshots, new_hits, now_kst, threshold=None):
+    t = THRESHOLD if threshold is None else float(threshold)
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary_path:
+        return
+    try:
+        lines = [
+            f"### RSI 스냅샷 · {now_kst:%Y-%m-%d %H:%M} KST",
+            "",
+            "| 종목 | 현재가 | 60분 | 120분 | 240분 | 일 | 주 | 월 |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        seen = []
+        for s in snapshots:
+            if s["symbol"] not in seen:
+                seen.append(s["symbol"])
+        for sym in seen:
+            rows = {r["tf_code"]: r for r in snapshots if r["symbol"] == sym}
+            if not rows:
+                continue
+
+            def cell(code):
+                r = rows.get(code)
+                if not r:
+                    return "-"
+                v = f"{r['rsi']:.2f}"
+                return f"**{v}** 🔴" if r["rsi"] <= t else v
+            lines.append(
+                f"| {rows['60m']['label']} | ${rows['60m']['price']:,.2f} | {cell('60m')} | "
+                f"{cell('120m')} | {cell('240m')} | {cell('1d')} | {cell('1wk')} | {cell('1mo')} |"
+            )
+        if new_hits:
+            lines.append("")
+            lines.append("**이번 실행에서 새로 감지된 항목**")
+            for h in new_hits:
+                lines.append(f"- {h['label']} · {h['tf']} — RSI {h['rsi']:.2f} · ${h['price']:,.2f}")
+        else:
+            lines.append("")
+            lines.append("새로 감지된 항목 없음 — 디스코드 알림 없음")
+        with open(summary_path, "a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+    except OSError as err:
+        print(f"step summary write skipped: {err}", file=sys.stderr)
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    ap = argparse.ArgumentParser(description="RSI 기준선 이하 + 고점 대비 하락 디스코드 알림 봇")
+    ap.add_argument("--test", action="store_true",
+                    help="현재 종목 RSI 스냅샷으로 연결 테스트 메시지 1건 전송 (상태 변경 없음)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="디스코드로 보내거나 상태를 저장하지 않고 현재 스냅샷만 출력")
+    ap.add_argument("--state", default=str(DEFAULT_STATE),
+                    help="상태 파일 경로 (기본: state/rsi_state.json)")
+    args = ap.parse_args()
+
+    state_path = Path(args.state)
+    now_kst = datetime.now(KST)
+    today_kst = now_kst.strftime("%Y-%m-%d")
+
+    cfg = load_config()
+    threshold = float(cfg["threshold"])
+    dd_start = float(cfg.get("dd_start") or 0.0)
+    dd_step = float(cfg.get("dd_step") or 5.0)
+    symbols = list(cfg["symbols"])
+
+    state = load_state(state_path)
+    alerted = state.get("alerted_dates") if isinstance(state.get("alerted_dates"), dict) else {}
+    # 날짜가 바뀌면 자동 초기화 (한국 날짜 기준)
+    alerted = {k: v for k, v in alerted.items() if v == today_kst}
+    dd_steps = load_dd_state(state_path)
+
+    snapshots = collect_snapshot(symbols)
+
+    new_hits = []
+    for snap in snapshots:
+        key = f"{snap['symbol']}:{snap['tf_code']}"
+        if snap["rsi"] <= threshold and alerted.get(key) != today_kst:
+            alerted[key] = today_kst
+            new_hits.append({
+                "symbol": snap["symbol"],
+                "label": snap["label"],
+                "tf": snap["tf"],
+                "rsi": snap["rsi"],
+                "price": snap["price"],
+                "threshold": threshold,
+                "date_kst": today_kst,
+                "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            })
+
+    # 고점 대비 하락 계단식 (dd_start 부터 dd_step 마다, 종목별 dd_last_step 영구 저장)
+    dd_hits = []
+    new_dd_steps = dict(dd_steps)
+    if dd_start > 0 and dd_step > 0:
+        seen_dd = set()
+        for snap in snapshots:
+            sym = snap["symbol"]
+            if sym in seen_dd or snap.get("dd_raw") is None:
+                continue
+            seen_dd.add(sym)
+            drop = -float(snap["dd_raw"])
+            if drop < dd_start:
+                continue
+            level = int(dd_start + int((drop - dd_start) // dd_step) * dd_step)
+            if level > int(dd_steps.get(sym, 0)):
+                new_dd_steps[sym] = level
+                dd_hits.append({
+                    "symbol": sym,
+                    "price": snap["price"],
+                    "peak": snap["peak"],
+                    "dd_raw": snap["dd_raw"],
+                    "dd_pct": snap["dd_pct"],
+                    "level": level,
+                    "date_kst": today_kst,
+                })
+
+    if args.dry_run:
+        print_snapshot(snapshots, now_kst, threshold)
+        print(json.dumps({
+            "as_of_kst": now_kst.isoformat(timespec="seconds"),
+            "threshold": threshold,
+            "dd_start": dd_start,
+            "dd_step": dd_step,
+            "new_hits": new_hits,
+            "dd_hits": dd_hits,
+            "snapshots": snapshots,
+        }, ensure_ascii=False, indent=2))
+        return 0
+
+    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+    if not webhook:
+        print("DISCORD_WEBHOOK_URL secret/environment variable is not set.", file=sys.stderr)
+        return 2
+
+    if args.test:
+        status = post_discord(webhook, build_test_payload(snapshots, now_kst, threshold))
+        print_snapshot(snapshots, now_kst, threshold)
+        print(f"test message sent to Discord (HTTP {status})")
+        write_step_summary(snapshots, [], now_kst, threshold)
+        return 0
+
+    if new_hits:
+        status = post_discord(webhook, build_alert_payload(new_hits, today_kst, threshold))
+        print(f"alert sent: {len(new_hits)} new hit(s) (HTTP {status})")
+    if dd_hits:
+        status = post_discord(webhook, build_dd_alert_payload(dd_hits, today_kst, dd_start, dd_step))
+        print(f"dd alert sent: {len(dd_hits)} hit(s) (HTTP {status})")
+    if not new_hits and not dd_hits:
+        print(f"no new RSI <= {threshold:g} / drawdown step hits; nothing sent")
+
+    print_snapshot(snapshots, now_kst, threshold)
+
+    new_state = {
+        "alerted_dates": {k: v for k, v in alerted.items() if v == today_kst},
+        "dd_last_step": {str(k): int(v) for k, v in new_dd_steps.items() if int(v) > 0},
+        "last_snapshots": [
+            {k: s[k] for k in ("symbol", "label", "tf", "rsi", "price", "chg_pct", "dd_pct")}
+            for s in snapshots
+        ],
+        "last_run_kst": now_kst.isoformat(timespec="seconds"),
+        "last_alert_kst": (now_kst.isoformat(timespec="seconds")
+                           if (new_hits or dd_hits) else state.get("last_alert_kst")),
+    }
+    save_state(state_path, new_state)
+    write_step_summary(snapshots, new_hits, now_kst, threshold)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as err:
+        print(f"RSI check failed: {err}", file=sys.stderr)
+        sys.exit(2)
