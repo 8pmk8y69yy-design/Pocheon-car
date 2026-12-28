@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -53,13 +53,8 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 14
+DEFAULT_LOCAL_VERSION = 15
 _update_lock = threading.Lock()
-
-# ---- 매일 KST 05:00 선심봇 자동 OFF
-AUTO_OFF_HOUR = 5           # 05:00:00 ~ 05:01:59 사이에 하루 1번만
-AUTO_OFF_WINDOW_MINUTES = 2
-AUTO_OFF_CHECK_SECONDS = 20
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
 _tunnel_url: str = ""
@@ -173,7 +168,7 @@ def _load_panel_state() -> dict:
 
 def _save_panel_state() -> None:
     try:
-        # last_auto_off_date 같은 다른 필드는 보존하고 켜짐/꺼짐 상태만 새로 쓴다
+        # blog 같은 다른 필드는 보존하고 켜짐/꺼짐 상태만 새로 쓴다
         data = _load_panel_state()
         data.update({
             "bot": is_running("bot"),
@@ -574,66 +569,17 @@ def start_update_watcher() -> None:
     threading.Thread(target=update_watcher, daemon=True, name="seonsim-update").start()
 
 
-# ---------------------------------------------------------------- 선심봇 05:00 자동 OFF
-
-def _now_kst(now: datetime | None = None) -> datetime:
-    if now is not None:
-        return now
-    return datetime.now(check.KST)
-
-
-def maybe_auto_off_bot(now: datetime | None = None) -> bool:
-    """KST 매일 05:00~05:01:59 사이에 선심봇이 켜져 있으면 1번 자동으로 끈다.
-
-    · panel_state.json 의 last_auto_off_date 로 같은 날 두 번 실행하지 않는다.
-    · 봇이 이미 꺼져 있어도 그 날 05시 처리를 마친 것으로 기록한다(수동 ON 을 막지 않음).
-    · 05시 창 밖(05:00~17:00 이든 17:00 이후든)에는 사용자가 버튼으로 켜면 그대로 켜져 있다.
-    반환: 이번에 실제로 껐으면 True.
-    """
-    t = _now_kst(now)
-    if t.hour != AUTO_OFF_HOUR or t.minute >= AUTO_OFF_WINDOW_MINUTES:
-        return False
-    today = t.strftime("%Y-%m-%d")
-    state = _load_panel_state()
-    if state.get("last_auto_off_date") == today:
-        return False
-    state["last_auto_off_date"] = today
-    try:
-        STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
-    except OSError:
-        pass
-    if is_running("bot"):
-        stop_proc("bot")
-        print(f"[자동OFF] {today} {AUTO_OFF_HOUR:02d}:{t.minute:02d} KST · 선심봇 자동 종료!")
-        return True
-    print(f"[자동OFF] {today} {AUTO_OFF_HOUR:02d}시 · 선심봇이 이미 꺼져 있음")
-    return False
-
-
-def auto_off_watcher() -> None:
-    while True:
-        try:
-            maybe_auto_off_bot()
-        except Exception as exc:
-            print(f"[자동OFF] 오류: {exc}")
-        time.sleep(AUTO_OFF_CHECK_SECONDS)
-
-
-def start_auto_off_watcher() -> None:
-    if os.environ.get("SEONSIM_AUTO_OFF", "1") == "0":
-        print("[자동OFF] 05시 자동 OFF 감시 꺼짐 (SEONSIM_AUTO_OFF=0)")
-        return
-    threading.Thread(target=auto_off_watcher, daemon=True, name="seonsim-autooff").start()
-
-
-# ---------------------------------------------------------------- 네이버 블로그 댓글·공감 감시 (1시간)
+# ---------------------------------------------------------------- 네이버 블로그 댓글·공감 감시 (KST 09~19시 2시간 간격)
 
 BLOG_ID = os.environ.get("SEONSIM_BLOG_ID", "dja980")
 BLOG_POST_COUNT = 15
+BLOG_WATCH_SECONDS = 7200          # 2시간 간격 (09·11·13·15·17·19시)
+BLOG_WINDOW_START_HOUR = 9         # KST 09:00 부터
+BLOG_WINDOW_END_HOUR = 19          # KST 19:00 까지 (19:00~19:00:59 포함 · 19:01~08:59 는 조회 안 함)
 try:
-    BLOG_WATCH_SECONDS = max(60, int(os.environ.get("SEONSIM_BLOG_WATCH_SECONDS", "3600") or 3600))
+    BLOG_WATCH_SECONDS = max(60, int(os.environ.get("SEONSIM_BLOG_WATCH_SECONDS", "7200") or 7200))
 except ValueError:
-    BLOG_WATCH_SECONDS = 3600
+    BLOG_WATCH_SECONDS = 7200
 BLOG_RETRY_SECONDS = 300  # 조회 실패 / 일시 차단 시 재시도 간격
 BLOG_HEADERS = {
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
@@ -908,27 +854,91 @@ def blog_check_once(fetcher=None, sender=None) -> dict:
     return {"posts": len(posts), "alerts": len(alerts), "sent": sent, "first": old_state is None}
 
 
+def _as_kst(now: datetime | None = None) -> datetime:
+    """KST aware datetime 으로 (naive 면 KST 로 간주)."""
+    t = now if now is not None else datetime.now(check.KST)
+    if t.tzinfo is None:
+        return t.replace(tzinfo=check.KST)
+    return t.astimezone(check.KST)
+
+
+def blog_in_window(now: datetime | None = None) -> bool:
+    """KST 09:00~19:00 사이인지. 19:00:00~19:00:59 는 포함, 19:01~08:59 는 False(조회 안 함)."""
+    t = _as_kst(now)
+    mins = t.hour * 60 + t.minute
+    return BLOG_WINDOW_START_HOUR * 60 <= mins <= BLOG_WINDOW_END_HOUR * 60
+
+
+def blog_slots(day: date) -> list[datetime]:
+    """그 KST 날짜의 블로그 확인 슬롯 시각들.
+
+    09:00 부터 BLOG_WATCH_SECONDS(7200초=2시간) 간격으로 19:00 까지.
+    기본값이면 09:00 · 11:00 · 13:00 · 15:00 · 17:00 · 19:00 — 하루 최대 6회.
+    """
+    start = datetime(day.year, day.month, day.day, BLOG_WINDOW_START_HOUR, 0, tzinfo=check.KST)
+    end = start.replace(hour=BLOG_WINDOW_END_HOUR)
+    step = timedelta(seconds=BLOG_WATCH_SECONDS)
+    slots: list[datetime] = []
+    cur = start
+    while cur <= end:
+        slots.append(cur)
+        cur = cur + step
+    return slots
+
+
+def blog_next_check_at(now: datetime | None = None) -> datetime:
+    """now(KST) 다음에 오는 블로그 확인 슬롯 시각. 19:00 슬롯 뒤에는 다음 날 09:00."""
+    t = _as_kst(now)
+    for offset in (0, 1):
+        for slot in blog_slots(t.date() + timedelta(days=offset)):
+            if slot > t:
+                return slot
+    day = t.date() + timedelta(days=1)
+    return datetime(day.year, day.month, day.day, BLOG_WINDOW_START_HOUR, 0, tzinfo=check.KST)
+
+
 def blog_watch_loop() -> None:
-    """1시간(BLOG_WATCH_SECONDS=3600초)마다 네이버 블로그 새 댓글·공감을 확인하는 스레드 본체."""
+    """KST 09:00~19:00 사이 2시간 간격(09·11·13·15·17·19시)으로 네이버 블로그 새 댓글·공감을 확인하는 스레드 본체.
+
+    · 19:01~08:59 창 밖에서는 API 를 부르지 않고 다음 09:00 슬롯까지 대기한다.
+    · 블로그 토글이 꺼져 있으면 슬롯 시각에도 조회하지 않고 넘긴다.
+    · 조회 실패 시에는 창 안이고 다음 정규 슬롯보다 이르면 BLOG_RETRY_SECONDS 뒤 재시도한다.
+    """
+    next_check = blog_next_check_at()
     while True:
-        wait_for = BLOG_WATCH_SECONDS
+        now = datetime.now(check.KST)
+        wait_for = (next_check - now).total_seconds()
+        if wait_for > 0:
+            woken = _blog_wake.wait(wait_for)
+            if woken:
+                # 토글 등으로 깨면 일정을 다시 계산 (창 밖이면 다음 09:00 까지)
+                _blog_wake.clear()
+                next_check = blog_next_check_at(datetime.now(check.KST))
+                continue
+            now = datetime.now(check.KST)
+            if now < next_check:  # 아직 슬롯 전이면 남은 시간만큼 다시 대기
+                continue
         if blog_is_on():
             try:
                 res = blog_check_once()
                 tag = " (첫 기준선 저장)" if res.get("first") else ""
                 print(f"[블로그] 확인 완료: 글 {res['posts']}개 · 새 반응 {res['alerts']}건 · 알림 {res['sent']}건{tag}")
+                next_check = blog_next_check_at(now)
             except Exception as exc:
                 print(f"[블로그] 확인 실패 (다음에 재시도): {exc}")
-                wait_for = BLOG_RETRY_SECONDS
-        _blog_wake.wait(wait_for)
-        _blog_wake.clear()
+                retry_at = now + timedelta(seconds=BLOG_RETRY_SECONDS)
+                nxt = blog_next_check_at(now)
+                next_check = retry_at if (blog_in_window(retry_at) and retry_at < nxt) else nxt
+        else:
+            next_check = blog_next_check_at(now)
 
 
 def start_blog_watcher() -> None:
     if os.environ.get("SEONSIM_BLOG_WATCH", "1") == "0":
         print("[블로그] 감시 꺼짐 (SEONSIM_BLOG_WATCH=0)")
         return
-    print(f"[블로그] 감시 스레드 시작 · {'켜짐' if blog_is_on() else '꺼짐'} · {BLOG_WATCH_SECONDS}초마다 확인")
+    print(f"[블로그] 감시 스레드 시작 · {'켜짐' if blog_is_on() else '꺼짐'} · "
+          f"KST {BLOG_WINDOW_START_HOUR:02d}:00~{BLOG_WINDOW_END_HOUR:02d}:00 {BLOG_WATCH_SECONDS}초 간격")
     threading.Thread(target=blog_watch_loop, daemon=True, name="seonsim-blog").start()
 
 
@@ -1025,7 +1035,7 @@ HTML_PAGE = """<!doctype html>
         <div class="mtx"><div class="m-name">블로그</div><div id="blogSt" class="m-st">● 꺼짐</div></div>
       </button>
     </div>
-    <div class="autohint">블로그 1시간마다 확인 · 선심봇 05시 자동OFF</div>
+    <div class="autohint">블로그 09~19시 2시간마다 확인</div>
     <div id="tokenBox" style="margin-top:8px;display:none">
       <input id="tokenInput" type="password" placeholder="디스코드 봇 토큰 붙여넣기 (1회)">
       <button class="btn-sub" onclick="saveSecret('token')">토큰 저장</button>
@@ -1662,6 +1672,5 @@ if __name__ == "__main__":
     _restore_state()
     print(f"[리모컨] http://localhost:{PORT} 에서 실행 중! (와이파이: http://{get_lan_ip()}:{PORT})")
     start_update_watcher()
-    start_auto_off_watcher()
     start_blog_watcher()
     PanelServer(("0.0.0.0", PORT), Handler).serve_forever()
