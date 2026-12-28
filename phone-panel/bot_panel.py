@@ -16,7 +16,7 @@ import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import check
 
@@ -50,7 +50,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 7
+DEFAULT_LOCAL_VERSION = 8
 _update_lock = threading.Lock()
 
 # ---- 매일 KST 05:00 선심봇 자동 OFF
@@ -394,6 +394,35 @@ def read_rsi_latest() -> dict:
         return {"updated_at": "", "rows": []}
 
 
+# ---------------------------------------------------------------- 토스증권 종목 바로가기
+
+TOSS_STOCK_URL = "https://www.tossinvest.com/stocks/{code}"
+
+
+def toss_stock_code(symbol: str) -> str:
+    """야후 티커를 토스증권 종목 페이지 경로 코드로 바꾼다.
+
+    · 미국 티커(QQQ · SOXX 등): 그대로 → https://www.tossinvest.com/stocks/QQQ (실접속 확인)
+    · 한국 티커(005930.KS · 247540.KQ): 접미사를 떼고 6자리 코드만 → /stocks/005930 (실접속 확인)
+      (토스증권은 005930.KS 처럼 접미사가 붙으면 '지원하지 않거나 상장 폐지된 주식'으로 표시한다)
+    """
+    s = str(symbol or "").strip().upper().replace(" ", "")
+    if not s:
+        return ""
+    for suffix in (".KONEX", ".KS", ".KQ", ".KNX"):
+        if s.endswith(suffix) and len(s) > len(suffix):
+            return s[:-len(suffix)]
+    return s
+
+
+def toss_stock_url(symbol: str) -> str:
+    """종목 클릭 시 새 탭으로 여는 토스증권 종목 페이지 URL."""
+    code = toss_stock_code(symbol)
+    if not code:
+        return ""
+    return TOSS_STOCK_URL.format(code=quote(code, safe=""))
+
+
 def get_pin() -> str:
     if not PIN_FILE.exists():
         return ""
@@ -403,7 +432,7 @@ def get_pin() -> str:
 # ---------------------------------------------------------------- GitHub 자동 업데이트
 
 def get_local_version() -> int:
-    """로컬에 적용된 리모컨 버전 (local_version.txt, 없으면 기본값 7)."""
+    """로컬에 적용된 리모컨 버전 (local_version.txt, 없으면 기본값 8)."""
     try:
         if LOCAL_VERSION_FILE.exists():
             return int(LOCAL_VERSION_FILE.read_text(encoding="utf-8", errors="replace").strip())
@@ -669,7 +698,9 @@ HTML_PAGE = """<!doctype html>
   td{vertical-align:middle}
   .rnum{line-height:1.15}
   .rdiff{font-size:9.5px;color:#9ca3af;line-height:1.1;margin-top:1px}
-  .tk{display:inline-block;padding:2px 4px;border-radius:6px;font-weight:800;font-size:11px;line-height:1.25;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  .tk{display:inline-block;padding:5px 5px;border-radius:7px;font-weight:800;font-size:11px;line-height:1.25;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  a.tk{text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.18)}
+  a.tk:active{filter:brightness(1.4)}
   .delbtn{border:0;background:transparent;color:#6b7280;font-size:15px;font-weight:700;cursor:pointer;padding:2px 3px;line-height:1}
   .delbtn:active{color:#ef4444}
   input{width:100%;padding:10px;border-radius:10px;border:1px solid #374151;background:#0f1217;color:#fff;font-size:12px;margin:6px 0}
@@ -771,6 +802,7 @@ HTML_PAGE = """<!doctype html>
 let st = {bot:false, rsi:false, cf:false};
 let cfg = {threshold:34, symbols:["QQQ","VOO","DIA","SOXX","EWY"], dd_start:10, dd_step:5};
 let hasCfToken = false;
+let tossUrls = {};
 
 function setMini(key, on) {
   const el = document.getElementById(key+'Mini');
@@ -826,7 +858,11 @@ function renderTable(rsi) {
     const label = dd === null ? nm : (nm + ' ' + dd);
     const ts = tickerStyle(chg);
     const bg = ts.bg ? ('background:' + ts.bg + ';') : '';
-    const tk = '<span class="tk" style="' + bg + 'color:' + ts.fg + '">' + esc(label) + '</span>';
+    const url = (tossUrls && tossUrls[sym]) ? tossUrls[sym] : '';
+    const tkStyle = ' style="' + bg + 'color:' + ts.fg + '"';
+    const tk = url
+      ? '<a class="tk" href="' + esc(url) + '" target="_blank" rel="noopener"' + tkStyle + '>' + esc(label) + '</a>'
+      : '<span class="tk" style="' + bg + 'color:' + ts.fg + '">' + esc(label) + '</span>';
     const t = row ? (row.tfs || {}) : {};
     const tdf = row ? (row.tfs_diff || {}) : {};
     const cell = function(v, dv) {
@@ -858,6 +894,7 @@ async function refresh() {
     document.getElementById('tokenBox').style.display = d.has_token ? 'none' : 'block';
     document.getElementById('whBox').style.display = d.has_webhook ? 'none' : 'block';
     if (d.rsi_config) cfg = d.rsi_config;
+    tossUrls = d.toss_urls || {};
     const thEl = document.getElementById('thInput');
     if (document.activeElement !== thEl) thEl.value = String(Number(cfg.threshold));
     const ddEl = document.getElementById('ddInput');
@@ -1042,6 +1079,7 @@ class Handler(BaseHTTPRequestHandler):
             with _tunnel_lock:
                 turl = _tunnel_url
             cfg = check.load_config()
+            toss_urls = {sym: toss_stock_url(sym) for sym in cfg["symbols"]}
             self._send_json({
                 "bot_running": is_running("bot"),
                 "rsi_running": is_running("rsi"),
@@ -1055,6 +1093,7 @@ class Handler(BaseHTTPRequestHandler):
                 "tunnel_url": turl,
                 "pin_suffix": f"/?pin={pin}" if pin else "",
                 "rsi_config": cfg,
+                "toss_urls": toss_urls,
                 "rsi_latest": read_rsi_latest(),
             })
             return
@@ -1218,6 +1257,7 @@ class Handler(BaseHTTPRequestHandler):
             check.save_config(cfg)
             check.clear_symbol_dd_step(sym)
             check.clear_symbol_rsi_hits(sym)
+            check.clear_symbol_rsi_high_hits(sym)
             touch_reload()
             self._send_json({"ok": True, "symbols": syms, "message": f"{sym} 삭제됨"})
             return

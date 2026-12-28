@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""1분 주식 RSI 계산 · 고점 대비 하락 계단식 · RSI 30 이하 터치 디스코드 알림 루프.
+"""1분 주식 RSI 계산 · 고점 대비 하락 계단식 · RSI 30 이하 터치 · RSI 70 이상 과매수(익절) 디스코드 알림 루프.
 
 · 표에는 RSI 숫자와 색상(기준선 T, T-2, T-4)을 그대로 표시한다.
-· 디스코드 알림은 두 종류를 보낸다.
+· 디스코드 알림은 세 종류를 보낸다.
   1) 고점 대비 하락률(-10% 시작, 5% 단위 계단식, dd_last_step 영구 저장)
      - dd_start(기본 10) 미만 하락은 알림 없음.
      - drop = -dd_raw(정밀 %) 로 계산해 level = dd_start + int((drop - dd_start) // dd_step) * dd_step.
@@ -22,6 +22,14 @@
      - stale 행은 고점 대비 알림과 동일하게 RSI 알림/리셋 계산에서 제외한다.
      - rsi_hit_state 는 rsi_state.json 에 dd_last_step 과 함께 영구 저장하며,
        종목이 삭제되면 그 종목('SYM:*')의 상태도 정리한다.
+  3) RSI 70 이상 과매수(익절) 알림 (RSI_HIGH_TRIGGER=70.0, RSI_HIGH_RECOVER=65.0)
+     - 위 2)와 대칭 구조. 정상 조회된(fresh) 종목의 각 봉에서
+       현재 rsi >= 70.0 이고 rsi_high_state['SYM:봉'] 이 꺼져 있으면 → True 로 기록하고
+       디스코드 알림 발송(같은 종목·봉은 1회).
+     - rsi <= 65.0 이고 상태가 켜져 있으면 → False 로 리셋(알림 없음).
+       65 < rsi < 70 사이에서는 상태를 건드리지 않는다.
+     - stale 행은 제외하며, 종목이 삭제되면 prune_rsi_high_state / clear_symbol_rsi_high_hits 로 정리한다.
+     - rsi_high_state 는 rsi_state.json 에 dd_last_step · rsi_hit_state 와 함께 영구 저장한다.
 """
 import json
 import os
@@ -40,6 +48,8 @@ CYCLE_SECONDS = 60
 RECOVER_GAP = 5.0  # 알린 단계보다 이만큼(%p) 이상 반등하면 단계를 낮춰 다시 알림받게 한다
 RSI_ALERT_TRIGGER = 30.0  # 이 값 이하로 처음 터치하면 RSI 터치 알림 1회
 RSI_ALERT_RECOVER = 35.0  # 이 값 이상으로 회복하면 알림 상태를 꺼서 다음 터치에 재알림
+RSI_HIGH_TRIGGER = 70.0  # 이 값 이상으로 처음 올라가면 과매수(익절) 알림 1회
+RSI_HIGH_RECOVER = 65.0  # 이 값 이하로 회복하면 알림 상태를 꺼서 다음 돌파에 재알림
 TF_ORDER = ("60m", "120m", "240m", "1d", "1wk", "1mo")
 TF_LABELS = {
     "60m": "60분봉",
@@ -115,6 +125,18 @@ def prune_rsi_hit_state(hit_state: dict, symbols) -> bool:
     return removed
 
 
+def prune_rsi_high_state(high_state: dict, symbols) -> bool:
+    """설정 종목 목록에 없는 종목('SYM:*')의 rsi_high_state 기록을 지운다."""
+    sym_set = set(symbols)
+    removed = False
+    for key in list(high_state.keys()):
+        sym = str(key).split(":", 1)[0]
+        if sym not in sym_set:
+            high_state.pop(key, None)
+            removed = True
+    return removed
+
+
 def update_rsi_hits(hit_state: dict, by_sym: dict,
                     trigger: float = RSI_ALERT_TRIGGER,
                     recover: float = RSI_ALERT_RECOVER):
@@ -160,6 +182,55 @@ def update_rsi_hits(hit_state: dict, by_sym: dict,
             elif rsi >= recover:
                 if active:
                     hit_state[key] = False
+                    changed = True
+    return hits, changed
+
+
+def update_rsi_high_hits(high_state: dict, by_sym: dict,
+                         trigger: float = RSI_HIGH_TRIGGER,
+                         recover: float = RSI_HIGH_RECOVER):
+    """fresh 종목들의 봉별 RSI 로 70 이상 첫 돌파(익절) 알림과 65 이하 회복 리셋을 계산한다.
+
+    · high_state: {'SYM:tf': True/False} (영구 저장되는 알림 활성 상태)
+    · rsi >= trigger 이고 꺼져(False/없음) 있으면 → True 로 켜고 hits 에 추가(알림 대상)
+    · rsi <= recover 이고 켜져(True) 있으면 → False 로 리셋(알림 없음)
+    · recover < rsi < trigger (예: 67.5) 에서는 상태를 그대로 둔다
+    · stale 행은 건너뛴다
+    반환: (hits, changed)
+    """
+    hits = []
+    changed = False
+    for row in by_sym.values():
+        if row.get("stale"):
+            continue
+        sym = row["symbol"]
+        tfs = row.get("tfs") or {}
+        diffs = row.get("tfs_diff") if isinstance(row.get("tfs_diff"), dict) else {}
+        for tf_code in TF_ORDER:
+            if tf_code not in tfs:
+                continue
+            try:
+                rsi = float(tfs[tf_code])
+            except (TypeError, ValueError):
+                continue
+            key = f"{sym}:{tf_code}"
+            active = bool(high_state.get(key, False))
+            if rsi >= trigger:
+                if not active:
+                    high_state[key] = True
+                    changed = True
+                    diff = diffs.get(tf_code)
+                    hits.append({
+                        "symbol": sym,
+                        "tf_code": tf_code,
+                        "tf": TF_LABELS.get(tf_code, tf_code),
+                        "rsi": round(rsi, 2),
+                        "price": row.get("price"),
+                        "rsi_diff": diff if isinstance(diff, (int, float)) and not isinstance(diff, bool) else None,
+                    })
+            elif rsi <= recover:
+                if active:
+                    high_state[key] = False
                     changed = True
     return hits, changed
 
@@ -256,6 +327,11 @@ def run_once() -> None:
     pruned = prune_rsi_hit_state(hit_state, symbols)
     rsi_hits, hits_changed = update_rsi_hits(hit_state, fresh, RSI_ALERT_TRIGGER, RSI_ALERT_RECOVER)
 
+    # RSI 70 이상 과매수(익절) 알림 (봉별 첫 돌파 1회, 65 이하 회복 시 리셋)
+    high_state = check.load_rsi_high_state(STATE_FILE)
+    pruned_high = prune_rsi_high_state(high_state, symbols)
+    rsi_high_hits, high_changed = update_rsi_high_hits(high_state, fresh, RSI_HIGH_TRIGGER, RSI_HIGH_RECOVER)
+
     now_iso = now_kst.isoformat(timespec="seconds")
     alerts_sent = 0
     if dd_hits:
@@ -270,12 +346,20 @@ def run_once() -> None:
         check.post_discord(webhook_url, msg)
         alerts_sent += 1
         print(f"[{payload['updated_at']}] RSI {RSI_ALERT_TRIGGER:g} 이하 터치 알림 {len(rsi_hits)}건 전송!")
+    if rsi_high_hits:
+        msg = check.build_rsi_high_payload(
+            rsi_high_hits, now_kst.strftime("%Y-%m-%d"), RSI_HIGH_TRIGGER, RSI_HIGH_RECOVER)
+        check.post_discord(webhook_url, msg)
+        alerts_sent += 1
+        print(f"[{payload['updated_at']}] RSI {RSI_HIGH_TRIGGER:g} 이상 과매수(익절) 알림 {len(rsi_high_hits)}건 전송!")
 
-    state_changed = steps_changed or hits_changed or pruned
+    state_changed = (steps_changed or hits_changed or pruned
+                     or high_changed or pruned_high)
     if alerts_sent or state_changed:
         extra = {
             "last_run_kst": now_iso,
             "rsi_hit_state": {str(k): bool(v) for k, v in hit_state.items()},
+            "rsi_high_state": {str(k): bool(v) for k, v in high_state.items()},
         }
         if alerts_sent:
             extra["last_alert_kst"] = now_iso

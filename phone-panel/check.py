@@ -14,6 +14,8 @@
     (예: -10% 도달 → 알림, 다음은 -15% 도달 시 → 알림 ... 종목별 dd_last_step 영구 저장)
   · RSI 30 이하 터치 알림(rsi_loop.py): 봉별 RSI 가 30 이하로 처음 내려오면 1번 알림,
     35 이상 회복하면 다시 알림 가능하도록 rsi_hit_state(종목:봉 별 True/False) 영구 저장
+  · RSI 70 이상 과매수(익절) 알림(rsi_loop.py): 봉별 RSI 가 70 이상으로 처음 올라가면 1번 알림,
+    65 이하 회복하면 다시 알림 가능하도록 rsi_high_state(종목:봉 별 True/False) 영구 저장
   · 비밀값: 웹훅 주소는 환경변수 DISCORD_WEBHOOK_URL 또는 rsi_webhook.txt 에서만 읽는다.
 
 사용법:
@@ -235,6 +237,49 @@ def clear_symbol_rsi_hits(symbol, state_path=None):
     for k in removed:
         hits.pop(k, None)
     save_rsi_hit_state(hits, state_path)
+    return True
+
+
+# ---------------------------------------------------------------- RSI 70 이상 과매수(익절) 알림 상태 (rsi_high_state)
+
+RSI_HIGH_TRIGGER = 70.0  # 이 값 이상으로 처음 올라가면 과매수(익절) 알림 1회
+RSI_HIGH_RECOVER = 65.0  # 이 값 이하로 회복하면 상태를 꺼서 다음 돌파에 다시 알림
+
+
+def load_rsi_high_state(state_path=None):
+    """rsi_state.json 의 rsi_high_state({종목:봉: True/False})를 읽는다."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    raw = state.get("rsi_high_state")
+    out = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(v, bool):
+                out[str(k)] = v
+    return out
+
+
+def save_rsi_high_state(high_state, state_path=None, extra=None):
+    """rsi_high_state 를 rsi_state.json 에 저장한다 (다른 필드는 유지)."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    state["rsi_high_state"] = {str(k): bool(v) for k, v in high_state.items()}
+    if extra:
+        state.update(extra)
+    save_state(path, state)
+    return state
+
+
+def clear_symbol_rsi_high_hits(symbol, state_path=None):
+    """종목을 표에서 삭제할 때 rsi_high_state 에서 그 종목('SYM:봉') 기록을 지운다."""
+    hits = load_rsi_high_state(state_path)
+    prefix = f"{symbol}:"
+    removed = [k for k in hits if k.startswith(prefix)]
+    if not removed:
+        return False
+    for k in removed:
+        hits.pop(k, None)
+    save_rsi_high_state(hits, state_path)
     return True
 
 
@@ -706,6 +751,44 @@ def build_rsi_touch_payload(hits, today_kst=None, trigger=30.0, recover=35.0):
         "color": 0xE74C3C,
         "footer": {
             "text": f"RSI(14) ≤ {trigger:g} 첫 터치 1회 알림 · {recover:g} 이상 회복하면 다시 알림 · 1분마다 확인"
+        },
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    return {
+        "username": WEBHOOK_USERNAME,
+        "avatar_url": WEBHOOK_AVATAR_URL,
+        "allowed_mentions": {"parse": []},
+        "embeds": [embed],
+    }
+
+
+def build_rsi_high_payload(hits, today_kst=None, trigger=RSI_HIGH_TRIGGER, recover=RSI_HIGH_RECOVER):
+    """RSI 70 이상 과매수(익절) 알림 메시지.
+
+    hits 각 항목: symbol, tf(라벨 예: 60분봉), tf_code, rsi, price, rsi_diff(파란선 대비 %, 없으면 생략)
+    예) 📈 RSI 70 이상 과매수(익절) 알림
+        • **SOXX** (60분봉) RSI **72.3** · 현재가 $240.10 (파란선 +18%)
+    """
+    lines = []
+    for h in hits:
+        diff = h.get("rsi_diff")
+        tail = ""
+        if isinstance(diff, (int, float)) and not isinstance(diff, bool):
+            d = int(diff)
+            tail = f" (파란선 {d:+d}%)" if d else " (파란선 0%)"
+        price = h.get("price")
+        price_txt = ""
+        if isinstance(price, (int, float)) and not isinstance(price, bool):
+            price_txt = f" · 현재가 ${price:,.2f}"
+        lines.append(
+            f"• **{h['symbol']}** ({h['tf']}) RSI **{h['rsi']:g}**{price_txt}{tail}"
+        )
+    embed = {
+        "title": f"📈 RSI {trigger:g} 이상 과매수(익절) 알림",
+        "description": "\n".join(lines),
+        "color": 0x2ECC71,
+        "footer": {
+            "text": f"RSI(14) ≥ {trigger:g} 첫 돌파 1회 알림 · {recover:g} 이하 회복하면 다시 알림 · 1분마다 확인"
         },
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
