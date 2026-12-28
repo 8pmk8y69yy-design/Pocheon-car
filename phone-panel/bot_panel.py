@@ -50,7 +50,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 6
+DEFAULT_LOCAL_VERSION = 7
 _update_lock = threading.Lock()
 
 # ---- 매일 KST 05:00 선심봇 자동 OFF
@@ -403,7 +403,7 @@ def get_pin() -> str:
 # ---------------------------------------------------------------- GitHub 자동 업데이트
 
 def get_local_version() -> int:
-    """로컬에 적용된 리모컨 버전 (local_version.txt, 없으면 기본값 5)."""
+    """로컬에 적용된 리모컨 버전 (local_version.txt, 없으면 기본값 7)."""
     try:
         if LOCAL_VERSION_FILE.exists():
             return int(LOCAL_VERSION_FILE.read_text(encoding="utf-8", errors="replace").strip())
@@ -1217,6 +1217,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg["names"] = names
             check.save_config(cfg)
             check.clear_symbol_dd_step(sym)
+            check.clear_symbol_rsi_hits(sym)
             touch_reload()
             self._send_json({"ok": True, "symbols": syms, "message": f"{sym} 삭제됨"})
             return

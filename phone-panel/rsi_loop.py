@@ -1,18 +1,27 @@
 # -*- coding: utf-8 -*-
-"""1분 주식 RSI 계산 · 고점 대비 하락 계단식 디스코드 알림 루프.
+"""1분 주식 RSI 계산 · 고점 대비 하락 계단식 · RSI 30 이하 터치 디스코드 알림 루프.
 
 · 표에는 RSI 숫자와 색상(기준선 T, T-2, T-4)을 그대로 표시한다.
-· RSI 34 이하 디스코드 알림은 보내지 않는다 (화면 표시 전용).
-· 디스코드 알림은 고점 대비 하락률(-10% 시작, 5% 단위 계단식)만 보낸다.
-  - dd_start(기본 10) 미만 하락은 알림 없음.
-  - drop = -dd_raw(정밀 %) 로 계산해 level = dd_start + int((drop - dd_start) // dd_step) * dd_step.
-  - rsi_state.json 의 종목별 dd_last_step(정수, 영구) 보다 level 이 클 때만 1번 전송 후 저장.
-  - 날짜가 바뀌어도 같은 단계는 다시 알리지 않는다.
-  - 5% 자동 회복 규칙: 알린 단계(last)보다 drop 이 RECOVER_GAP(5.0%p) 이상 반등하면
-    (drop <= last - 5.0) dd_last_step 을 dd_level(drop) 으로 낮춘다. 알림은 보내지 않고
-    기록만 낮춰서, 다시 그 단계까지 하락하면 또 알림이 가게 한다.
-    예) last=10 → drop 5.0 이하로 회복 → 0 으로 리셋 → 다시 -10% 하락 시 알림.
-        last=15 → drop 10.0 이하로 회복 → 10 → 다시 -15% 하락 시 알림.
+· 디스코드 알림은 두 종류를 보낸다.
+  1) 고점 대비 하락률(-10% 시작, 5% 단위 계단식, dd_last_step 영구 저장)
+     - dd_start(기본 10) 미만 하락은 알림 없음.
+     - drop = -dd_raw(정밀 %) 로 계산해 level = dd_start + int((drop - dd_start) // dd_step) * dd_step.
+     - rsi_state.json 의 종목별 dd_last_step(정수, 영구) 보다 level 이 클 때만 1번 전송 후 저장.
+     - 날짜가 바뀌어도 같은 단계는 다시 알리지 않는다.
+     - 5% 자동 회복 규칙: 알린 단계(last)보다 drop 이 RECOVER_GAP(5.0%p) 이상 반등하면
+       (drop <= last - 5.0) dd_last_step 을 dd_level(drop) 으로 낮춘다. 알림은 보내지 않고
+       기록만 낮춰서, 다시 그 단계까지 하락하면 또 알림이 가게 한다.
+  2) RSI 30 이하 터치 알림 (RSI_ALERT_TRIGGER=30.0, RSI_ALERT_RECOVER=35.0)
+     - 정상 조회된(fresh, stale 아님) 종목의 각 봉(60m·120m·240m·1d·1wk·1mo)에 대해
+       현재 rsi <= 30.0 이고 rsi_hit_state['SYM:봉'] 이 꺼져(False/없음) 있으면 →
+       상태 True 로 기록하고 디스코드 알림 발송(같은 종목·봉은 1회).
+     - 29.0 유지처럼 계속 30 이하여도 재알림 없음.
+     - rsi >= 35.0 이고 상태가 켜져(True) 있으면 → 상태 False 로 리셋(알림 없음).
+       30~35 사이(예: 34.9)에서는 상태를 건드리지 않으므로, 34.9 를 거쳐 다시 29.5 로
+       내려와도 재알림하지 않는다. 35 이상 회복 후 다시 30 이하 터치 시 재알림.
+     - stale 행은 고점 대비 알림과 동일하게 RSI 알림/리셋 계산에서 제외한다.
+     - rsi_hit_state 는 rsi_state.json 에 dd_last_step 과 함께 영구 저장하며,
+       종목이 삭제되면 그 종목('SYM:*')의 상태도 정리한다.
 """
 import json
 import os
@@ -29,6 +38,17 @@ STATE_FILE = BASE_DIR / "rsi_state.json"
 RELOAD_FILE = BASE_DIR / "rsi_reload.flag"
 CYCLE_SECONDS = 60
 RECOVER_GAP = 5.0  # 알린 단계보다 이만큼(%p) 이상 반등하면 단계를 낮춰 다시 알림받게 한다
+RSI_ALERT_TRIGGER = 30.0  # 이 값 이하로 처음 터치하면 RSI 터치 알림 1회
+RSI_ALERT_RECOVER = 35.0  # 이 값 이상으로 회복하면 알림 상태를 꺼서 다음 터치에 재알림
+TF_ORDER = ("60m", "120m", "240m", "1d", "1wk", "1mo")
+TF_LABELS = {
+    "60m": "60분봉",
+    "120m": "120분봉",
+    "240m": "240분봉",
+    "1d": "일봉",
+    "1wk": "주봉",
+    "1mo": "월봉",
+}
 
 
 def _write_latest(payload: dict) -> None:
@@ -80,6 +100,67 @@ def update_dd_steps(steps: dict, by_sym: dict, dd_start: float, dd_step: float):
             if new_level != last:
                 steps[sym] = new_level
                 changed = True
+    return hits, changed
+
+
+def prune_rsi_hit_state(hit_state: dict, symbols) -> bool:
+    """설정 종목 목록에 없는 종목('SYM:*')의 rsi_hit_state 기록을 지운다."""
+    sym_set = set(symbols)
+    removed = False
+    for key in list(hit_state.keys()):
+        sym = str(key).split(":", 1)[0]
+        if sym not in sym_set:
+            hit_state.pop(key, None)
+            removed = True
+    return removed
+
+
+def update_rsi_hits(hit_state: dict, by_sym: dict,
+                    trigger: float = RSI_ALERT_TRIGGER,
+                    recover: float = RSI_ALERT_RECOVER):
+    """fresh 종목들의 봉별 RSI 로 30 이하 첫 터치 알림과 35 이상 회복 리셋을 계산한다.
+
+    · hit_state: {'SYM:tf': True/False} (영구 저장되는 알림 활성 상태)
+    · rsi <= trigger 이고 꺼져(False/없음) 있으면 → True 로 켜고 hits 에 추가(알림 대상)
+    · rsi >= recover 이고 켜져(True) 있으면 → False 로 리셋(알림 없음)
+    · trigger < rsi < recover (예: 34.9) 에서는 상태를 그대로 둔다
+    · stale 행은 건너뛴다
+    반환: (hits, changed)
+    """
+    hits = []
+    changed = False
+    for row in by_sym.values():
+        if row.get("stale"):
+            continue
+        sym = row["symbol"]
+        tfs = row.get("tfs") or {}
+        diffs = row.get("tfs_diff") if isinstance(row.get("tfs_diff"), dict) else {}
+        for tf_code in TF_ORDER:
+            if tf_code not in tfs:
+                continue
+            try:
+                rsi = float(tfs[tf_code])
+            except (TypeError, ValueError):
+                continue
+            key = f"{sym}:{tf_code}"
+            active = bool(hit_state.get(key, False))
+            if rsi <= trigger:
+                if not active:
+                    hit_state[key] = True
+                    changed = True
+                    diff = diffs.get(tf_code)
+                    hits.append({
+                        "symbol": sym,
+                        "tf_code": tf_code,
+                        "tf": TF_LABELS.get(tf_code, tf_code),
+                        "rsi": round(rsi, 2),
+                        "price": row.get("price"),
+                        "rsi_diff": diff if isinstance(diff, (int, float)) and not isinstance(diff, bool) else None,
+                    })
+            elif rsi >= recover:
+                if active:
+                    hit_state[key] = False
+                    changed = True
     return hits, changed
 
 
@@ -168,25 +249,41 @@ def run_once() -> None:
     # 고점 대비 하락 계단식 알림 + 5% 자동 회복 (종목별 dd_last_step 영구 저장)
     # 조회 실패로 직전 값을 유지한 stale 종목은 알림 계산에서 제외한다 (새로 받은 종목만)
     steps = check.load_dd_state(STATE_FILE)
-    hits, steps_changed = update_dd_steps(steps, fresh, dd_start, dd_step)
+    dd_hits, steps_changed = update_dd_steps(steps, fresh, dd_start, dd_step)
 
-    if hits:
-        hits.sort(key=lambda h: h["level"], reverse=True)
-        msg = check.build_dd_alert_payload(hits, now_kst.strftime("%Y-%m-%d"), dd_start, dd_step)
+    # RSI 30 이하 터치 알림 (봉별 첫 터치 1회, 35 이상 회복 시 리셋)
+    hit_state = check.load_rsi_hit_state(STATE_FILE)
+    pruned = prune_rsi_hit_state(hit_state, symbols)
+    rsi_hits, hits_changed = update_rsi_hits(hit_state, fresh, RSI_ALERT_TRIGGER, RSI_ALERT_RECOVER)
+
+    now_iso = now_kst.isoformat(timespec="seconds")
+    alerts_sent = 0
+    if dd_hits:
+        dd_hits.sort(key=lambda h: h["level"], reverse=True)
+        msg = check.build_dd_alert_payload(dd_hits, now_kst.strftime("%Y-%m-%d"), dd_start, dd_step)
         check.post_discord(webhook_url, msg)
-        check.save_dd_state(steps, STATE_FILE, extra={
-            "last_run_kst": now_kst.isoformat(timespec="seconds"),
-            "last_alert_kst": now_kst.isoformat(timespec="seconds"),
-        })
-        print(f"[{payload['updated_at']}] 고점 대비 하락 알림 {len(hits)}건 전송!")
-    elif steps_changed:
-        # 알림 없이 회복만 반영된 경우에도 dd_last_step 을 저장한다
-        check.save_dd_state(steps, STATE_FILE, extra={
-            "last_run_kst": now_kst.isoformat(timespec="seconds"),
-        })
-        print(f"[{payload['updated_at']}] 수치 갱신 완료 (고점대비 회복 반영 · 알림 없음)")
+        alerts_sent += 1
+        print(f"[{payload['updated_at']}] 고점 대비 하락 알림 {len(dd_hits)}건 전송!")
+    if rsi_hits:
+        msg = check.build_rsi_touch_payload(
+            rsi_hits, now_kst.strftime("%Y-%m-%d"), RSI_ALERT_TRIGGER, RSI_ALERT_RECOVER)
+        check.post_discord(webhook_url, msg)
+        alerts_sent += 1
+        print(f"[{payload['updated_at']}] RSI {RSI_ALERT_TRIGGER:g} 이하 터치 알림 {len(rsi_hits)}건 전송!")
+
+    state_changed = steps_changed or hits_changed or pruned
+    if alerts_sent or state_changed:
+        extra = {
+            "last_run_kst": now_iso,
+            "rsi_hit_state": {str(k): bool(v) for k, v in hit_state.items()},
+        }
+        if alerts_sent:
+            extra["last_alert_kst"] = now_iso
+        check.save_dd_state(steps, STATE_FILE, extra=extra)
+        if not alerts_sent:
+            print(f"[{payload['updated_at']}] 수치 갱신 완료 (회복·리셋 반영 · 알림 없음)")
     else:
-        print(f"[{payload['updated_at']}] 수치 갱신 완료 (고점대비 새 구간 없음)")
+        print(f"[{payload['updated_at']}] 수치 갱신 완료 (새 알림 없음)")
 
 
 def _wait_next_cycle(max_seconds: int = CYCLE_SECONDS) -> bool:

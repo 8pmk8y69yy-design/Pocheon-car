@@ -12,6 +12,8 @@
   · RSI 기준선: rsi_config.json 의 threshold (기본 34.0) — 화면 숫자색 구분에 사용
   · 고점 대비 하락 알림: dd_start(기본 10%)부터 dd_step(기본 5%) 계단식
     (예: -10% 도달 → 알림, 다음은 -15% 도달 시 → 알림 ... 종목별 dd_last_step 영구 저장)
+  · RSI 30 이하 터치 알림(rsi_loop.py): 봉별 RSI 가 30 이하로 처음 내려오면 1번 알림,
+    35 이상 회복하면 다시 알림 가능하도록 rsi_hit_state(종목:봉 별 True/False) 영구 저장
   · 비밀값: 웹훅 주소는 환경변수 DISCORD_WEBHOOK_URL 또는 rsi_webhook.txt 에서만 읽는다.
 
 사용법:
@@ -195,6 +197,45 @@ def clear_symbol_dd_step(symbol, state_path=None):
         save_dd_state(steps, state_path)
         return True
     return False
+
+
+# ---------------------------------------------------------------- RSI 30 이하 터치 알림 상태 (rsi_hit_state)
+
+def load_rsi_hit_state(state_path=None):
+    """rsi_state.json 의 rsi_hit_state({종목:봉: True/False})를 읽는다."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    raw = state.get("rsi_hit_state")
+    out = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(v, bool):
+                out[str(k)] = v
+    return out
+
+
+def save_rsi_hit_state(hit_state, state_path=None, extra=None):
+    """rsi_hit_state 를 rsi_state.json 에 저장한다 (다른 필드는 유지)."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    state["rsi_hit_state"] = {str(k): bool(v) for k, v in hit_state.items()}
+    if extra:
+        state.update(extra)
+    save_state(path, state)
+    return state
+
+
+def clear_symbol_rsi_hits(symbol, state_path=None):
+    """종목을 표에서 삭제할 때 rsi_hit_state 에서 그 종목('SYM:봉') 기록을 지운다."""
+    hits = load_rsi_hit_state(state_path)
+    prefix = f"{symbol}:"
+    removed = [k for k in hits if k.startswith(prefix)]
+    if not removed:
+        return False
+    for k in removed:
+        hits.pop(k, None)
+    save_rsi_hit_state(hits, state_path)
+    return True
 
 
 # ---------------------------------------------------------------- Yahoo Finance
@@ -631,6 +672,41 @@ def build_dd_alert_payload(hits, today_kst, dd_start=10.0, dd_step=5.0):
         "description": "\n".join(lines) + "\n\n같은 단계는 다시 알리지 않고, 다음 단계로 더 하락하면 알려드려요.",
         "color": 0xE74C3C,
         "footer": {"text": f"고점 대비 -{dd_start:g}%부터 {dd_step:g}%마다 · 1분마다 확인"},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    return {
+        "username": WEBHOOK_USERNAME,
+        "avatar_url": WEBHOOK_AVATAR_URL,
+        "allowed_mentions": {"parse": []},
+        "embeds": [embed],
+    }
+
+
+def build_rsi_touch_payload(hits, today_kst=None, trigger=30.0, recover=35.0):
+    """RSI 30 이하 터치 알림 메시지.
+
+    hits 각 항목: symbol, tf(라벨 예: 60분봉), tf_code, rsi, price, rsi_diff(파란선 대비 %, 없으면 생략)
+    예) 📉 RSI 30 이하 터치 알림
+        • **SOXX** (60분봉) RSI **28.5** · 현재가 $210.50 (파란선 -33%)
+    """
+    lines = []
+    for h in hits:
+        diff = h.get("rsi_diff")
+        tail = ""
+        if isinstance(diff, (int, float)) and not isinstance(diff, bool):
+            d = int(diff)
+            tail = f" (파란선 {d:+d}%)" if d else " (파란선 0%)"
+        lines.append(
+            f"• **{h['symbol']}** ({h['tf']}) RSI **{h['rsi']:g}**"
+            f" · 현재가 ${h['price']:,.2f}{tail}"
+        )
+    embed = {
+        "title": f"📉 RSI {trigger:g} 이하 터치 알림",
+        "description": "\n".join(lines),
+        "color": 0xE74C3C,
+        "footer": {
+            "text": f"RSI(14) ≤ {trigger:g} 첫 터치 1회 알림 · {recover:g} 이상 회복하면 다시 알림 · 1분마다 확인"
+        },
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     return {
