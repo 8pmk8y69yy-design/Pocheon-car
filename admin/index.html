@@ -158,7 +158,10 @@
   .fold.is-closed{margin-bottom:11px}
 
   /* ---------------- 1. 채널 바로가기 ---------------- */
-  .shortcuts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .shortcuts{display:flex;flex-direction:column;gap:6px}
+  .shortcuts .sc-row{display:grid;gap:6px}
+  .shortcuts .sc-row.r4{grid-template-columns:repeat(4,1fr)}
+  .shortcuts .sc-row.r5{grid-template-columns:repeat(5,1fr)}
   .sc{
     display:flex;flex-direction:column;align-items:center;gap:4px;
     background:#fff;border:1px solid #e8eef6;border-radius:13px;
@@ -1100,53 +1103,57 @@
     <!-- ============ 1. 내 채널 바로가기 ============ -->
     <section>
       <div class="shortcuts">
-        <a class="sc" href="https://naver.me/5Ol2CpOj" target="_blank" rel="noopener">
-          <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
-          <span class="nm">플레이스</span>
-          <span class="sub">네이버 지도</span>
-        </a>
-        <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
-          <span class="ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
-          <span class="nm">인스타</span>
-          <span class="sc-stat"><span>팔로워 <b>132</b></span><span>팔로우 <b>288</b></span></span>
-          <span class="sc-dt">최근 12/25</span>
-        </a>
-        <a class="sc" href="https://blog.naver.com/dja980" target="_blank" rel="noopener">
-          <span class="ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
-          <span class="nm">블로그</span>
-          <span class="sc-stat"><span>상위노출 <b>3건</b></span><span>오늘 방문 <b>0</b></span></span>
-          <span class="sc-dt">최근 12/28</span>
-        </a>
-        <a class="sc" href="https://ray-enrolled-rely-knitting.trycloudflare.com/?pin=0925" target="_blank" rel="noopener">
-          <span class="ic ic-rsi"><svg class="i"><use href="#i-trend"/></svg></span>
-          <span class="nm">봇·RSI</span>
-          <span class="sub">공기계 서버</span>
-        </a>
-        <button type="button" class="sc" data-contact="0" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
-          <span class="ic ic-c1"><svg class="i"><use href="#i-diamond"/></svg></span>
-          <span class="nm">이차장님</span>
-          <span class="sub">다이아</span>
-        </button>
-        <button type="button" class="sc" data-contact="1" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
-          <span class="ic ic-c2"><svg class="i"><use href="#i-diamond"/></svg></span>
-          <span class="nm">다이아</span>
-          <span class="sub">경리</span>
-        </button>
-        <button type="button" class="sc" data-contact="2" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
-          <span class="ic ic-c3"><svg class="i"><use href="#i-reel"/></svg></span>
-          <span class="nm">대명필름</span>
-          <span class="sub">경리</span>
-        </button>
-        <button type="button" class="sc" data-contact="3" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
-          <span class="ic ic-c4"><svg class="i"><use href="#i-phone"/></svg></span>
-          <span class="nm">거성고무</span>
-          <span class="sub">배성환과장</span>
-        </button>
-        <a class="sc" href="https://www.car.go.kr" target="_blank" rel="noopener noreferrer">
-          <span class="ic ic-as">A/S</span>
-          <span class="nm">리콜조회</span>
-          <span class="sub">무상수리</span>
-        </a>
+        <div class="sc-row r4">
+          <a class="sc" href="https://naver.me/5Ol2CpOj" target="_blank" rel="noopener">
+            <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
+            <span class="nm">플레이스</span>
+            <span class="sub">네이버 지도</span>
+          </a>
+          <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
+            <span class="ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
+            <span class="nm">인스타</span>
+            <span class="sc-stat"><span>팔로워 <b>132</b></span><span>팔로우 <b>288</b></span></span>
+            <span class="sc-dt">최근 12/25</span>
+          </a>
+          <a class="sc" href="https://blog.naver.com/dja980" target="_blank" rel="noopener">
+            <span class="ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
+            <span class="nm">블로그</span>
+            <span class="sc-stat"><span>상위노출 <b>3건</b></span><span>오늘 방문 <b>0</b></span></span>
+            <span class="sc-dt">최근 12/28</span>
+          </a>
+          <a class="sc" href="https://ray-enrolled-rely-knitting.trycloudflare.com/?pin=0925" target="_blank" rel="noopener">
+            <span class="ic ic-rsi"><svg class="i"><use href="#i-trend"/></svg></span>
+            <span class="nm">봇·RSI</span>
+            <span class="sub">공기계 서버</span>
+          </a>
+        </div>
+        <div class="sc-row r5">
+          <button type="button" class="sc" data-contact="0" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
+            <span class="ic ic-c1"><svg class="i"><use href="#i-diamond"/></svg></span>
+            <span class="nm">이차장님</span>
+            <span class="sub">다이아</span>
+          </button>
+          <button type="button" class="sc" data-contact="1" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
+            <span class="ic ic-c2"><svg class="i"><use href="#i-diamond"/></svg></span>
+            <span class="nm">다이아</span>
+            <span class="sub">경리</span>
+          </button>
+          <button type="button" class="sc" data-contact="2" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
+            <span class="ic ic-c3"><svg class="i"><use href="#i-reel"/></svg></span>
+            <span class="nm">대명필름</span>
+            <span class="sub">경리</span>
+          </button>
+          <button type="button" class="sc" data-contact="3" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
+            <span class="ic ic-c4"><svg class="i"><use href="#i-phone"/></svg></span>
+            <span class="nm">거성고무</span>
+            <span class="sub">배성환과장</span>
+          </button>
+          <a class="sc" href="https://www.car.go.kr" target="_blank" rel="noopener noreferrer">
+            <span class="ic ic-as">A/S</span>
+            <span class="nm">리콜조회</span>
+            <span class="sub">무상수리</span>
+          </a>
+        </div>
       </div>
 
     </section>
