@@ -53,7 +53,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 15
+DEFAULT_LOCAL_VERSION = 16
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -1153,8 +1153,8 @@ function renderTable(rsi) {
     document.getElementById('rsiTable').innerHTML = '<div class="muted" style="padding:10px 0">종목이 없어요. 위에서 티커를 추가해 주세요.</div>';
     return;
   }
-  let h = '<table><colgroup><col style="width:94px"><col><col><col><col><col><col><col style="width:18px"></colgroup>';
-  h += '<tr><th>종목</th><th>60분</th><th>120분</th><th>240분</th><th>일봉</th><th>주봉</th><th>월봉</th><th></th></tr>';
+  let h = '<table><colgroup><col style="width:94px"><col><col><col><col><col style="width:18px"></colgroup>';
+  h += '<tr><th>종목</th><th>240분</th><th>일봉</th><th>주봉</th><th>월봉</th><th></th></tr>';
   for (const sym of syms) {
     const row = rowsBySym[sym];
     const chg = row ? row.chg_pct : null;
@@ -1178,7 +1178,7 @@ function renderTable(rsi) {
       return '<div class="rnum" style="' + bold + 'color:' + c + '">' + Number(v).toFixed(1) + '</div>'
         + '<div class="rdiff">' + dtx + '</div>';
     };
-    h += '<tr><td>' + tk + '</td><td>' + cell(t['60m'], tdf['60m']) + '</td><td>' + cell(t['120m'], tdf['120m']) + '</td><td>' + cell(t['240m'], tdf['240m']) + '</td><td>' + cell(t['1d'], tdf['1d']) + '</td><td>' + cell(t['1wk'], tdf['1wk']) + '</td><td>' + cell(t['1mo'], tdf['1mo']) + '</td>'
+    h += '<tr><td>' + tk + '</td><td>' + cell(t['240m'], tdf['240m']) + '</td><td>' + cell(t['1d'], tdf['1d']) + '</td><td>' + cell(t['1wk'], tdf['1wk']) + '</td><td>' + cell(t['1mo'], tdf['1mo']) + '</td>'
        + '<td style="text-align:center;padding:2px 0"><button class="delbtn" onclick="removeSymbol(&quot;' + esc(sym) + '&quot;)" aria-label="' + esc(sym) + ' 삭제">×</button></td></tr>';
   }
   h += '</table>';

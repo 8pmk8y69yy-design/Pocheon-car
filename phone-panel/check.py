@@ -7,8 +7,8 @@
 같은 RSI(14, Wilder) 계산식을 쓴다.
 
   · 종목: rsi_config.json 의 symbols (기본 QQQ · VOO · DIA · SOXX · EWY, 웹에서 추가/삭제 가능)
-  · 봉:   60분봉 · 120분봉 · 240분봉 · 일봉 · 주봉 · 월봉
-  · 60분봉 계열은 프리·애프터마켓 봉 포함 (Yahoo Chart API includePrePost=true)
+  · 봉:   240분봉 · 일봉 · 주봉 · 월봉 (v16부터 60분봉·120분봉 제외)
+  · 240분봉은 60분봉(프리·애프터마켓 봉 포함 · Yahoo Chart API includePrePost=true) 4개를 묶어 계산
   · RSI 기준선: rsi_config.json 의 threshold (기본 34.0) — 화면 숫자색 구분에 사용
   · 고점 대비 하락 알림: dd_start(기본 10%)부터 dd_step(기본 5%) 계단식
     (예: -10% 도달 → 알림, 다음은 -15% 도달 시 → 알림 ... 종목별 dd_last_step 영구 저장)
@@ -47,9 +47,8 @@ LABELS = {
 SYMBOLS = [(sym, LABELS[sym]) for sym in DEFAULT_SYMBOLS]
 
 # (key, 라벨, Yahoo interval, Yahoo range, 60분봉에서 n개씩 묶어 만들지)
+# v16: 60분봉·120분봉 제거 → 240분·일·주·월 4개 봉만 계산한다.
 TFS = [
-    ("60m", "60분봉", "60m", "3mo", 0),
-    ("120m", "120분봉", "60m", "3mo", 2),
     ("240m", "240분봉", "60m", "3mo", 4),
     ("1d", "일봉", "1d", "6mo", 0),
     ("1wk", "주봉", "1wk", "2y", 0),
@@ -387,7 +386,7 @@ def fetch_chart(symbol, interval, rng, retries=2):
 
     반환: {"bars": [(timestamp, close), ...], "highs": [high, ...], "meta": {...}}
     includePrePost=true 를 붙여 60분봉에 프리·애프터마켓 봉까지 받는다
-    (120분·240분봉은 이 60분봉을 묶어 계산하므로 함께 반영된다. 일·주·월봉은 영향 없음).
+    (240분봉은 이 60분봉을 4개씩 묶어 계산하므로 함께 반영된다. 일·주·월봉은 영향 없음).
     """
     qsym = urllib.parse.quote(symbol, safe="")
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{qsym}"
@@ -584,7 +583,7 @@ def resolve_symbol(query):
 
 
 def resample_n(bars, n):
-    """60분봉을 n개씩 묶어 (120분/240분봉) 종가로 만든다."""
+    """60분봉을 n개씩 묶어 240분봉 종가로 만든다."""
     out = []
     for i in range(0, len(bars), n):
         chunk = bars[i:i + n]
@@ -667,7 +666,7 @@ def round_half_away(value):
 # ---------------------------------------------------------------- 스냅샷 계산
 
 def collect_snapshot(symbols=None):
-    """종목별 시세 지표(chg_pct · dd_pct · peak)와 6개 봉 RSI 스냅샷을 만든다.
+    """종목별 시세 지표(chg_pct · dd_pct · peak)와 4개 봉(240분·일·주·월) RSI 스냅샷을 만든다.
 
     한 종목이 실패하면 그 종목만 건너뛰고 나머지는 계속 계산한다.
     전부 실패하면 ValueError.
@@ -731,8 +730,6 @@ def collect_snapshot(symbols=None):
             try:
                 if group_n:
                     bars = resample_n(bars_60m, group_n)
-                elif tf_code == "60m":
-                    bars = bars_60m[-220:]
                 elif tf_code == "1d":
                     bars = daily_closes
                 else:
@@ -984,11 +981,11 @@ def build_dd_alert_payload(hits, today_kst=None, dd_start=10.0, dd_step=5.0):
 def build_rsi_touch_payload(hits, today_kst=None, trigger=30.0, recover=35.0):
     """RSI 30 이하 터치 알림 메시지 (초심플 · 날짜 없음).
 
-    hits 각 항목: symbol, tf(라벨 예: 60분봉), tf_code, rsi, price
+    hits 각 항목: symbol, tf(라벨 예: 240분봉), tf_code, rsi, price
     1종목)  📉 한온시스템 RSI 30 이하
-            60분봉 RSI 29.5 · 현재 3,885원
+            240분봉 RSI 29.5 · 현재 3,885원
     여러 종목)  📉 RSI 30 이하 알림
-                • **한온시스템** 60분봉 RSI 29.5 · 현재 3,885원
+                • **한온시스템** 240분봉 RSI 29.5 · 현재 3,885원
     """
     def _desc(h):
         cur = fmt_price(h.get("symbol"), h.get("price"))
@@ -1020,11 +1017,11 @@ def build_rsi_touch_payload(hits, today_kst=None, trigger=30.0, recover=35.0):
 def build_rsi_high_payload(hits, today_kst=None, trigger=RSI_HIGH_TRIGGER, recover=RSI_HIGH_RECOVER):
     """RSI 70 이상 과매수(익절) 알림 메시지 (초심플 · 날짜 없음).
 
-    hits 각 항목: symbol, tf(라벨 예: 60분봉), tf_code, rsi, price
+    hits 각 항목: symbol, tf(라벨 예: 240분봉), tf_code, rsi, price
     1종목)  🔥 한온시스템 RSI 70 이상
-            60분봉 RSI 72.3 · 현재 3,885원
+            240분봉 RSI 72.3 · 현재 3,885원
     여러 종목)  🔥 RSI 70 이상 알림
-                • **한온시스템** 60분봉 RSI 72.3 · 현재 3,885원
+                • **한온시스템** 240분봉 RSI 72.3 · 현재 3,885원
     """
     def _desc(h):
         cur = fmt_price(h.get("symbol"), h.get("price"))
@@ -1126,7 +1123,7 @@ def build_test_payload(snapshots, now_kst, threshold=None):
     embed = {
         "title": "✅ 디스코드 RSI 알림 봇 연결 완료",
         "description": (
-            "60분봉 · 120분봉 · 240분봉 · 일봉 · 주봉 · 월봉 RSI(14)를 "
+            "240분봉 · 일봉 · 주봉 · 월봉 RSI(14)를 "
             f"확인해서 **{t:g} 이하**가 되면 이 채널로 알려드려요.\n"
             "같은 날(한국 날짜) 같은 종목·봉은 1번만 알리고, 날짜가 바뀌면 다시 알려드려요.\n\n"
             f"**{now_kst:%Y-%m-%d %H:%M} KST 현재 RSI**"
@@ -1221,8 +1218,8 @@ def write_step_summary(snapshots, new_hits, now_kst, threshold=None):
         lines = [
             f"### RSI 스냅샷 · {now_kst:%Y-%m-%d %H:%M} KST",
             "",
-            "| 종목 | 현재가 | 60분 | 120분 | 240분 | 일 | 주 | 월 |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|",
+            "| 종목 | 현재가 | 240분 | 일 | 주 | 월 |",
+            "|---|---:|---:|---:|---:|---:|",
         ]
         seen = []
         for s in snapshots:
@@ -1239,9 +1236,10 @@ def write_step_summary(snapshots, new_hits, now_kst, threshold=None):
                     return "-"
                 v = f"{r['rsi']:.2f}"
                 return f"**{v}** 🔴" if r["rsi"] <= t else v
+            r0 = rows.get("240m") or next(iter(rows.values()))
             lines.append(
-                f"| {display_name(rows['60m'])} | {fmt_price(sym, rows['60m']['price'])} | {cell('60m')} | "
-                f"{cell('120m')} | {cell('240m')} | {cell('1d')} | {cell('1wk')} | {cell('1mo')} |"
+                f"| {display_name(r0)} | {fmt_price(sym, r0['price'])} | {cell('240m')} | "
+                f"{cell('1d')} | {cell('1wk')} | {cell('1mo')} |"
             )
         if new_hits:
             lines.append("")

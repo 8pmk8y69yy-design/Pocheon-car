@@ -12,7 +12,7 @@
        (drop <= last - 5.0) dd_last_step 을 dd_level(drop) 으로 낮춘다. 알림은 보내지 않고
        기록만 낮춰서, 다시 그 단계까지 하락하면 또 알림이 가게 한다.
   2) RSI 30 이하 터치 알림 (RSI_ALERT_TRIGGER=30.0, RSI_ALERT_RECOVER=35.0)
-     - 정상 조회된(fresh, stale 아님) 종목의 각 봉(60m·120m·240m·1d·1wk·1mo)에 대해
+     - 정상 조회된(fresh, stale 아님) 종목의 각 봉(240m·1d·1wk·1mo — v16부터 60m·120m 제외)에 대해
        현재 rsi <= 30.0 이고 rsi_hit_state['SYM:봉'] 이 꺼져(False/없음) 있으면 →
        상태 True 로 기록하고 디스코드 알림 발송(같은 종목·봉은 1회).
      - 29.0 유지처럼 계속 30 이하여도 재알림 없음.
@@ -55,10 +55,8 @@ RSI_ALERT_TRIGGER = 30.0  # 이 값 이하로 처음 터치하면 RSI 터치 알
 RSI_ALERT_RECOVER = 35.0  # 이 값 이상으로 회복하면 알림 상태를 꺼서 다음 터치에 재알림
 RSI_HIGH_TRIGGER = 70.0  # 이 값 이상으로 처음 올라가면 과매수(익절) 알림 1회
 RSI_HIGH_RECOVER = 65.0  # 이 값 이하로 회복하면 알림 상태를 꺼서 다음 돌파에 재알림
-TF_ORDER = ("60m", "120m", "240m", "1d", "1wk", "1mo")
+TF_ORDER = ("240m", "1d", "1wk", "1mo")
 TF_LABELS = {
-    "60m": "60분봉",
-    "120m": "120분봉",
     "240m": "240분봉",
     "1d": "일봉",
     "1wk": "주봉",
@@ -119,25 +117,32 @@ def update_dd_steps(steps: dict, by_sym: dict, dd_start: float, dd_step: float):
     return hits, changed
 
 
+def _stale_state_key(key, sym_set) -> bool:
+    """종목이 설정에 없거나 봉이 TF_ORDER(240m·1d·1wk·1mo)에 없으면 True (정리 대상)."""
+    parts = str(key).split(":", 1)
+    if len(parts) != 2:
+        return True
+    sym, tf_code = parts
+    return sym not in sym_set or tf_code not in TF_ORDER
+
+
 def prune_rsi_hit_state(hit_state: dict, symbols) -> bool:
-    """설정 종목 목록에 없는 종목('SYM:*')의 rsi_hit_state 기록을 지운다."""
+    """설정 종목 목록에 없거나 60m·120m 등 제외된 봉인 rsi_hit_state 기록을 지운다."""
     sym_set = set(symbols)
     removed = False
     for key in list(hit_state.keys()):
-        sym = str(key).split(":", 1)[0]
-        if sym not in sym_set:
+        if _stale_state_key(key, sym_set):
             hit_state.pop(key, None)
             removed = True
     return removed
 
 
 def prune_rsi_high_state(high_state: dict, symbols) -> bool:
-    """설정 종목 목록에 없는 종목('SYM:*')의 rsi_high_state 기록을 지운다."""
+    """설정 종목 목록에 없거나 60m·120m 등 제외된 봉인 rsi_high_state 기록을 지운다."""
     sym_set = set(symbols)
     removed = False
     for key in list(high_state.keys()):
-        sym = str(key).split(":", 1)[0]
-        if sym not in sym_set:
+        if _stale_state_key(key, sym_set):
             high_state.pop(key, None)
             removed = True
     return removed
@@ -289,7 +294,7 @@ def run_once() -> None:
     fresh: dict[str, dict] = {sym: row for sym, row in by_sym.items() if row.get("tfs")}
 
     # 조회가 전부 실패해 tfs 가 빈 종목은 직전 정상 데이터(price·chg_pct·dd_pct·dd_raw·peak·tfs·tfs_diff)로
-    # 덮어쓰지 않고 유지한다. 신규 추가 직후 한 번도 성공 못한 종목만 그대로 '-' 로 둔다.
+    # 덮어쓰지 않고 유지한다(60m·120m 값은 위에서 걸러낸다). 신규 추가 직후 한 번도 성공 못한 종목만 그대로 '-' 로 둔다.
     for sym in symbols:
         row = by_sym.get(sym)
         if row is not None and row.get("tfs"):
@@ -300,9 +305,15 @@ def run_once() -> None:
         kept = dict(old)
         kept["symbol"] = sym
         kept["name"] = names.get(sym) or kept.get("name") or sym
+        # v15 이전 rsi_latest 에 남아 있는 60m·120m 값은 버리고 현재 봉(240m·1d·1wk·1mo)만 유지한다
+        old_tfs = kept.get("tfs") if isinstance(kept.get("tfs"), dict) else {}
+        kept["tfs"] = {tf: old_tfs[tf] for tf in TF_ORDER if tf in old_tfs}
         # 직전 정상값의 tfs_diff 를 함께 유지한다 (예전 버전 rsi_latest 에 없던 종목은 빈 맵)
-        if not isinstance(kept.get("tfs_diff"), dict):
-            kept["tfs_diff"] = {}
+        old_diffs = kept.get("tfs_diff") if isinstance(kept.get("tfs_diff"), dict) else {}
+        kept["tfs_diff"] = {tf: old_diffs[tf] for tf in TF_ORDER if tf in old_diffs}
+        if not kept["tfs"]:
+            # 유지할 4개 봉 값이 하나도 없으면 직전 값 유지 대상에서 뺀다
+            continue
         kept["stale"] = True
         by_sym[sym] = kept
 
