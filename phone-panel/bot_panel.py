@@ -50,7 +50,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 5
+DEFAULT_LOCAL_VERSION = 6
 _update_lock = threading.Lock()
 
 # ---- 매일 KST 05:00 선심봇 자동 OFF
@@ -663,10 +663,12 @@ HTML_PAGE = """<!doctype html>
   .cfg-row button{border:0;border-radius:7px;background:#2b313d;color:#e5e7eb;padding:6px 7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
   .cfg-row button.blue{background:#2563eb;color:#fff}
   table{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px;table-layout:fixed}
-  th,td{padding:6px 1px;text-align:right;border-bottom:1px solid #262b35;white-space:nowrap;overflow:hidden}
+  th,td{padding:4px 1px;text-align:right;border-bottom:1px solid #262b35;white-space:nowrap;overflow:hidden}
   th:first-child,td:first-child{text-align:left}
   th{color:#9ca3af;font-size:10px;font-weight:700;padding-bottom:4px}
   td{vertical-align:middle}
+  .rnum{line-height:1.15}
+  .rdiff{font-size:9.5px;color:#9ca3af;line-height:1.1;margin-top:1px}
   .tk{display:inline-block;padding:2px 4px;border-radius:6px;font-weight:800;font-size:11px;line-height:1.25;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
   .delbtn{border:0;background:transparent;color:#6b7280;font-size:15px;font-weight:700;cursor:pointer;padding:2px 3px;line-height:1}
   .delbtn:active{color:#ef4444}
@@ -826,13 +828,20 @@ function renderTable(rsi) {
     const bg = ts.bg ? ('background:' + ts.bg + ';') : '';
     const tk = '<span class="tk" style="' + bg + 'color:' + ts.fg + '">' + esc(label) + '</span>';
     const t = row ? (row.tfs || {}) : {};
-    const cell = function(v) {
+    const tdf = row ? (row.tfs_diff || {}) : {};
+    const cell = function(v, dv) {
       if (v === null || v === undefined) return '<span style="color:#4b5563">-</span>';
       const c = rsiColor(Number(v), T);
       const bold = (Number(v) <= T) ? 'font-weight:800;' : '';
-      return '<span style="' + bold + 'color:' + c + '">' + Number(v).toFixed(1) + '</span>';
+      let dtx = '';
+      if (dv !== null && dv !== undefined && dv !== '' && isFinite(Number(dv))) {
+        const n = Math.round(Number(dv));
+        dtx = (n > 0 ? ('+' + n) : String(n)) + '%';
+      }
+      return '<div class="rnum" style="' + bold + 'color:' + c + '">' + Number(v).toFixed(1) + '</div>'
+        + '<div class="rdiff">' + dtx + '</div>';
     };
-    h += '<tr><td>' + tk + '</td><td>' + cell(t['60m']) + '</td><td>' + cell(t['120m']) + '</td><td>' + cell(t['240m']) + '</td><td>' + cell(t['1d']) + '</td><td>' + cell(t['1wk']) + '</td><td>' + cell(t['1mo']) + '</td>'
+    h += '<tr><td>' + tk + '</td><td>' + cell(t['60m'], tdf['60m']) + '</td><td>' + cell(t['120m'], tdf['120m']) + '</td><td>' + cell(t['240m'], tdf['240m']) + '</td><td>' + cell(t['1d'], tdf['1d']) + '</td><td>' + cell(t['1wk'], tdf['1wk']) + '</td><td>' + cell(t['1mo'], tdf['1mo']) + '</td>'
        + '<td style="text-align:center;padding:2px 0"><button class="delbtn" onclick="removeSymbol(&quot;' + esc(sym) + '&quot;)" aria-label="' + esc(sym) + ' 삭제">×</button></td></tr>';
   }
   h += '</table>';

@@ -54,6 +54,7 @@ TFS = [
 
 THRESHOLD = 34.0
 RSI_PERIOD = 14
+RSI_MA_PERIOD = 14  # RSI(14) 의 이동평균 기간 (트레이딩뷰·토스 RSI (14, 14) 의 파란 선)
 UA = "Mozilla/5.0"
 KST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
@@ -430,6 +431,51 @@ def calc_rsi(closes, period=RSI_PERIOD):
     return round(100.0 - (100.0 / (1.0 + rs)), 2)
 
 
+def _rsi_from_avgs(avg_g, avg_l):
+    """평균 상승폭·하락폭 → RSI 값 (하락폭이 0이면 100)."""
+    if avg_l == 0:
+        return 100.0
+    rs = avg_g / avg_l
+    return 100.0 - (100.0 / (1.0 + rs))
+
+
+def calc_rsi_series(closes, period=RSI_PERIOD):
+    """Wilder RSI(14) 전체 시계열 (closes[period] 봉부터 한 봉에 하나씩, 반올림 없음).
+
+    calc_rsi() 와 같은 Wilder 평활을 쓰며, 마지막 값이 현재 RSI(14) 다.
+    봉이 period+1 개보다 적으면 빈 목록.
+    """
+    if len(closes) < period + 1:
+        return []
+    gains, losses = [], []
+    for i in range(1, period + 1):
+        d = closes[i] - closes[i - 1]
+        gains.append(max(d, 0.0))
+        losses.append(max(-d, 0.0))
+    avg_g = sum(gains) / period
+    avg_l = sum(losses) / period
+    series = [_rsi_from_avgs(avg_g, avg_l)]
+    for i in range(period + 1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        avg_g = (avg_g * (period - 1) + max(d, 0.0)) / period
+        avg_l = (avg_l * (period - 1) + max(-d, 0.0)) / period
+        series.append(_rsi_from_avgs(avg_g, avg_l))
+    return series
+
+
+def calc_rsi_ma(closes, period=RSI_PERIOD, ma_period=RSI_MA_PERIOD):
+    """RSI(14) 의 14기간 단순이동평균 (트레이딩뷰·토스 RSI (14, 14) 의 파란 선).
+
+    마지막 14개 RSI 값의 평균: sum(rsi_series[-14:]) / len(rsi_series[-14:]).
+    RSI 값이 하나도 없으면 None.
+    """
+    series = calc_rsi_series(closes, period)
+    if not series:
+        return None
+    window = series[-ma_period:]
+    return sum(window) / len(window)
+
+
 def round_half_away(value):
     """0.5는 0에서 먼 쪽으로 반올림한 정수 (표시용 하락률 정수)."""
     return int(math.copysign(math.floor(abs(value) + 0.5), value))
@@ -510,6 +556,10 @@ def collect_snapshot(symbols=None):
                 rsi = calc_rsi(closes, RSI_PERIOD)
                 if rsi is None:
                     raise ValueError("insufficient bars")
+                rsi_ma = calc_rsi_ma(closes, RSI_PERIOD, RSI_MA_PERIOD)
+                # 파란 선(RSI 14일선) 대비 비율 차이 % (34 / 37 → -8)
+                rsi_diff = (int(round((rsi / rsi_ma - 1.0) * 100.0))
+                            if rsi_ma is not None and rsi_ma > 0 else None)
             except Exception as err:  # noqa: BLE001
                 print(f"[{sym} {tf_code}] 계산 오류: {err}", file=sys.stderr)
                 continue
@@ -519,6 +569,8 @@ def collect_snapshot(symbols=None):
                 "tf_code": tf_code,
                 "tf": tf_label,
                 "rsi": rsi,
+                "rsi_ma": round(rsi_ma, 2) if rsi_ma is not None else None,
+                "rsi_diff": rsi_diff,
                 "price": round(price, 2),
                 "chg_pct": chg_pct,
                 "dd_pct": dd_pct,

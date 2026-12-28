@@ -108,8 +108,11 @@ def run_once() -> None:
                 "dd_raw": s.get("dd_raw"),
                 "peak": s.get("peak"),
                 "tfs": {},
+                "tfs_diff": {},
             }
         by_sym[sym]["tfs"][s["tf_code"]] = round(s["rsi"], 2)
+        if s.get("rsi_diff") is not None:
+            by_sym[sym]["tfs_diff"][s["tf_code"]] = int(s["rsi_diff"])
 
     # 직전 rsi_latest.json 의 정상 데이터 (야후 일시 조회 실패 종목 유지용)
     prev_rows: dict[str, dict] = {}
@@ -125,7 +128,7 @@ def run_once() -> None:
     # 이번 주기에 실제로 새로 받은 종목 (tfs 가 있는 행)
     fresh: dict[str, dict] = {sym: row for sym, row in by_sym.items() if row.get("tfs")}
 
-    # 조회가 전부 실패해 tfs 가 빈 종목은 직전 정상 데이터(price·chg_pct·dd_pct·dd_raw·peak·tfs)로
+    # 조회가 전부 실패해 tfs 가 빈 종목은 직전 정상 데이터(price·chg_pct·dd_pct·dd_raw·peak·tfs·tfs_diff)로
     # 덮어쓰지 않고 유지한다. 신규 추가 직후 한 번도 성공 못한 종목만 그대로 '-' 로 둔다.
     for sym in symbols:
         row = by_sym.get(sym)
@@ -137,6 +140,9 @@ def run_once() -> None:
         kept = dict(old)
         kept["symbol"] = sym
         kept["name"] = names.get(sym) or kept.get("name") or sym
+        # 직전 정상값의 tfs_diff 를 함께 유지한다 (예전 버전 rsi_latest 에 없던 종목은 빈 맵)
+        if not isinstance(kept.get("tfs_diff"), dict):
+            kept["tfs_diff"] = {}
         kept["stale"] = True
         by_sym[sym] = kept
 
