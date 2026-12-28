@@ -283,6 +283,101 @@ def clear_symbol_rsi_high_hits(symbol, state_path=None):
     return True
 
 
+# ---------------------------------------------------------------- 당일 -3% 하락 알림 상태 (drop3_alert_date)
+
+DROP3_TRIGGER = -3.0  # 당일 등락률(%)이 이 값 이하이면 하루 1회 알림
+
+
+def load_drop3_alert_date(state_path=None):
+    """rsi_state.json 의 drop3_alert_date({종목: 'YYYY-MM-DD'})를 읽는다."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    raw = state.get("drop3_alert_date")
+    out = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(v, str) and v.strip():
+                out[str(k)] = v.strip()
+    return out
+
+
+def save_drop3_alert_date(alerted, state_path=None, extra=None):
+    """drop3_alert_date 를 rsi_state.json 에 저장한다 (다른 필드는 유지)."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    state["drop3_alert_date"] = {str(k): str(v) for k, v in alerted.items() if str(v).strip()}
+    if extra:
+        state.update(extra)
+    save_state(path, state)
+    return state
+
+
+def clear_symbol_drop3_alert(symbol, state_path=None):
+    """종목을 표에서 삭제할 때 drop3_alert_date 에서도 그 종목 기록을 지운다."""
+    alerted = load_drop3_alert_date(state_path)
+    if symbol in alerted:
+        alerted.pop(symbol, None)
+        save_drop3_alert_date(alerted, state_path)
+        return True
+    return False
+
+
+def prune_drop3_alert(alerted, symbols) -> bool:
+    """설정 종목 목록에 없는 종목의 drop3_alert_date 기록을 지운다."""
+    sym_set = set(symbols)
+    removed = False
+    for k in list(alerted.keys()):
+        if k not in sym_set:
+            alerted.pop(k, None)
+            removed = True
+    return removed
+
+
+def update_drop3_alerts(alerted, by_sym, today_kst, trigger=DROP3_TRIGGER):
+    """fresh 종목 중 당일 등락률 chg_pct <= trigger 인 종목에 하루 1회만 알림.
+
+    · alerted: {'SYM': 'YYYY-MM-DD'} — 마지막으로 알림 보낸 KST 날짜 (영구 저장)
+    · stale 행(조회 실패로 직전 값 유지)은 건너뛴다.
+    · chg_pct 가 None 인 종목은 건너뛴다.
+    · alerted.get(sym) == today 이면 이미 오늘 알림을 보냈으므로 재알림 없음.
+    · 날짜가 바뀌면(어제 날짜) 다시 알림 대상이 된다. 지난 날짜 기록은 정리한다.
+    반환: (hits, changed)
+    """
+    hits = []
+    changed = False
+    today = today_kst if isinstance(today_kst, str) else today_kst.strftime("%Y-%m-%d")
+    # 날짜가 바뀌면 이전 날짜 기록은 자동 초기화
+    for sym in list(alerted.keys()):
+        if alerted.get(sym) != today:
+            alerted.pop(sym, None)
+            changed = True
+    for row in by_sym.values():
+        if row.get("stale"):
+            continue
+        chg = row.get("chg_pct")
+        if chg is None or isinstance(chg, bool):
+            continue
+        try:
+            chg_f = float(chg)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(chg_f) or chg_f > trigger:
+            continue
+        sym = row["symbol"]
+        if alerted.get(sym) == today:
+            continue
+        alerted[sym] = today
+        changed = True
+        hits.append({
+            "symbol": sym,
+            "name": row.get("name") or sym,
+            "chg_pct": round(chg_f, 2),
+            "price": row.get("price"),
+            "dd_pct": row.get("dd_pct"),
+        })
+    return hits, changed
+
+
 # ---------------------------------------------------------------- Yahoo Finance
 
 def fetch_chart(symbol, interval, rng, retries=2):
@@ -790,6 +885,41 @@ def build_rsi_high_payload(hits, today_kst=None, trigger=RSI_HIGH_TRIGGER, recov
         "footer": {
             "text": f"RSI(14) ≥ {trigger:g} 첫 돌파 1회 알림 · {recover:g} 이하 회복하면 다시 알림 · 1분마다 확인"
         },
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    return {
+        "username": WEBHOOK_USERNAME,
+        "avatar_url": WEBHOOK_AVATAR_URL,
+        "allowed_mentions": {"parse": []},
+        "embeds": [embed],
+    }
+
+
+def build_drop3_payload(hits, today_kst=None, trigger=DROP3_TRIGGER):
+    """당일 -3% 이하 하락 알림 메시지.
+
+    hits 각 항목: symbol, name, chg_pct(당일 등락률 %, <= -3.0), price, dd_pct(고점대비 %, 없으면 생략)
+    예) 🔻 당일 -3% 이상 하락 알림
+        • **SOXX** **-3.4%** · 현재가 $210.50 (고점대비 -37%)
+    """
+    lines = []
+    for h in hits:
+        sym = h["symbol"]
+        chg = float(h["chg_pct"])
+        price = h.get("price")
+        price_txt = ""
+        if isinstance(price, (int, float)) and not isinstance(price, bool):
+            price_txt = f" · 현재가 ${price:,.2f}"
+        dd = h.get("dd_pct")
+        dd_txt = ""
+        if isinstance(dd, (int, float)) and not isinstance(dd, bool):
+            dd_txt = f" (고점대비 {dd:+g}%)"
+        lines.append(f"• **{sym}** **{chg:.1f}%**{price_txt}{dd_txt}")
+    embed = {
+        "title": "🔻 당일 -3% 이상 하락 알림",
+        "description": "\n".join(lines),
+        "color": 0xE74C3C,
+        "footer": {"text": "당일 -3% 이하 하루 1회 알림 · 1분마다 확인"},
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     return {

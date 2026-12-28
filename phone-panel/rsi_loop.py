@@ -30,6 +30,11 @@
        65 < rsi < 70 사이에서는 상태를 건드리지 않는다.
      - stale 행은 제외하며, 종목이 삭제되면 prune_rsi_high_state / clear_symbol_rsi_high_hits 로 정리한다.
      - rsi_high_state 는 rsi_state.json 에 dd_last_step · rsi_hit_state 와 함께 영구 저장한다.
+  4) 당일 -3% 이하 하락 알림 (DROP3_TRIGGER=-3.0)
+     - 정상 조회된(fresh, stale 아님) 종목 중 chg_pct(당일 등락률) <= -3.0 인 종목을 알림.
+     - rsi_state.json 의 drop3_alert_date({'SOXX': 'YYYY-MM-DD'}, KST 오늘 날짜) 에 기록해
+       종목당 하루 1회만 발송한다. 날짜가 바뀌면 자동으로 다시 알림, 종목 삭제 시 정리.
+     - stale 행과 chg_pct 가 None 인 종목은 제외한다.
 """
 import json
 import os
@@ -332,6 +337,11 @@ def run_once() -> None:
     pruned_high = prune_rsi_high_state(high_state, symbols)
     rsi_high_hits, high_changed = update_rsi_high_hits(high_state, fresh, RSI_HIGH_TRIGGER, RSI_HIGH_RECOVER)
 
+    # 당일 -3% 이하 하락 알림 (종목별 하루 1회, KST 날짜 기준 · 날짜가 바뀌면 자동 초기화)
+    drop3_state = check.load_drop3_alert_date(STATE_FILE)
+    pruned_drop3 = check.prune_drop3_alert(drop3_state, symbols)
+    drop3_hits, drop3_changed = check.update_drop3_alerts(drop3_state, fresh, now_kst, check.DROP3_TRIGGER)
+
     now_iso = now_kst.isoformat(timespec="seconds")
     alerts_sent = 0
     if dd_hits:
@@ -352,14 +362,21 @@ def run_once() -> None:
         check.post_discord(webhook_url, msg)
         alerts_sent += 1
         print(f"[{payload['updated_at']}] RSI {RSI_HIGH_TRIGGER:g} 이상 과매수(익절) 알림 {len(rsi_high_hits)}건 전송!")
+    if drop3_hits:
+        msg = check.build_drop3_payload(drop3_hits, now_kst.strftime("%Y-%m-%d"), check.DROP3_TRIGGER)
+        check.post_discord(webhook_url, msg)
+        alerts_sent += 1
+        print(f"[{payload['updated_at']}] 당일 -3% 하락 알림 {len(drop3_hits)}건 전송!")
 
     state_changed = (steps_changed or hits_changed or pruned
-                     or high_changed or pruned_high)
+                     or high_changed or pruned_high
+                     or drop3_changed or pruned_drop3)
     if alerts_sent or state_changed:
         extra = {
             "last_run_kst": now_iso,
             "rsi_hit_state": {str(k): bool(v) for k, v in hit_state.items()},
             "rsi_high_state": {str(k): bool(v) for k, v in high_state.items()},
+            "drop3_alert_date": {str(k): str(v) for k, v in drop3_state.items()},
         }
         if alerts_sent:
             extra["last_alert_kst"] = now_iso

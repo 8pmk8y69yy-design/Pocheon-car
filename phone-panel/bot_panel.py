@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import json
+import html
 import math
 import os
 import platform
@@ -16,7 +17,7 @@ import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import check
 
@@ -36,6 +37,7 @@ CF_TOKEN_FILE = BASE_DIR / "cf_token.txt"
 CF_LAST_FILE = BASE_DIR / "cf_last_url.txt"
 CF_PID_FILE = BASE_DIR / "cf.pid"
 STATE_FILE = BASE_DIR / "panel_state.json"
+BLOG_STATE_FILE = BASE_DIR / "blog_state.json"
 PORT = int(os.environ.get("SEONSIM_PORT", "8090"))
 
 # ---- GitHub 자동 업데이트 (phone-panel/ 폴더의 version.json 을 60초마다 확인)
@@ -50,7 +52,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 9
+DEFAULT_LOCAL_VERSION = 10
 _update_lock = threading.Lock()
 
 # ---- 매일 KST 05:00 선심봇 자동 OFF
@@ -627,6 +629,260 @@ def start_auto_off_watcher() -> None:
     threading.Thread(target=auto_off_watcher, daemon=True, name="seonsim-autooff").start()
 
 
+# ---------------------------------------------------------------- 네이버 블로그 댓글·공감 감시 (1시간)
+
+BLOG_ID = os.environ.get("SEONSIM_BLOG_ID", "dja980")
+BLOG_POST_COUNT = 15
+try:
+    BLOG_WATCH_SECONDS = max(60, int(os.environ.get("SEONSIM_BLOG_WATCH_SECONDS", "3600") or 3600))
+except ValueError:
+    BLOG_WATCH_SECONDS = 3600
+BLOG_RETRY_SECONDS = 300  # 조회 실패 / 일시 차단 시 재시도 간격
+BLOG_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    "Accept": "application/json, text/plain, */*",
+}
+_blog_wake = threading.Event()
+
+
+def blog_is_on() -> bool:
+    """블로그 감시 ON/OFF. panel_state.json 에 'blog' 키가 없으면 기본값 True (v10 첫 기동 켜짐)."""
+    state = _load_panel_state()
+    if "blog" in state:
+        return bool(state.get("blog"))
+    return True
+
+
+def ensure_blog_default() -> None:
+    """v10 첫 기동: panel_state.json 에 blog 키가 아직 없으면 기본값 True(켜짐)로 저장한다."""
+    state = _load_panel_state()
+    if "blog" not in state:
+        state["blog"] = True
+        try:
+            STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+        except OSError:
+            pass
+
+
+def blog_set_on(on: bool) -> None:
+    state = _load_panel_state()
+    state["blog"] = bool(on)
+    try:
+        STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+    except OSError:
+        pass
+    _blog_wake.set()
+
+
+def toggle_blog() -> bool:
+    """블로그 감시 ON/OFF 를 반대로 바꾸고 새 상태를 돌려준다."""
+    on = not blog_is_on()
+    blog_set_on(on)
+    return on
+
+
+def load_blog_state() -> dict | None:
+    """blog_state.json → {logNo: {title, comments, likes}}. 파일이 없거나 깨졌으면 None(첫 실행)."""
+    try:
+        if BLOG_STATE_FILE.exists():
+            data = json.loads(BLOG_STATE_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def save_blog_state(state: dict) -> None:
+    tmp = BLOG_STATE_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, BLOG_STATE_FILE)
+
+
+def fetch_blog_posts(blog_id: str | None = None, count: int = BLOG_POST_COUNT, timeout: float = 15.0) -> list[dict]:
+    """네이버 블로그 모바일 글 목록 API 로 최신 글의 댓글 수(commentCnt)·공감 수(sympathyCnt)를 읽는다.
+
+    로그인 없이 공개 접근 가능: https://m.blog.naver.com/api/blogs/{blogId}/post-list
+    """
+    bid = blog_id or BLOG_ID
+    url = f"https://m.blog.naver.com/api/blogs/{quote(bid)}/post-list?categoryNo=0&itemCount={int(count)}&page=1"
+    headers = dict(BLOG_HEADERS)
+    headers["Referer"] = f"https://m.blog.naver.com/{quote(bid)}"
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read(2_000_000)
+    data = json.loads(raw.decode("utf-8", "replace"))
+    if not isinstance(data, dict) or not data.get("isSuccess"):
+        raise ValueError("네이버 블로그 목록 응답 오류")
+    items = (data.get("result") or {}).get("items")
+    if not isinstance(items, list) or not items:
+        raise ValueError("네이버 블로그 글 목록이 비어 있음")
+    posts: list[dict] = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        log_no = str(it.get("logNo") or "").strip()
+        if not log_no:
+            continue
+        title = html.unescape(str(it.get("titleWithInspectMessage") or "").strip()) or log_no
+        try:
+            comments = max(0, int(it.get("commentCnt") or 0))
+        except (TypeError, ValueError):
+            comments = 0
+        try:
+            likes = max(0, int(it.get("sympathyCnt") or 0))
+        except (TypeError, ValueError):
+            likes = 0
+        posts.append({
+            "logNo": log_no,
+            "title": title,
+            "comments": comments,
+            "likes": likes,
+            "blogId": str(it.get("domainIdOrBlogId") or bid),
+        })
+    if not posts:
+        raise ValueError("네이버 블로그 글 목록 파싱 결과 없음")
+    return posts
+
+
+def diff_blog_posts(old_state: dict | None, posts: list[dict]) -> tuple[dict, list[dict]]:
+    """이전 상태와 현재 글 목록을 비교해 새 상태와 알림 목록을 만든다.
+
+    · old_state 가 None(첫 실행)이면 기준선만 만들고 알림은 없다.
+    · 기존 글: comments 또는 likes 가 증가하면 알림.
+    · 새 글: comments > 0 또는 likes > 0 이면 알림.
+    """
+    new_state: dict = {}
+    alerts: list[dict] = []
+    first = old_state is None
+    for p in posts:
+        key = str(p["logNo"])
+        entry = {"title": p["title"], "comments": int(p["comments"]), "likes": int(p["likes"])}
+        new_state[key] = entry
+        if first:
+            continue
+        prev = old_state.get(key) if isinstance(old_state, dict) else None
+        blog_id = p.get("blogId") or BLOG_ID
+        if prev is None:
+            if entry["comments"] > 0 or entry["likes"] > 0:
+                alerts.append({
+                    "logNo": key, "title": entry["title"], "blogId": blog_id, "new_post": True,
+                    "dc": entry["comments"], "dl": entry["likes"],
+                    "comments": entry["comments"], "likes": entry["likes"],
+                })
+            continue
+        if not isinstance(prev, dict):
+            prev = {}
+        try:
+            pc = int(prev.get("comments", 0) or 0)
+        except (TypeError, ValueError):
+            pc = 0
+        try:
+            pl = int(prev.get("likes", 0) or 0)
+        except (TypeError, ValueError):
+            pl = 0
+        dc = entry["comments"] - pc
+        dl = entry["likes"] - pl
+        if dc > 0 or dl > 0:
+            alerts.append({
+                "logNo": key, "title": entry["title"] or str(prev.get("title") or key),
+                "blogId": blog_id, "new_post": False,
+                "dc": max(dc, 0), "dl": max(dl, 0),
+                "comments": entry["comments"], "likes": entry["likes"],
+            })
+    return new_state, alerts
+
+
+def _blog_clean_title(title: str, limit: int = 70) -> str:
+    t = " ".join(str(title or "").split())
+    if len(t) > limit:
+        t = t[: limit - 1] + "…"
+    return t
+
+
+def build_blog_alert_message(alerts: list[dict]) -> str:
+    """디스코드 알림 본문. 예) 💬 네이버 블로그 새 반응! / • **제목** — 댓글 +1 (총 2) · 공감 +1 (총 3) / 글 링크"""
+    lines = ["💬 네이버 블로그 새 반응!"]
+    for a in alerts[:10]:
+        title = _blog_clean_title(a.get("title") or a.get("logNo") or "")
+        parts = []
+        if a.get("new_post"):
+            if a.get("dc"):
+                parts.append(f"댓글 {a['dc']}")
+            if a.get("dl"):
+                parts.append(f"공감 {a['dl']}")
+            head = f"• 🆕 **{title}** — 새 글 · " + " · ".join(parts)
+        else:
+            if a.get("dc"):
+                parts.append(f"댓글 +{a['dc']} (총 {a['comments']})")
+            if a.get("dl"):
+                parts.append(f"공감 +{a['dl']} (총 {a['likes']})")
+            head = f"• **{title}** — " + " · ".join(parts)
+        lines.append(head)
+        blog_id = a.get("blogId") or BLOG_ID
+        lines.append(f"https://blog.naver.com/{blog_id}/{a['logNo']}")
+    if len(alerts) > 10:
+        lines.append(f"… 외 {len(alerts) - 10}건")
+    return "\n".join(lines)
+
+
+def blog_check_once(fetcher=None, sender=None) -> dict:
+    """블로그 글 목록을 1회 확인해 blog_state.json 을 갱신하고 새 반응이 있으면 디스코드로 알린다.
+
+    · 첫 실행(상태 파일 없음)은 기준선만 저장하고 알림을 보내지 않는다.
+    · 조회 실패 시 예외 → 직전 blog_state.json 유지.
+    · 알림 전송 실패 시에도 상태를 저장하지 않아 다음 주기에 다시 시도한다.
+    """
+    posts = (fetcher or fetch_blog_posts)()
+    old_state = load_blog_state()
+    new_state, alerts = diff_blog_posts(old_state, posts)
+    sent = 0
+    if alerts:
+        webhook = ""
+        try:
+            if WEBHOOK_FILE.exists():
+                webhook = WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            webhook = ""
+        if webhook:
+            payload = {
+                "username": check.WEBHOOK_USERNAME,
+                "avatar_url": check.WEBHOOK_AVATAR_URL,
+                "allowed_mentions": {"parse": []},
+                "content": build_blog_alert_message(alerts)[:1900],
+            }
+            (sender or check.post_discord)(webhook, payload)
+            sent = len(alerts)
+        else:
+            print("[블로그] 웹훅 미설정 — 알림은 건너뛰고 상태만 갱신")
+    save_blog_state(new_state)
+    return {"posts": len(posts), "alerts": len(alerts), "sent": sent, "first": old_state is None}
+
+
+def blog_watch_loop() -> None:
+    """1시간(BLOG_WATCH_SECONDS=3600초)마다 네이버 블로그 새 댓글·공감을 확인하는 스레드 본체."""
+    while True:
+        wait_for = BLOG_WATCH_SECONDS
+        if blog_is_on():
+            try:
+                res = blog_check_once()
+                tag = " (첫 기준선 저장)" if res.get("first") else ""
+                print(f"[블로그] 확인 완료: 글 {res['posts']}개 · 새 반응 {res['alerts']}건 · 알림 {res['sent']}건{tag}")
+            except Exception as exc:
+                print(f"[블로그] 확인 실패 (다음에 재시도): {exc}")
+                wait_for = BLOG_RETRY_SECONDS
+        _blog_wake.wait(wait_for)
+        _blog_wake.clear()
+
+
+def start_blog_watcher() -> None:
+    if os.environ.get("SEONSIM_BLOG_WATCH", "1") == "0":
+        print("[블로그] 감시 꺼짐 (SEONSIM_BLOG_WATCH=0)")
+        return
+    print(f"[블로그] 감시 스레드 시작 · {'켜짐' if blog_is_on() else '꺼짐'} · {BLOG_WATCH_SECONDS}초마다 확인")
+    threading.Thread(target=blog_watch_loop, daemon=True, name="seonsim-blog").start()
+
+
 HTML_PAGE = """<!doctype html>
 <html lang="ko">
 <head>
@@ -638,16 +894,17 @@ HTML_PAGE = """<!doctype html>
   body{margin:0;background:#111318;color:#f1f3f5;min-height:100vh;display:flex;justify-content:center;padding:12px}
   .wrap{width:100%;max-width:460px}
   .card{background:#1b1f27;border:1px solid #2b313d;border-radius:18px;padding:12px;margin-bottom:10px}
-  .bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .mini{display:flex;align-items:center;gap:8px;border-radius:14px;padding:9px 10px;cursor:pointer;border:1.5px solid #2b313d;background:#151820;text-align:left;color:#f1f3f5;transition:.12s}
+  .bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .mini{display:flex;align-items:center;gap:5px;border-radius:13px;padding:8px 6px;cursor:pointer;border:1.5px solid #2b313d;background:#151820;text-align:left;color:#f1f3f5;transition:.12s;min-width:0}
   .mini:active{transform:scale(.97)}
   .mini.on{background:#143524;border-color:#22c55e}
   .mini.off{background:#241c21;border-color:#ef444488}
-  .ico{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0}
+  .ico{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex-shrink:0}
   .mini.on .ico{background:#22c55e;color:#052e16}
   .mini.off .ico{background:#ef4444;color:#fff}
-  .m-name{font-size:13px;font-weight:800;line-height:1.2}
-  .m-st{font-size:10.5px;margin-top:2px}
+  .mini .mtx{min-width:0}
+  .m-name{font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-st{font-size:9.5px;margin-top:1px;white-space:nowrap}
   .autohint{font-size:9.5px;color:#6b7280;text-align:right;margin-top:5px;line-height:1.2;letter-spacing:-.1px}
   .mini.on .m-st{color:#4ade80}
   .mini.off .m-st{color:#f87171}
@@ -699,14 +956,18 @@ HTML_PAGE = """<!doctype html>
     <div class="bar">
       <button id="botMini" class="mini off" onclick="toggle('bot')">
         <div class="ico">♪</div>
-        <div><div class="m-name">선심봇</div><div id="botSt" class="m-st">● 꺼짐</div></div>
+        <div class="mtx"><div class="m-name">선심봇</div><div id="botSt" class="m-st">● 꺼짐</div></div>
       </button>
       <button id="rsiMini" class="mini off" onclick="toggle('rsi')">
         <div class="ico">R</div>
-        <div><div class="m-name">1분 RSI</div><div id="rsiSt" class="m-st">● 꺼짐</div></div>
+        <div class="mtx"><div class="m-name">1분 RSI</div><div id="rsiSt" class="m-st">● 꺼짐</div></div>
+      </button>
+      <button id="blogMini" class="mini off" onclick="toggleBlog()">
+        <div class="ico">B</div>
+        <div class="mtx"><div class="m-name">블로그</div><div id="blogSt" class="m-st">● 꺼짐</div></div>
       </button>
     </div>
-    <div class="autohint">선심봇 05시 자동OFF</div>
+    <div class="autohint">블로그 1시간마다 확인 · 선심봇 05시 자동OFF</div>
     <div id="tokenBox" style="margin-top:8px;display:none">
       <input id="tokenInput" type="password" placeholder="디스코드 봇 토큰 붙여넣기 (1회)">
       <button class="btn-sub" onclick="saveSecret('token')">토큰 저장</button>
@@ -768,7 +1029,7 @@ HTML_PAGE = """<!doctype html>
 </div>
 
 <script>
-let st = {bot:false, rsi:false, cf:false};
+let st = {bot:false, rsi:false, cf:false, blog:true};
 let cfg = {threshold:34, symbols:["QQQ","VOO","DIA","SOXX","EWY"], dd_start:10, dd_step:5};
 let hasCfToken = false;
 
@@ -853,8 +1114,10 @@ async function refresh() {
     if (r.status === 401) { location.reload(); return; }
     const d = await r.json();
     st.bot = d.bot_running; st.rsi = d.rsi_running; st.cf = d.cf_running;
+    st.blog = !!d.blog_on;
     setMini('bot', st.bot);
     setMini('rsi', st.rsi);
+    setMini('blog', st.blog);
     document.getElementById('tokenBox').style.display = d.has_token ? 'none' : 'block';
     document.getElementById('whBox').style.display = d.has_webhook ? 'none' : 'block';
     if (d.rsi_config) cfg = d.rsi_config;
@@ -896,6 +1159,10 @@ async function refresh() {
 async function toggle(key) {
   const act = st[key] ? 'stop' : 'start';
   await fetch('/' + key + '/' + act, {method:'POST'});
+  await refresh();
+}
+async function toggleBlog() {
+  await fetch('/toggle/blog', {method:'POST'});
   await refresh();
 }
 async function toggleTunnel() {
@@ -1046,6 +1313,8 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_running": is_running("bot"),
                 "rsi_running": is_running("rsi"),
                 "cf_running": cf_running,
+                "blog_on": blog_is_on(),
+                "blog_watch_seconds": BLOG_WATCH_SECONDS,
                 "has_token": has_token,
                 "has_webhook": has_wh,
                 "has_cf_token": bool(cf_token),
@@ -1097,6 +1366,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/cf/stop":
             ok, msg = stop_proc("cf")
             self._send_json({"ok": ok, "message": msg})
+            return
+        if path == "/toggle/blog":
+            on = toggle_blog()
+            self._send_json({"ok": True, "on": on,
+                             "message": "블로그 감시 켜짐" if on else "블로그 감시 꺼짐"})
             return
         if path in ("/token", "/webhook"):
             parsed = parse_qs(body)
@@ -1219,6 +1493,7 @@ class Handler(BaseHTTPRequestHandler):
             check.clear_symbol_dd_step(sym)
             check.clear_symbol_rsi_hits(sym)
             check.clear_symbol_rsi_high_hits(sym)
+            check.clear_symbol_drop3_alert(sym)
             touch_reload()
             self._send_json({"ok": True, "symbols": syms, "message": f"{sym} 삭제됨"})
             return
@@ -1272,8 +1547,10 @@ class PanelServer(ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
+    ensure_blog_default()
     _restore_state()
     print(f"[리모컨] http://localhost:{PORT} 에서 실행 중! (와이파이: http://{get_lan_ip()}:{PORT})")
     start_update_watcher()
     start_auto_off_watcher()
+    start_blog_watcher()
     PanelServer(("0.0.0.0", PORT), Handler).serve_forever()
