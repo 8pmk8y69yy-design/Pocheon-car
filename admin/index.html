@@ -4944,7 +4944,7 @@
       lines.push('혹시 주행 중 소리나 불편한 점 있으시면 언제든 연락 주세요.');
     }
     lines.push('작업 만족하셨다면 짧은 리뷰 한 줄 부탁드립니다.');
-    lines.push('▶ https://naver.me/5Ol2CpOj');
+    lines.push('▶ https://m.place.naver.com/my/checkin');
     return lines.join('\n');
   }
   function refreshTintBtn(){
@@ -5010,7 +5010,7 @@
   };
 
   if(tintBtn) tintBtn.addEventListener('click', function(){ tintOn = !tintOn; updatePreview(true); });
-  if(linkBtn) linkBtn.addEventListener('click', function(){ copyText('https://naver.me/5Ol2CpOj', '플레이스 리뷰 링크 복사 완료!'); });
+  if(linkBtn) linkBtn.addEventListener('click', function(){ copyText('https://m.place.naver.com/my/checkin', '영수증 리뷰 링크 복사 완료!'); });
   if(defBtn) defBtn.addEventListener('click', function(){ updatePreview(true); });
   previewEl.addEventListener('input', function(){ edited = true; });
   if(copyBtn) copyBtn.addEventListener('click', function(){ copyText(previewEl.value, '출고 안내 + 리뷰 문구 복사 완료!'); });
