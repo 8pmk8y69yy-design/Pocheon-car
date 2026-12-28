@@ -53,7 +53,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 11
+DEFAULT_LOCAL_VERSION = 12
 _update_lock = threading.Lock()
 
 # ---- 매일 KST 05:00 선심봇 자동 OFF
@@ -313,8 +313,6 @@ def notify_new_tunnel_url(url: str) -> None:
             pass
         return
     payload = {
-        "username": check.WEBHOOK_USERNAME,
-        "avatar_url": check.WEBHOOK_AVATAR_URL,
         "allowed_mentions": {"parse": []},
         "content": f"📱 공기계 리모컨 새 주소가 열렸어요!\n{link}",
     }
@@ -476,8 +474,6 @@ def notify_update(applied: list[str], remote_version: int) -> bool:
     if not webhook:
         return False
     payload = {
-        "username": check.WEBHOOK_USERNAME,
-        "avatar_url": check.WEBHOOK_AVATAR_URL,
         "allowed_mentions": {"parse": []},
         "content": f"🔄 공기계 리모컨 v{remote_version} 자동 업데이트 적용 중... ({', '.join(applied)})",
     }
@@ -647,6 +643,7 @@ _blog_wake = threading.Event()
 
 # 블로그 전용 디스코드 웹훅 (비어 있거나 없으면 rsi_webhook.txt 로 폴백)
 BLOG_WEBHOOK_USERNAME = "네이버 블로그"
+BLOG_WEBHOOK_AVATAR_URL = "https://8pmk8y69yy-design.github.io/Pocheon-car/assets/avatar-naver-blog.png"
 _DISCORD_WEBHOOK_PATH_RE = re.compile(r"/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_\-]+/?")
 
 
@@ -895,20 +892,14 @@ def blog_check_once(fetcher=None, sender=None) -> dict:
     if alerts:
         webhook, dedicated = get_blog_webhook_target()
         if webhook:
-            if dedicated:
-                # 블로그 전용 방(blog_webhook.txt)에는 주식 알림(🇺🇸)과 구분되는 이름으로 보낸다
-                payload = {
-                    "username": BLOG_WEBHOOK_USERNAME,
-                    "allowed_mentions": {"parse": []},
-                    "content": build_blog_alert_message(alerts)[:1900],
-                }
-            else:
-                payload = {
-                    "username": check.WEBHOOK_USERNAME,
-                    "avatar_url": check.WEBHOOK_AVATAR_URL,
-                    "allowed_mentions": {"parse": []},
-                    "content": build_blog_alert_message(alerts)[:1900],
-                }
+            # 블로그 전용 방(blog_webhook.txt)이든, 주식 웹훅(rsi_webhook.txt) 폴백이든
+            # 주식 알림과 구분되는 '네이버 블로그' 이름·아이콘으로 보낸다.
+            payload = {
+                "username": BLOG_WEBHOOK_USERNAME,
+                "avatar_url": BLOG_WEBHOOK_AVATAR_URL,
+                "allowed_mentions": {"parse": []},
+                "content": build_blog_alert_message(alerts)[:1900],
+            }
             (sender or check.post_discord)(webhook, payload)
             sent = len(alerts)
         else:

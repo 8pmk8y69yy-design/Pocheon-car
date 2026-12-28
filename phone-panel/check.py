@@ -65,6 +65,8 @@ ROOT = Path(__file__).resolve().parent
 DEFAULT_STATE = ROOT / "state" / "rsi_state.json"
 CONFIG_FILE = ROOT / "rsi_config.json"
 DISCORD_HOSTS = {"discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com"}
+# v12부터 주식 알림에는 username/avatar_url 을 넣지 않는다 (디스코드 웹훅 자체에 설정된 이름·프로필 사진 사용).
+# 예전 코드 호환용으로 값만 남겨 둔다.
 WEBHOOK_USERNAME = "🇺🇸"
 WEBHOOK_AVATAR_URL = "https://8pmk8y69yy-design.github.io/Pocheon-car/assets/avatar-us.png"
 
@@ -788,8 +790,6 @@ def build_alert_payload(hits, today_kst, threshold=None):
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     return {
-        "username": WEBHOOK_USERNAME,
-        "avatar_url": WEBHOOK_AVATAR_URL,
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
     }
@@ -815,8 +815,6 @@ def build_dd_alert_payload(hits, today_kst, dd_start=10.0, dd_step=5.0):
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     return {
-        "username": WEBHOOK_USERNAME,
-        "avatar_url": WEBHOOK_AVATAR_URL,
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
     }
@@ -850,8 +848,6 @@ def build_rsi_touch_payload(hits, today_kst=None, trigger=30.0, recover=35.0):
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     return {
-        "username": WEBHOOK_USERNAME,
-        "avatar_url": WEBHOOK_AVATAR_URL,
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
     }
@@ -888,8 +884,6 @@ def build_rsi_high_payload(hits, today_kst=None, trigger=RSI_HIGH_TRIGGER, recov
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     return {
-        "username": WEBHOOK_USERNAME,
-        "avatar_url": WEBHOOK_AVATAR_URL,
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
     }
@@ -923,8 +917,6 @@ def build_drop3_payload(hits, today_kst=None, trigger=DROP3_TRIGGER):
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     return {
-        "username": WEBHOOK_USERNAME,
-        "avatar_url": WEBHOOK_AVATAR_URL,
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
     }
@@ -965,8 +957,6 @@ def build_test_payload(snapshots, now_kst, threshold=None):
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     return {
-        "username": WEBHOOK_USERNAME,
-        "avatar_url": WEBHOOK_AVATAR_URL,
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
     }
