@@ -26,6 +26,7 @@ BOT_SCRIPT = BASE_DIR / "music_bot.py"
 RSI_SCRIPT = BASE_DIR / "rsi_loop.py"
 TOKEN_FILE = BASE_DIR / "token.txt"
 WEBHOOK_FILE = BASE_DIR / "rsi_webhook.txt"
+BLOG_WEBHOOK_FILE = BASE_DIR / "blog_webhook.txt"
 PIN_FILE = BASE_DIR / "pin.txt"
 LOG_FILE = BASE_DIR / "bot.log"
 RSI_LOG_FILE = BASE_DIR / "rsi.log"
@@ -52,7 +53,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 10
+DEFAULT_LOCAL_VERSION = 11
 _update_lock = threading.Lock()
 
 # ---- 매일 KST 05:00 선심봇 자동 OFF
@@ -405,7 +406,7 @@ def get_pin() -> str:
 # ---------------------------------------------------------------- GitHub 자동 업데이트
 
 def get_local_version() -> int:
-    """로컬에 적용된 리모컨 버전 (local_version.txt, 없으면 기본값 9)."""
+    """로컬에 적용된 리모컨 버전 (local_version.txt, 없으면 기본값 11)."""
     try:
         if LOCAL_VERSION_FILE.exists():
             return int(LOCAL_VERSION_FILE.read_text(encoding="utf-8", errors="replace").strip())
@@ -541,7 +542,7 @@ def check_for_update(base_url: str | None = None, restart: bool = True) -> dict:
         try:
             for src in downloaded:
                 dst = BASE_DIR / src.name
-                if dst.name in ("token.txt", "rsi_webhook.txt", "pin.txt"):
+                if dst.name in ("token.txt", "rsi_webhook.txt", "blog_webhook.txt", "pin.txt"):
                     continue
                 staged = dst.with_name(dst.name + ".new")
                 staged.write_bytes(src.read_bytes())
@@ -643,6 +644,60 @@ BLOG_HEADERS = {
     "Accept": "application/json, text/plain, */*",
 }
 _blog_wake = threading.Event()
+
+# 블로그 전용 디스코드 웹훅 (비어 있거나 없으면 rsi_webhook.txt 로 폴백)
+BLOG_WEBHOOK_USERNAME = "네이버 블로그"
+_DISCORD_WEBHOOK_PATH_RE = re.compile(r"/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_\-]+/?")
+
+
+def is_valid_webhook_url(url: str) -> bool:
+    """디스코드 웹훅 주소 형식(https://discord.com/api/webhooks/{id}/{token})인지 검사."""
+    u = (url or "").strip()
+    if not u or len(u) > 512:
+        return False
+    try:
+        p = urlparse(u)
+    except ValueError:
+        return False
+    if p.scheme != "https":
+        return False
+    host = (p.hostname or "").lower()
+    if host not in ("discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"):
+        return False
+    return _DISCORD_WEBHOOK_PATH_RE.fullmatch(p.path or "") is not None
+
+
+def get_blog_webhook() -> str:
+    """blog_webhook.txt 에 저장된 유효한 디스코드 웹훅 URL (없거나 형식이 틀리면 빈 문자열)."""
+    try:
+        if BLOG_WEBHOOK_FILE.exists():
+            val = BLOG_WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
+            if is_valid_webhook_url(val):
+                return val
+    except OSError:
+        pass
+    return ""
+
+
+def has_blog_webhook() -> bool:
+    return bool(get_blog_webhook())
+
+
+def get_blog_webhook_target() -> tuple[str, bool]:
+    """블로그 알림을 보낼 (웹훅 URL, 블로그 전용 여부).
+
+    blog_webhook.txt 에 유효한 URL 이 있으면 그 주소로만 보내고(전용),
+    없거나 비어 있으면 기존 rsi_webhook.txt 로 폴백한다.
+    """
+    bw = get_blog_webhook()
+    if bw:
+        return bw, True
+    try:
+        if WEBHOOK_FILE.exists():
+            return WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip(), False
+    except OSError:
+        pass
+    return "", False
 
 
 def blog_is_on() -> bool:
@@ -838,19 +893,22 @@ def blog_check_once(fetcher=None, sender=None) -> dict:
     new_state, alerts = diff_blog_posts(old_state, posts)
     sent = 0
     if alerts:
-        webhook = ""
-        try:
-            if WEBHOOK_FILE.exists():
-                webhook = WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
-        except OSError:
-            webhook = ""
+        webhook, dedicated = get_blog_webhook_target()
         if webhook:
-            payload = {
-                "username": check.WEBHOOK_USERNAME,
-                "avatar_url": check.WEBHOOK_AVATAR_URL,
-                "allowed_mentions": {"parse": []},
-                "content": build_blog_alert_message(alerts)[:1900],
-            }
+            if dedicated:
+                # 블로그 전용 방(blog_webhook.txt)에는 주식 알림(🇺🇸)과 구분되는 이름으로 보낸다
+                payload = {
+                    "username": BLOG_WEBHOOK_USERNAME,
+                    "allowed_mentions": {"parse": []},
+                    "content": build_blog_alert_message(alerts)[:1900],
+                }
+            else:
+                payload = {
+                    "username": check.WEBHOOK_USERNAME,
+                    "avatar_url": check.WEBHOOK_AVATAR_URL,
+                    "allowed_mentions": {"parse": []},
+                    "content": build_blog_alert_message(alerts)[:1900],
+                }
             (sender or check.post_discord)(webhook, payload)
             sent = len(alerts)
         else:
@@ -948,6 +1006,15 @@ HTML_PAGE = """<!doctype html>
   .cfbtns{display:flex;justify-content:flex-end;margin-top:6px}
   details.cfset .cfbody{margin-top:6px}
   details.cfset .hint{font-size:10.5px;color:#9ca3af;line-height:1.5;margin:2px 0 4px}
+  .blogwh{margin-top:8px}
+  .blogwh-label{font-size:10px;color:#9ca3af;line-height:1.3;margin-bottom:3px}
+  .blogwh-label .muted{color:#6b7280;font-size:9.5px}
+  .blogwh-dot{font-weight:800;color:#6b7280}
+  .blogwh-dot.on{color:#4ade80}
+  .blogwh-row{display:flex;align-items:center;gap:6px}
+  .blogwh-row input{flex:1;width:auto;min-width:0;margin:0;padding:8px;font-size:11px}
+  .blogwh-row input.saved{border-color:#22c55e}
+  .blogwh-row .pill{padding:8px 9px}
 </style>
 </head>
 <body>
@@ -1002,6 +1069,13 @@ HTML_PAGE = """<!doctype html>
       <input id="whInput" type="password" placeholder="디스코드 웹훅 주소 (고점대비 알림용 1회)">
       <button class="btn-sub" onclick="saveSecret('webhook')">웹훅 저장</button>
     </div>
+    <div class="blogwh" id="blogWhBox">
+      <div class="blogwh-label"><span id="blogWhDot" class="blogwh-dot">○</span> 블로그 전용 웹훅 <span class="muted">(비워두면 기존 방)</span></div>
+      <div class="blogwh-row">
+        <input id="blogWhInput" type="password" placeholder="디스코드 웹훅 주소 붙여넣기" autocomplete="off" aria-label="블로그 전용 디스코드 웹훅 주소">
+        <button class="pill" onclick="saveBlogWebhook()">블로그 웹훅 저장</button>
+      </div>
+    </div>
   </div>
 
   <details class="cfset" id="cfSet">
@@ -1032,6 +1106,7 @@ HTML_PAGE = """<!doctype html>
 let st = {bot:false, rsi:false, cf:false, blog:true};
 let cfg = {threshold:34, symbols:["QQQ","VOO","DIA","SOXX","EWY"], dd_start:10, dd_step:5};
 let hasCfToken = false;
+let blogWhSaved = false;
 
 function setMini(key, on) {
   const el = document.getElementById(key+'Mini');
@@ -1120,6 +1195,15 @@ async function refresh() {
     setMini('blog', st.blog);
     document.getElementById('tokenBox').style.display = d.has_token ? 'none' : 'block';
     document.getElementById('whBox').style.display = d.has_webhook ? 'none' : 'block';
+    blogWhSaved = !!d.blog_webhook_saved;
+    const bwEl = document.getElementById('blogWhInput');
+    if (document.activeElement !== bwEl) {
+      bwEl.placeholder = blogWhSaved ? '저장됨 (변경 시 새 주소 입력)' : '디스코드 웹훅 주소 붙여넣기';
+    }
+    bwEl.classList.toggle('saved', blogWhSaved);
+    const bwDot = document.getElementById('blogWhDot');
+    bwDot.textContent = blogWhSaved ? '●' : '○';
+    bwDot.className = 'blogwh-dot' + (blogWhSaved ? ' on' : '');
     if (d.rsi_config) cfg = d.rsi_config;
     const thEl = document.getElementById('thInput');
     if (document.activeElement !== thEl) thEl.value = String(Number(cfg.threshold));
@@ -1180,6 +1264,15 @@ async function saveSecret(kind) {
   if (!val) return;
   await fetch('/' + kind, {method:'POST', body: new URLSearchParams({val: val})});
   document.getElementById(id).value = '';
+  await refresh();
+}
+async function saveBlogWebhook() {
+  const el = document.getElementById('blogWhInput');
+  const v = el.value.trim();
+  if (!v && !blogWhSaved) { msg('블로그 전용 웹훅 주소를 입력해 주세요.'); return; }
+  const d = await postForm('/blog_webhook', {val: v});
+  if (d.ok) el.value = '';
+  msg(d.message || (d.ok ? '저장 완료' : '저장 실패'));
   await refresh();
 }
 async function postForm(url, data) {
@@ -1315,6 +1408,7 @@ class Handler(BaseHTTPRequestHandler):
                 "cf_running": cf_running,
                 "blog_on": blog_is_on(),
                 "blog_watch_seconds": BLOG_WATCH_SECONDS,
+                "blog_webhook_saved": has_blog_webhook(),
                 "has_token": has_token,
                 "has_webhook": has_wh,
                 "has_cf_token": bool(cf_token),
@@ -1381,6 +1475,32 @@ class Handler(BaseHTTPRequestHandler):
             target = TOKEN_FILE if path == "/token" else WEBHOOK_FILE
             target.write_text(val + "\n", encoding="utf-8")
             self._send_json({"ok": True, "message": "저장 완료!"})
+            return
+
+        # ---------------------------------------------------------- 블로그 전용 웹훅
+        if path == "/blog_webhook":
+            parsed = parse_qs(body)
+            val = (parsed.get("val") or [""])[0].strip()
+            if not val:
+                # 빈 문자열이면 해제 → 기존 rsi_webhook.txt 로 폴백
+                try:
+                    BLOG_WEBHOOK_FILE.unlink(missing_ok=True)
+                except OSError as exc:
+                    self._send_json({"ok": False, "message": f"삭제 오류: {exc}"}, 500)
+                    return
+                self._send_json({"ok": True, "blog_webhook_saved": False,
+                                 "message": "블로그 전용 웹훅 해제됨 · 기존 방으로 알림"})
+                return
+            if not is_valid_webhook_url(val):
+                self._send_json({"ok": False,
+                                 "message": "디스코드 웹훅 주소 형식이 아니에요. (https://discord.com/api/webhooks/...)"}, 400)
+                return
+            try:
+                BLOG_WEBHOOK_FILE.write_text(val + "\n", encoding="utf-8")
+            except OSError as exc:
+                self._send_json({"ok": False, "message": f"저장 오류: {exc}"}, 500)
+                return
+            self._send_json({"ok": True, "blog_webhook_saved": True, "message": "블로그 전용 웹훅 저장됨!"})
             return
 
         # ---------------------------------------------------------- RSI 기준선
