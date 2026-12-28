@@ -470,6 +470,21 @@
   ],
   "pendingItems": [
     {
+      "id": "lg_1798441970360",
+      "date": "2026-12-28",
+      "car": "Dx-400-7",
+      "work": "발판 + 거래처(태형물산)",
+      "glass": 150000,
+      "tint": 0,
+      "trip": 0,
+      "total": 150000,
+      "pay": "계좌이체",
+      "payTags": [
+        "계좌이체"
+      ],
+      "createdAt": "2026-12-28T07:12:51.159567Z"
+    },
+    {
       "id": "lg_1798421321350",
       "date": "2026-12-28",
       "car": "아반떼 cn7",
@@ -486,6 +501,30 @@
     }
   ],
   "receivables": [
+    {
+      "id": "lg_1798441970360",
+      "kind": "입금대기",
+      "pays": [
+        "계좌이체"
+      ],
+      "date": "2026-12-28",
+      "car": "Dx-400-7",
+      "carNo": "",
+      "ownerTel": "",
+      "workshop": "태형물산",
+      "wsNoSelf": true,
+      "work": "발판 + 거래처(태형물산)",
+      "company": "",
+      "claimNo": "",
+      "name": "",
+      "tel": "",
+      "glass": 150000,
+      "selfPay": 0,
+      "tint": 0,
+      "trip": 0,
+      "vat": false,
+      "amount": 150000
+    },
     {
       "id": "lg_1798421321350",
       "kind": "입금대기",
@@ -945,7 +984,7 @@
       "paidAt": 1798345861304
     }
   ],
-  "receivablesUpdatedAt": 1798422804620,
+  "receivablesUpdatedAt": 1798442621677,
   "deletedPendingIds": [
     "lg_1797664219180",
     "lg_1797664202788"
