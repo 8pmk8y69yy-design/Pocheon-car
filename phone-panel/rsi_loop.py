@@ -102,6 +102,7 @@ def update_dd_steps(steps: dict, by_sym: dict, dd_start: float, dd_step: float):
         if level > last:
             hits.append({
                 "symbol": sym,
+                "name": row.get("name") or sym,
                 "price": row["price"],
                 "peak": row["peak"],
                 "dd_raw": dd_raw,
@@ -178,6 +179,7 @@ def update_rsi_hits(hit_state: dict, by_sym: dict,
                     diff = diffs.get(tf_code)
                     hits.append({
                         "symbol": sym,
+                        "name": row.get("name") or sym,
                         "tf_code": tf_code,
                         "tf": TF_LABELS.get(tf_code, tf_code),
                         "rsi": round(rsi, 2),
@@ -227,6 +229,7 @@ def update_rsi_high_hits(high_state: dict, by_sym: dict,
                     diff = diffs.get(tf_code)
                     hits.append({
                         "symbol": sym,
+                        "name": row.get("name") or sym,
                         "tf_code": tf_code,
                         "tf": TF_LABELS.get(tf_code, tf_code),
                         "rsi": round(rsi, 2),

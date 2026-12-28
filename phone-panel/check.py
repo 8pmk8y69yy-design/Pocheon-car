@@ -672,12 +672,14 @@ def collect_snapshot(symbols=None):
     한 종목이 실패하면 그 종목만 건너뛰고 나머지는 계속 계산한다.
     전부 실패하면 ValueError.
     """
+    cfg = load_config()
     if not symbols:
-        symbols = load_config()["symbols"]
+        symbols = cfg["symbols"]
+    name_map = cfg.get("names") if isinstance(cfg.get("names"), dict) else {}
     snapshots = []
     ok_symbols = 0
     for sym in symbols:
-        label = LABELS.get(sym, sym)
+        label = name_map.get(sym) or LABELS.get(sym, sym)
         try:
             chart60 = fetch_chart(sym, "60m", "3mo")
             daily = fetch_chart(sym, "1d", "1y")
@@ -768,6 +770,38 @@ def collect_snapshot(symbols=None):
 
 # ---------------------------------------------------------------- 디스코드 메시지
 
+
+def _is_kr_symbol(sym):
+    """한국 주식 티커(.KS 코스피 · .KQ 코스닥)면 True."""
+    return str(sym or "").strip().upper().endswith((".KS", ".KQ"))
+
+
+def fmt_price(sym, price):
+    """가격 표기: 한국 주식(.KS/.KQ)은 원화 '3,885원', 그 외(미국)는 '$210.50'."""
+    if price is None or isinstance(price, bool) or not isinstance(price, (int, float)):
+        return ""
+    try:
+        p = float(price)
+    except (TypeError, ValueError):
+        return ""
+    if not math.isfinite(p):
+        return ""
+    if _is_kr_symbol(sym):
+        return f"{int(round(p)):,}원"
+    return f"${p:,.2f}"
+
+
+def display_name(row):
+    """알림에 찍을 종목명: 한글 종목명(label·name)이 있으면 그대로, 없으면 티커(symbol)."""
+    if isinstance(row, dict):
+        for key in ("label", "name"):
+            v = row.get(key)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+        return str(row.get("symbol") or "")
+    return str(row or "")
+
+
 def _short_tf(tf_label):
     return (tf_label.replace("분봉", "분")
                     .replace("일봉", "일")
@@ -780,7 +814,8 @@ def build_alert_payload(hits, today_kst, threshold=None):
     lines = []
     for h in hits:
         lines.append(
-            f"• **{h['label']}** · {h['tf']} — RSI **{h['rsi']:.2f}** · ${h['price']:,.2f}"
+            f"• **{display_name(h)}** · {h['tf']} — RSI **{h['rsi']:.2f}** · "
+            f"{fmt_price(h.get('symbol'), h['price'])}"
         )
     embed = {
         "title": f"📉 RSI {t:g} 이하 감지 · {today_kst} (KST)",
@@ -803,9 +838,11 @@ def build_dd_alert_payload(hits, today_kst, dd_start=10.0, dd_step=5.0):
     """
     lines = []
     for h in hits:
+        sym = h.get("symbol")
         lines.append(
-            f"📉 [{h['symbol']}] 고점 대비 -{h['level']:g}% 구간 도달 "
-            f"(현재 {h['dd_raw']:.1f}% · ${h['price']:,.2f} / 52주 최고 ${h['peak']:,.2f})"
+            f"📉 [{display_name(h)}] 고점 대비 -{h['level']:g}% 구간 도달 "
+            f"(현재 {h['dd_raw']:.1f}% · {fmt_price(sym, h['price'])} / "
+            f"52주 최고 {fmt_price(sym, h['peak'])})"
         )
     embed = {
         "title": f"📉 고점 대비 하락 알림 · {today_kst} (KST)",
@@ -835,8 +872,8 @@ def build_rsi_touch_payload(hits, today_kst=None, trigger=30.0, recover=35.0):
             d = int(diff)
             tail = f" (파란선 {d:+d}%)" if d else " (파란선 0%)"
         lines.append(
-            f"• **{h['symbol']}** ({h['tf']}) RSI **{h['rsi']:g}**"
-            f" · 현재가 ${h['price']:,.2f}{tail}"
+            f"• **{display_name(h)}** ({h['tf']}) RSI **{h['rsi']:g}**"
+            f" · 현재가 {fmt_price(h.get('symbol'), h['price'])}{tail}"
         )
     embed = {
         "title": f"📉 RSI {trigger:g} 이하 터치 알림",
@@ -870,9 +907,9 @@ def build_rsi_high_payload(hits, today_kst=None, trigger=RSI_HIGH_TRIGGER, recov
         price = h.get("price")
         price_txt = ""
         if isinstance(price, (int, float)) and not isinstance(price, bool):
-            price_txt = f" · 현재가 ${price:,.2f}"
+            price_txt = f" · 현재가 {fmt_price(h.get('symbol'), price)}"
         lines.append(
-            f"• **{h['symbol']}** ({h['tf']}) RSI **{h['rsi']:g}**{price_txt}{tail}"
+            f"• **{display_name(h)}** ({h['tf']}) RSI **{h['rsi']:g}**{price_txt}{tail}"
         )
     embed = {
         "title": f"📈 RSI {trigger:g} 이상 과매수(익절) 알림",
@@ -903,12 +940,12 @@ def build_drop3_payload(hits, today_kst=None, trigger=DROP3_TRIGGER):
         price = h.get("price")
         price_txt = ""
         if isinstance(price, (int, float)) and not isinstance(price, bool):
-            price_txt = f" · 현재가 ${price:,.2f}"
+            price_txt = f" · 현재가 {fmt_price(sym, price)}"
         dd = h.get("dd_pct")
         dd_txt = ""
         if isinstance(dd, (int, float)) and not isinstance(dd, bool):
             dd_txt = f" (고점대비 {dd:+g}%)"
-        lines.append(f"• **{sym}** **{chg:.1f}%**{price_txt}{dd_txt}")
+        lines.append(f"• **{display_name(h)}** **{chg:.1f}%**{price_txt}{dd_txt}")
     embed = {
         "title": "🔻 당일 -3% 이상 하락 알림",
         "description": "\n".join(lines),
@@ -938,7 +975,7 @@ def build_test_payload(snapshots, now_kst, threshold=None):
             mark = "**" if r["rsi"] <= t else ""
             parts.append(f"{_short_tf(r['tf'])} {mark}{r['rsi']:.2f}{mark}")
         fields.append({
-            "name": f"{rows[0]['label']} · ${rows[0]['price']:,.2f}",
+            "name": f"{display_name(rows[0])} · {fmt_price(rows[0].get('symbol'), rows[0]['price'])}",
             "value": " · ".join(parts),
             "inline": False,
         })
@@ -1028,7 +1065,7 @@ def print_snapshot(snapshots, now_kst, threshold=None):
         r0 = rows[0]
         chg = f"{r0['chg_pct']:+.2f}%" if r0.get("chg_pct") is not None else "-"
         dd = f"{r0['dd_raw']:.2f}%" if r0.get("dd_raw") is not None else "-"
-        print(f"  {sym:<8} ${r0['price']:>9,.2f}  chg={chg}  dd(vs peak)={dd}  "
+        print(f"  {sym:<8} {fmt_price(sym, r0['price']):>11}  chg={chg}  dd(vs peak)={dd}  "
               f"dd_int={r0.get('dd_pct')}  {vals}{flag}")
 
 
@@ -1060,14 +1097,15 @@ def write_step_summary(snapshots, new_hits, now_kst, threshold=None):
                 v = f"{r['rsi']:.2f}"
                 return f"**{v}** 🔴" if r["rsi"] <= t else v
             lines.append(
-                f"| {rows['60m']['label']} | ${rows['60m']['price']:,.2f} | {cell('60m')} | "
+                f"| {display_name(rows['60m'])} | {fmt_price(sym, rows['60m']['price'])} | {cell('60m')} | "
                 f"{cell('120m')} | {cell('240m')} | {cell('1d')} | {cell('1wk')} | {cell('1mo')} |"
             )
         if new_hits:
             lines.append("")
             lines.append("**이번 실행에서 새로 감지된 항목**")
             for h in new_hits:
-                lines.append(f"- {h['label']} · {h['tf']} — RSI {h['rsi']:.2f} · ${h['price']:,.2f}")
+                lines.append(f"- {display_name(h)} · {h['tf']} — RSI {h['rsi']:.2f} · "
+                             f"{fmt_price(h.get('symbol'), h['price'])}")
         else:
             lines.append("")
             lines.append("새로 감지된 항목 없음 — 디스코드 알림 없음")
