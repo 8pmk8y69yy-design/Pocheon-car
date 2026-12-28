@@ -791,15 +791,103 @@ def fmt_price(sym, price):
     return f"${p:,.2f}"
 
 
+_KR_NAME_CACHE = {}   # '018880.KS' → '한온시스템' (찾은 한글명만 영구 캐시)
+_KR_NAME_MISS_AT = {}  # 한글명을 못 찾은 시각 (10분 뒤에 다시 시도)
+KR_NAME_RETRY_SECONDS = 600
+
+
+def resolve_kr_name(sym):
+    """한국 종목(.KS/.KQ) 티커 → 한글 종목명 (예: '018880.KS' → '한온시스템').
+
+    names 맵에 없는 한국 종목을 위해 네이버 금융 자동완성(코드 검색)에서 한글명을 찾고,
+    없으면 야후 메타데이터(shortName / longName) 중 한글이 있는 이름을 쓴다.
+    못 찾으면 빈 문자열. 한국 종목이 아니어도 빈 문자열.
+    """
+    s = str(sym or "").strip().upper()
+    if not _is_kr_symbol(s):
+        return ""
+    if s in _KR_NAME_CACHE:
+        return _KR_NAME_CACHE[s]
+    now = time.time()
+    if now - _KR_NAME_MISS_AT.get(s, 0) < KR_NAME_RETRY_SECONDS:
+        return ""
+    code = s.split(".", 1)[0]
+    name = ""
+    try:
+        cands = _naver_search(code)
+        for c in cands:  # 코드가 정확히 같은 후보의 한글명 우선
+            if str(c.get("code") or "").upper() != code:
+                continue
+            c_name = str(c.get("name") or "").strip()
+            if c_name and has_hangul(c_name):
+                name = c_name
+                break
+        if not name:  # 차선: 후보 중 한글이 든 이름
+            for c in cands:
+                c_name = str(c.get("name") or "").strip()
+                if c_name and has_hangul(c_name):
+                    name = c_name
+                    break
+    except Exception:  # noqa: BLE001 - 이름 조회 실패가 알림을 막지 않게
+        pass
+    if not name:
+        try:
+            meta = fetch_chart(s, "1d", "5d", retries=0).get("meta") or {}
+            for key in ("shortName", "longName"):
+                v = str(meta.get(key) or "").strip()
+                if v and has_hangul(v):
+                    name = v
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+    name = name[:24]
+    if name:
+        _KR_NAME_CACHE[s] = name
+    else:
+        _KR_NAME_MISS_AT[s] = now
+    return name
+
+
 def display_name(row):
-    """알림에 찍을 종목명: 한글 종목명(label·name)이 있으면 그대로, 없으면 티커(symbol)."""
+    """알림에 찍을 종목명: 한글 종목명(label·name)이 있으면 그대로, 없으면 한글명 조회 → 티커(symbol).
+
+    한국 종목(.KS/.KQ)인데 label·name 이 비어 있거나 티커 그대로면 resolve_kr_name 으로
+    한글명(예: 018880.KS → 한온시스템)을 찾아 쓴다. 못 찾으면 기존처럼 티커(symbol).
+    """
     if isinstance(row, dict):
+        symbol = str(row.get("symbol") or "").strip()
         for key in ("label", "name"):
             v = row.get(key)
             if isinstance(v, str) and v.strip():
-                return v.strip()
-        return str(row.get("symbol") or "")
-    return str(row or "")
+                text = v.strip()
+                if text.upper() == symbol.upper() or not has_hangul(text):
+                    kr = resolve_kr_name(symbol)
+                    if kr:
+                        return kr
+                return text
+        kr = resolve_kr_name(symbol)
+        if kr:
+            return kr
+        return symbol
+    text = str(row or "").strip()
+    kr = resolve_kr_name(text)
+    if kr:
+        return kr
+    return text
+
+
+def _dd_pct_value(h):
+    """고점 대비 하락률 % (정밀값 dd_raw 우선, 없으면 반올림 정수 dd_pct). 없으면 None."""
+    for key in ("dd_raw", "dd_pct"):
+        v = h.get(key)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v)):
+            return float(v)
+    return None
+
+
+def _simple_footer():
+    """모든 주식 알림 공통 짧은 footer."""
+    return {"text": "1분마다 확인"}
 
 
 def _short_tf(tf_label):
@@ -809,48 +897,84 @@ def _short_tf(tf_label):
                     .replace("월봉", "월"))
 
 
-def build_alert_payload(hits, today_kst, threshold=None):
+def build_alert_payload(hits, today_kst=None, threshold=None):
+    """RSI 기준선 이하 감지 알림 메시지 (초심플 · 날짜 없음).
+
+    1종목)  📉 한온시스템 RSI 34 이하
+            일봉 RSI 25.50 · 현재 3,885원
+    여러 종목)  📉 RSI 34 이하 알림
+                • **한온시스템** 일봉 RSI 25.50 · 현재 3,885원
+    """
     t = THRESHOLD if threshold is None else float(threshold)
-    lines = []
-    for h in hits:
-        lines.append(
-            f"• **{display_name(h)}** · {h['tf']} — RSI **{h['rsi']:.2f}** · "
-            f"{fmt_price(h.get('symbol'), h['price'])}"
-        )
-    embed = {
-        "title": f"📉 RSI {t:g} 이하 감지 · {today_kst} (KST)",
-        "description": "\n".join(lines) + "\n\n오늘(한국 날짜) 같은 종목·봉은 다시 알리지 않습니다.",
-        "color": 0xE74C3C,
-        "footer": {"text": f"RSI(14) ≤ {t:g} · 1분마다 확인"},
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
+
+    def _desc(h):
+        cur = fmt_price(h.get("symbol"), h.get("price"))
+        return f"{h['tf']} RSI {h['rsi']:.2f}" + (f" · 현재 {cur}" if cur else "")
+
+    if len(hits) == 1:
+        embed = {
+            "title": f"📉 {display_name(hits[0])} RSI {t:g} 이하",
+            "description": _desc(hits[0]),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    else:
+        lines = [f"• **{display_name(h)}** {_desc(h)}" for h in hits]
+        embed = {
+            "title": f"📉 RSI {t:g} 이하 알림",
+            "description": "\n".join(lines),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
     return {
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
     }
 
 
-def build_dd_alert_payload(hits, today_kst, dd_start=10.0, dd_step=5.0):
-    """고점(52주 최고) 대비 하락률 계단식 알림 메시지.
+def build_dd_alert_payload(hits, today_kst=None, dd_start=10.0, dd_step=5.0):
+    """고점(52주 최고) 대비 하락률 계단식 알림 메시지 (초심플 2줄 · 날짜·긴 안내 없음).
 
     hits 각 항목: symbol, price, peak, dd_raw(음수 %), level(예: 10/15/20)
-    예) 📉 [SOXX] 고점 대비 -15% 구간 도달 (현재 -15.2% · $198.40 / 52주 최고 $234.00)
+    1종목)  📉 한온시스템 하락알림
+            고점대비 -45.8% · 현재 11,770원 / 최고 21,725원
+    여러 종목)  📉 고점대비 하락알림
+                • **한온시스템** · -45.8% · 현재 11,770원 / 최고 21,725원
     """
-    lines = []
-    for h in hits:
+    def _dd_txt(h):
+        dd = _dd_pct_value(h)
+        return f"{dd:.1f}%" if dd is not None else "-"
+
+    if len(hits) == 1:
+        h = hits[0]
         sym = h.get("symbol")
-        lines.append(
-            f"📉 [{display_name(h)}] 고점 대비 -{h['level']:g}% 구간 도달 "
-            f"(현재 {h['dd_raw']:.1f}% · {fmt_price(sym, h['price'])} / "
-            f"52주 최고 {fmt_price(sym, h['peak'])})"
-        )
-    embed = {
-        "title": f"📉 고점 대비 하락 알림 · {today_kst} (KST)",
-        "description": "\n".join(lines) + "\n\n같은 단계는 다시 알리지 않고, 다음 단계로 더 하락하면 알려드려요.",
-        "color": 0xE74C3C,
-        "footer": {"text": f"고점 대비 -{dd_start:g}%부터 {dd_step:g}%마다 · 1분마다 확인"},
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
+        embed = {
+            "title": f"📉 {display_name(h)} 하락알림",
+            "description": (
+                f"고점대비 {_dd_txt(h)} · 현재 {fmt_price(sym, h.get('price'))} / "
+                f"최고 {fmt_price(sym, h.get('peak'))}"
+            ),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    else:
+        lines = []
+        for h in hits:
+            sym = h.get("symbol")
+            lines.append(
+                f"• **{display_name(h)}** · {_dd_txt(h)} · 현재 {fmt_price(sym, h.get('price'))} / "
+                f"최고 {fmt_price(sym, h.get('peak'))}"
+            )
+        embed = {
+            "title": "📉 고점대비 하락알림",
+            "description": "\n".join(lines),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
     return {
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
@@ -858,32 +982,35 @@ def build_dd_alert_payload(hits, today_kst, dd_start=10.0, dd_step=5.0):
 
 
 def build_rsi_touch_payload(hits, today_kst=None, trigger=30.0, recover=35.0):
-    """RSI 30 이하 터치 알림 메시지.
+    """RSI 30 이하 터치 알림 메시지 (초심플 · 날짜 없음).
 
-    hits 각 항목: symbol, tf(라벨 예: 60분봉), tf_code, rsi, price, rsi_diff(파란선 대비 %, 없으면 생략)
-    예) 📉 RSI 30 이하 터치 알림
-        • **SOXX** (60분봉) RSI **28.5** · 현재가 $210.50 (파란선 -33%)
+    hits 각 항목: symbol, tf(라벨 예: 60분봉), tf_code, rsi, price
+    1종목)  📉 한온시스템 RSI 30 이하
+            60분봉 RSI 29.5 · 현재 3,885원
+    여러 종목)  📉 RSI 30 이하 알림
+                • **한온시스템** 60분봉 RSI 29.5 · 현재 3,885원
     """
-    lines = []
-    for h in hits:
-        diff = h.get("rsi_diff")
-        tail = ""
-        if isinstance(diff, (int, float)) and not isinstance(diff, bool):
-            d = int(diff)
-            tail = f" (파란선 {d:+d}%)" if d else " (파란선 0%)"
-        lines.append(
-            f"• **{display_name(h)}** ({h['tf']}) RSI **{h['rsi']:g}**"
-            f" · 현재가 {fmt_price(h.get('symbol'), h['price'])}{tail}"
-        )
-    embed = {
-        "title": f"📉 RSI {trigger:g} 이하 터치 알림",
-        "description": "\n".join(lines),
-        "color": 0xE74C3C,
-        "footer": {
-            "text": f"RSI(14) ≤ {trigger:g} 첫 터치 1회 알림 · {recover:g} 이상 회복하면 다시 알림 · 1분마다 확인"
-        },
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
+    def _desc(h):
+        cur = fmt_price(h.get("symbol"), h.get("price"))
+        return f"{h['tf']} RSI {h['rsi']:.1f}" + (f" · 현재 {cur}" if cur else "")
+
+    if len(hits) == 1:
+        embed = {
+            "title": f"📉 {display_name(hits[0])} RSI {trigger:g} 이하",
+            "description": _desc(hits[0]),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    else:
+        lines = [f"• **{display_name(h)}** {_desc(h)}" for h in hits]
+        embed = {
+            "title": f"📉 RSI {trigger:g} 이하 알림",
+            "description": "\n".join(lines),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
     return {
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
@@ -891,35 +1018,35 @@ def build_rsi_touch_payload(hits, today_kst=None, trigger=30.0, recover=35.0):
 
 
 def build_rsi_high_payload(hits, today_kst=None, trigger=RSI_HIGH_TRIGGER, recover=RSI_HIGH_RECOVER):
-    """RSI 70 이상 과매수(익절) 알림 메시지.
+    """RSI 70 이상 과매수(익절) 알림 메시지 (초심플 · 날짜 없음).
 
-    hits 각 항목: symbol, tf(라벨 예: 60분봉), tf_code, rsi, price, rsi_diff(파란선 대비 %, 없으면 생략)
-    예) 📈 RSI 70 이상 과매수(익절) 알림
-        • **SOXX** (60분봉) RSI **72.3** · 현재가 $240.10 (파란선 +18%)
+    hits 각 항목: symbol, tf(라벨 예: 60분봉), tf_code, rsi, price
+    1종목)  🔥 한온시스템 RSI 70 이상
+            60분봉 RSI 72.3 · 현재 3,885원
+    여러 종목)  🔥 RSI 70 이상 알림
+                • **한온시스템** 60분봉 RSI 72.3 · 현재 3,885원
     """
-    lines = []
-    for h in hits:
-        diff = h.get("rsi_diff")
-        tail = ""
-        if isinstance(diff, (int, float)) and not isinstance(diff, bool):
-            d = int(diff)
-            tail = f" (파란선 {d:+d}%)" if d else " (파란선 0%)"
-        price = h.get("price")
-        price_txt = ""
-        if isinstance(price, (int, float)) and not isinstance(price, bool):
-            price_txt = f" · 현재가 {fmt_price(h.get('symbol'), price)}"
-        lines.append(
-            f"• **{display_name(h)}** ({h['tf']}) RSI **{h['rsi']:g}**{price_txt}{tail}"
-        )
-    embed = {
-        "title": f"📈 RSI {trigger:g} 이상 과매수(익절) 알림",
-        "description": "\n".join(lines),
-        "color": 0x2ECC71,
-        "footer": {
-            "text": f"RSI(14) ≥ {trigger:g} 첫 돌파 1회 알림 · {recover:g} 이하 회복하면 다시 알림 · 1분마다 확인"
-        },
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
+    def _desc(h):
+        cur = fmt_price(h.get("symbol"), h.get("price"))
+        return f"{h['tf']} RSI {h['rsi']:.1f}" + (f" · 현재 {cur}" if cur else "")
+
+    if len(hits) == 1:
+        embed = {
+            "title": f"🔥 {display_name(hits[0])} RSI {trigger:g} 이상",
+            "description": _desc(hits[0]),
+            "color": 0x2ECC71,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    else:
+        lines = [f"• **{display_name(h)}** {_desc(h)}" for h in hits]
+        embed = {
+            "title": f"🔥 RSI {trigger:g} 이상 알림",
+            "description": "\n".join(lines),
+            "color": 0x2ECC71,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
     return {
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
@@ -927,32 +1054,48 @@ def build_rsi_high_payload(hits, today_kst=None, trigger=RSI_HIGH_TRIGGER, recov
 
 
 def build_drop3_payload(hits, today_kst=None, trigger=DROP3_TRIGGER):
-    """당일 -3% 이하 하락 알림 메시지.
+    """당일 -3% 이하 하락 알림 메시지 (초심플 · 날짜 없음).
 
     hits 각 항목: symbol, name, chg_pct(당일 등락률 %, <= -3.0), price, dd_pct(고점대비 %, 없으면 생략)
-    예) 🔻 당일 -3% 이상 하락 알림
-        • **SOXX** **-3.4%** · 현재가 $210.50 (고점대비 -37%)
+    1종목)  🔻 한온시스템 -3% 하락알림
+            당일 -4.2% · 현재 3,885원 (고점대비 -35%)
+    여러 종목)  🔻 당일 -3% 하락알림
+                • **한온시스템** -4.2% · 현재 3,885원 (고점대비 -35%)
     """
-    lines = []
-    for h in hits:
+    pct = abs(float(trigger))
+
+    def _parts(h):
         sym = h["symbol"]
         chg = float(h["chg_pct"])
-        price = h.get("price")
-        price_txt = ""
-        if isinstance(price, (int, float)) and not isinstance(price, bool):
-            price_txt = f" · 현재가 {fmt_price(sym, price)}"
+        cur = fmt_price(sym, h.get("price"))
         dd = h.get("dd_pct")
         dd_txt = ""
-        if isinstance(dd, (int, float)) and not isinstance(dd, bool):
-            dd_txt = f" (고점대비 {dd:+g}%)"
-        lines.append(f"• **{display_name(h)}** **{chg:.1f}%**{price_txt}{dd_txt}")
-    embed = {
-        "title": "🔻 당일 -3% 이상 하락 알림",
-        "description": "\n".join(lines),
-        "color": 0xE74C3C,
-        "footer": {"text": "당일 -3% 이하 하루 1회 알림 · 1분마다 확인"},
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
+        if isinstance(dd, (int, float)) and not isinstance(dd, bool) and math.isfinite(float(dd)):
+            dd_txt = f" (고점대비 {dd:.0f}%)"
+        return chg, cur, dd_txt
+
+    if len(hits) == 1:
+        h = hits[0]
+        chg, cur, dd_txt = _parts(h)
+        embed = {
+            "title": f"🔻 {display_name(h)} -{pct:g}% 하락알림",
+            "description": f"당일 {chg:.1f}% · 현재 {cur}{dd_txt}",
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    else:
+        lines = []
+        for h in hits:
+            chg, cur, dd_txt = _parts(h)
+            lines.append(f"• **{display_name(h)}** {chg:.1f}% · 현재 {cur}{dd_txt}")
+        embed = {
+            "title": f"🔻 당일 -{pct:g}% 하락알림",
+            "description": "\n".join(lines),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
     return {
         "allowed_mentions": {"parse": []},
         "embeds": [embed],
