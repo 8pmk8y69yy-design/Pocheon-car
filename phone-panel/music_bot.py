@@ -1677,7 +1677,8 @@ def build_help_embed() -> discord.Embed:
         name=f"🎮 `{p}조회 <닉네임>`",
         value=(
             "서든어택 최근 20판 전적을 조회해요. (킬·데스·킬뎃%·헤드샷%·승률·평균 딜량·평균 어시)\n"
-            f"예) `{p}조회 선심` · 별칭: `{p}전적`, `{p}전적조회`, `{p}lookup`"
+            f"예) `{p}조회 선심` · 별칭: `{p}전적`, `{p}전적조회`, `{p}lookup`\n"
+            "여러 명을 연달아 쳐도 한 명씩 차례대로 조회해요."
         ),
         inline=False,
     )
@@ -2854,19 +2855,36 @@ class MusicBot(discord.Client):
             )
             return
 
+        # 전역 asyncio.Lock: !!조회 가 동시에 여러 번 들어와도 한 명씩 차례대로 처리한다.
+        # (넥슨 개발 단계 키 초당 5회 제한 → 요청 간격은 전역 _nexon_rate_limiter 가 4회/초로 지키고,
+        #  429/5xx 는 _nexon_get_json 이 백오프로 최대 3번 재시도한다)
+        lock = getattr(self, "_lookup_lock", None)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._lookup_lock = lock
+        pending = getattr(self, "_lookup_pending", 0) + 1
+        self._lookup_pending = pending
+
         status_message = None
         try:
-            status_message = await message.channel.send(
-                f"🎮 **{shorten(nickname, 40)}** 최근 {NEXON_RECENT_MATCHES}판 전적을 불러오는 중..."
-            )
+            if pending > 1:
+                status_text = (
+                    f"⏳ **{shorten(nickname, 40)}** 앞 조회가 끝나는 대로 차례대로 불러올게요..."
+                )
+            else:
+                status_text = (
+                    f"🎮 **{shorten(nickname, 40)}** 최근 {NEXON_RECENT_MATCHES}판 전적을 불러오는 중..."
+                )
+            status_message = await message.channel.send(status_text)
         except Exception:  # noqa: BLE001
             status_message = None
 
         loop = asyncio.get_running_loop()
         try:
-            result = await loop.run_in_executor(
-                None, fetch_suddenattack_recent, nickname, api_key, NEXON_RECENT_MATCHES
-            )
+            async with lock:
+                result = await loop.run_in_executor(
+                    None, fetch_suddenattack_recent, nickname, api_key, NEXON_RECENT_MATCHES
+                )
         except NexonApiError as exc:
             logger.info("[조회] 실패 (%s): %s", nickname, exc.message)
             await self._edit_status(status_message, message.channel, content=f"⚠️ {exc.message}")
@@ -2879,6 +2897,8 @@ class MusicBot(discord.Client):
                 content="⚠️ 전적을 불러오다가 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
             )
             return
+        finally:
+            self._lookup_pending = max(0, getattr(self, "_lookup_pending", 1) - 1)
         await self._edit_status(
             status_message, message.channel, content=None, embed=build_lookup_embed(result)
         )
