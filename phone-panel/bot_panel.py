@@ -37,6 +37,7 @@ CF_LOG = BASE_DIR / "cf.log"
 CF_TOKEN_FILE = BASE_DIR / "cf_token.txt"
 CF_LAST_FILE = BASE_DIR / "cf_last_url.txt"
 CF_PID_FILE = BASE_DIR / "cf.pid"
+NEXON_KEY_FILE = BASE_DIR / "nexon_api_key.txt"
 STATE_FILE = BASE_DIR / "panel_state.json"
 BLOG_STATE_FILE = BASE_DIR / "blog_state.json"
 PORT = int(os.environ.get("SEONSIM_PORT", "8090"))
@@ -51,9 +52,9 @@ try:
 except ValueError:
     UPDATE_CHECK_SECONDS = 60
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
-UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
+UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 18
+DEFAULT_LOCAL_VERSION = 19
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -153,6 +154,14 @@ def get_lan_ip() -> str:
         return ip
     except Exception:
         return "127.0.0.1"
+
+
+def has_nexon_key() -> bool:
+    """서든어택 !!조회 용 NEXON Open API 키(nexon_api_key.txt)가 저장돼 있는지."""
+    try:
+        return NEXON_KEY_FILE.exists() and bool(NEXON_KEY_FILE.read_text(encoding="utf-8", errors="replace").strip())
+    except OSError:
+        return False
 
 
 def _load_panel_state() -> dict:
@@ -1178,6 +1187,12 @@ HTML_PAGE = """<!doctype html>
       <input id="cfTokenInput" type="password" placeholder="Cloudflare 터널 토큰 붙여넣기" autocomplete="off">
       <button class="btn-sub" onclick="saveCfToken()">토큰 저장</button>
       <div id="cfTokenState" class="muted" style="margin-top:6px">○ 미설정 (임시 주소 사용)</div>
+      <div class="nexset">
+        <div class="hint" style="margin-top:12px;padding-top:10px;border-top:1px solid #2b313d">🎮 서든어택 <b>!!조회</b> 에 쓰는 NEXON Open API 키예요. 저장하면 선심봇을 다시 켜지 않아도 바로 적용됩니다. 비우고 저장하면 지워집니다.</div>
+        <input id="nexonKeyInput" type="password" placeholder="NEXON Open API 키 붙여넣기" autocomplete="off" aria-label="서든어택 NEXON Open API 키">
+        <button class="btn-sub" onclick="saveNexonKey()">서든 키 저장</button>
+        <div id="nexonKeyState" class="muted" style="margin-top:6px">○ 미설정</div>
+      </div>
     </div>
   </details>
 </div>
@@ -1196,6 +1211,7 @@ HTML_PAGE = """<!doctype html>
 let st = {bot:false, rsi:false, cf:false, blog:true};
 let cfg = {threshold:34, symbols:["QQQ","VOO","DIA","SOXX","EWY"], dd_start:10, dd_step:5};
 let hasCfToken = false;
+let hasNexonKey = false;
 let blogWhSaved = false;
 
 function setMini(key, on) {
@@ -1320,6 +1336,14 @@ async function refresh() {
     const cts = document.getElementById('cfTokenState');
     cts.textContent = hasCfToken ? '● 고정 도메인 토큰 저장됨' : '○ 미설정 (임시 주소 사용)';
     cts.style.color = hasCfToken ? '#4ade80' : '#9ca3af';
+    hasNexonKey = !!d.has_nexon_key;
+    const nks = document.getElementById('nexonKeyState');
+    nks.textContent = hasNexonKey ? '● 서든어택 조회 API 키 저장됨' : '○ 미설정';
+    nks.style.color = hasNexonKey ? '#4ade80' : '#9ca3af';
+    const nkEl = document.getElementById('nexonKeyInput');
+    if (document.activeElement !== nkEl) {
+      nkEl.placeholder = hasNexonKey ? '저장됨 (변경 시 새 키 입력)' : 'NEXON Open API 키 붙여넣기';
+    }
     const rsi = d.rsi_latest || {};
     document.getElementById('rsiTime').textContent = rsi.updated_at ? rsi.updated_at : (st.rsi ? '갱신 대기 중' : '켜면 1분마다 갱신');
     renderTable(rsi);
@@ -1433,6 +1457,24 @@ async function saveCfToken() {
   if (d.ok) el.value = '';
   msg(d.message || (d.ok ? '저장 완료' : '저장 실패'));
   await refresh();
+}
+async function saveNexonKey() {
+  const el = document.getElementById('nexonKeyInput');
+  const stEl = document.getElementById('nexonKeyState');
+  const v = el.value.trim();
+  if (!v && !hasNexonKey) {
+    stEl.textContent = '○ API 키를 입력해 주세요.';
+    stEl.style.color = '#f87171';
+    return;
+  }
+  const d = await postForm('/nexon_key', {val: v});
+  if (d.ok) el.value = '';
+  msg(d.message || (d.ok ? '저장 완료' : '저장 실패'));
+  await refresh();
+  if (d.message) {
+    stEl.textContent = (d.ok ? '● ' : '⚠️ ') + d.message;
+    stEl.style.color = d.ok ? '#4ade80' : '#f87171';
+  }
 }
 // ---------------------------------------------------------------- v17 백테스팅 팝업
 const TF_KO = {'240m':'240분봉','1d':'일봉','1wk':'주봉','1mo':'월봉'};
@@ -1672,6 +1714,7 @@ class Handler(BaseHTTPRequestHandler):
                 "has_token": has_token,
                 "has_webhook": has_wh,
                 "has_cf_token": bool(cf_token),
+                "has_nexon_key": has_nexon_key(),
                 "cf_mode": "named" if cf_token else "quick",
                 "lan_ip": get_lan_ip(),
                 "port": PORT,
@@ -1933,6 +1976,32 @@ class Handler(BaseHTTPRequestHandler):
             check.clear_symbol_drop3_alert(sym)
             touch_reload()
             self._send_json({"ok": True, "symbols": syms, "message": f"{sym} 삭제됨"})
+            return
+
+        # ---------------------------------------------------------- 서든어택 !!조회 NEXON API 키
+        if path == "/nexon_key":
+            parsed = parse_qs(body)
+            val = (parsed.get("val") or [""])[0].strip()
+            if not val:
+                try:
+                    NEXON_KEY_FILE.unlink(missing_ok=True)
+                except OSError as exc:
+                    self._send_json({"ok": False, "message": f"삭제 오류: {exc}"}, 500)
+                    return
+                self._send_json({"ok": True, "has_nexon_key": False,
+                                 "message": "서든어택 조회 API 키를 지웠어요."})
+                return
+            if len(val) > 512 or any(ch.isspace() for ch in val):
+                self._send_json({"ok": False,
+                                 "message": "API 키 형식이 올바르지 않아요. 키를 다시 복사해 주세요."}, 400)
+                return
+            try:
+                NEXON_KEY_FILE.write_text(val + "\n", encoding="utf-8")
+            except OSError as exc:
+                self._send_json({"ok": False, "message": f"저장 오류: {exc}"}, 500)
+                return
+            self._send_json({"ok": True, "has_nexon_key": True,
+                             "message": "서든어택 조회 API 키 저장됨! !!조회 로 바로 확인해 보세요."})
             return
 
         # ---------------------------------------------------------- 고정 도메인 토큰
