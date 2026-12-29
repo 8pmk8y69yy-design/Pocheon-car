@@ -53,7 +53,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 16
+DEFAULT_LOCAL_VERSION = 17
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -942,6 +942,35 @@ def start_blog_watcher() -> None:
     threading.Thread(target=blog_watch_loop, daemon=True, name="seonsim-blog").start()
 
 
+# ---------------------------------------------------------------- v17 백테스팅 데이터 캐시 (ticker, tf) 별 15분
+
+BT_CACHE_TTL = 900  # 15분
+BT_CACHE_MAX = 120
+_bt_cache: dict[tuple[str, str], tuple[float, dict]] = {}
+_bt_cache_lock = threading.Lock()
+
+
+def _bt_fetch_bars(symbol: str, tf: str) -> dict:
+    """(티커, tf) 별 야후 과거 봉 데이터를 15분 동안 메모리에 캐시해 둔다.
+
+    tf: 240m · 1d · 1wk · 1mo (고점 대비 하락률 백테스팅도 1d 데이터를 같이 쓴다)
+    같은 종목·봉을 다시 눌러도 야후를 다시 부르지 않아 빠르게 응답한다.
+    """
+    key = (symbol, tf)
+    now = time.time()
+    with _bt_cache_lock:
+        hit = _bt_cache.get(key)
+        if hit is not None and now - hit[0] < BT_CACHE_TTL:
+            return hit[1]
+    data = check.fetch_backtest_bars(symbol, tf)
+    with _bt_cache_lock:
+        _bt_cache[key] = (time.time(), data)
+        if len(_bt_cache) > BT_CACHE_MAX:
+            for old_key in sorted(_bt_cache, key=lambda k: _bt_cache[k][0])[:len(_bt_cache) - BT_CACHE_MAX]:
+                _bt_cache.pop(old_key, None)
+    return data
+
+
 HTML_PAGE = """<!doctype html>
 <html lang="ko">
 <head>
@@ -1016,6 +1045,56 @@ HTML_PAGE = """<!doctype html>
   .blogwh-row input{flex:1;width:auto;min-width:0;margin:0;padding:8px;font-size:11px}
   .blogwh-row input.saved{border-color:#22c55e}
   .blogwh-row .pill{padding:8px 9px}
+  button.tk.tkc{border:0;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.tk.tkc:active{opacity:.65}
+  button.rcell{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:inherit;text-align:right;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.rcell:active{opacity:.55}
+  body.btopen{overflow:hidden}
+  .btov{position:fixed;inset:0;z-index:60;background:rgba(5,8,14,.8);display:none;align-items:center;justify-content:center;padding:12px}
+  .btov.show{display:flex}
+  .btmodal{width:100%;max-width:430px;max-height:88vh;background:#141a24;border:1px solid #2e3644;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+  .bthead{display:flex;align-items:flex-start;gap:8px;padding:11px 12px 9px;border-bottom:1px solid #232a36;flex-shrink:0}
+  .bttitle{flex:1;min-width:0;font-size:13.5px;font-weight:800;line-height:1.3;color:#f1f3f5;word-break:keep-all}
+  .btclose{border:0;background:#232a36;color:#cbd5e1;font-size:11px;font-weight:700;border-radius:9px;padding:6px 9px;cursor:pointer;flex-shrink:0;white-space:nowrap;font-family:inherit}
+  .btclose:active{background:#334155}
+  .btbody{padding:10px 12px 14px;overflow-y:auto;-webkit-overflow-scrolling:touch;font-size:12px;color:#e5e7eb;line-height:1.45}
+  .btloading{padding:26px 0;text-align:center;color:#93c5fd;font-size:12.5px;font-weight:700}
+  .btloading span{display:block;margin-top:5px;color:#6b7280;font-size:10.5px;font-weight:400}
+  .btmsg{margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:#1d2635;border:1px solid #2b3a52;color:#bfdbfe;font-size:11.5px;line-height:1.45;word-break:keep-all}
+  .btsub{font-size:11.5px;font-weight:700;color:#e5e7eb;line-height:1.4}
+  .btcond{margin-top:2px;font-size:10.5px;color:#9ca3af;line-height:1.45}
+  .btcounts{margin-top:1px;font-size:10.5px;color:#6b7280}
+  .btbest{margin-top:9px;padding:9px 10px;border-radius:12px;background:linear-gradient(180deg,#14251c,#111a16);border:1px solid #1f5138}
+  .btbest-h{font-size:11px;color:#86efac;font-weight:700}
+  .btbest-h span{font-size:15px;font-weight:900;color:#4ade80;margin-left:3px}
+  .btbest-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+  .btbest-g div{min-width:0}
+  .btbest-g b{display:block;font-size:15px;font-weight:900;color:#f8fafc;line-height:1.2;white-space:nowrap}
+  .btbest-g b.pos{color:#4ade80}
+  .btbest-g b.neg{color:#f87171}
+  .btbest-g span{display:block;margin-top:1px;font-size:9.5px;color:#9ca3af;white-space:nowrap}
+  .btbest-r{margin-top:7px;font-size:10.5px;color:#cbd5e1;white-space:nowrap}
+  .bttab{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px;font-size:11px}
+  .bttab th,.bttab td{padding:5px 2px;border-bottom:1px solid #222a36;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  .bttab th{color:#9ca3af;font-size:9.5px;font-weight:700;padding-top:2px}
+  .bttab th:first-child,.bttab td:first-child{text-align:left}
+  .bttab tr.rec td{background:#16241d}
+  .bttab td:first-child{padding-left:3px}
+  .bttab td:last-child,.bttab th:last-child{padding-right:3px}
+  .bttab .btstar{color:#4ade80;margin-right:2px}
+  .bttab .btmin{font-size:9px;color:#6b7280;line-height:1.15}
+  .bttab td.pos{color:#4ade80}
+  .bttab td.neg{color:#f87171}
+  .btsect{margin-top:12px;font-size:11.5px;font-weight:800;color:#e5e7eb}
+  .btsect span{font-weight:400;font-size:10px;color:#6b7280}
+  .btex{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 1px;border-bottom:1px solid #1e2530;font-size:11.5px}
+  .btex span{color:#9ca3af;font-variant-numeric:tabular-nums}
+  .btex b{font-weight:800;white-space:nowrap}
+  .btex b.win{color:#4ade80}
+  .btex b.loss{color:#f87171}
+  .btex b.open{color:#93c5fd}
+  .btnote{margin-top:10px;font-size:10px;color:#6b7280;line-height:1.4}
+  .btfoot{margin-top:10px;padding-top:8px;border-top:1px dashed #232a36;font-size:9.5px;color:#6b7280;line-height:1.5;word-break:keep-all}
 </style>
 </head>
 <body>
@@ -1103,6 +1182,16 @@ HTML_PAGE = """<!doctype html>
   </details>
 </div>
 
+<div id="btOverlay" class="btov" role="presentation">
+  <div class="btmodal" role="dialog" aria-modal="true" aria-labelledby="btTitle">
+    <div class="bthead">
+      <div class="bttitle" id="btTitle">백테스팅</div>
+      <button type="button" class="btclose" onclick="closeBt()" aria-label="백테스팅 닫기">✕ 닫기</button>
+    </div>
+    <div id="btBody" class="btbody"></div>
+  </div>
+</div>
+
 <script>
 let st = {bot:false, rsi:false, cf:false, blog:true};
 let cfg = {threshold:34, symbols:["QQQ","VOO","DIA","SOXX","EWY"], dd_start:10, dd_step:5};
@@ -1163,10 +1252,13 @@ function renderTable(rsi) {
     const label = dd === null ? nm : (nm + ' ' + dd);
     const ts = tickerStyle(chg);
     const bg = ts.bg ? ('background:' + ts.bg + ';') : '';
-    const tk = '<span class="tk" style="' + bg + 'color:' + ts.fg + '">' + esc(label) + '</span>';
+    const ddNum = (dd === null || dd === undefined) ? null : Math.abs(Number(dd));
+    const tk = (ddNum === null)
+      ? '<span class="tk" style="' + bg + 'color:' + ts.fg + '">' + esc(label) + '</span>'
+      : '<button type="button" class="tk tkc" style="' + bg + 'color:' + ts.fg + '" data-bt-dd="' + esc(sym) + '" data-bt-dd-val="' + ddNum + '" data-bt-name="' + esc(nm) + '" aria-label="' + esc(nm) + ' 고점대비 하락률 백테스팅">' + esc(label) + '</button>';
     const t = row ? (row.tfs || {}) : {};
     const tdf = row ? (row.tfs_diff || {}) : {};
-    const cell = function(v, dv) {
+    const cell = function(v, dv, tf) {
       if (v === null || v === undefined) return '<span style="color:#4b5563">-</span>';
       const c = rsiColor(Number(v), T);
       const bold = (Number(v) <= T) ? 'font-weight:800;' : '';
@@ -1175,15 +1267,29 @@ function renderTable(rsi) {
         const n = Math.round(Number(dv));
         dtx = (n > 0 ? ('+' + n) : String(n)) + '%';
       }
-      return '<div class="rnum" style="' + bold + 'color:' + c + '">' + Number(v).toFixed(1) + '</div>'
-        + '<div class="rdiff">' + dtx + '</div>';
+      return '<button type="button" class="rcell" data-bt-rsi="' + esc(sym) + '" data-bt-tf="' + tf + '" data-bt-val="' + Number(v) + '" data-bt-name="' + esc(nm) + '" aria-label="' + esc(nm) + ' ' + (TF_KO[tf] || tf) + ' RSI 백테스팅">'
+        + '<div class="rnum" style="' + bold + 'color:' + c + '">' + Number(v).toFixed(1) + '</div>'
+        + '<div class="rdiff">' + dtx + '</div></button>';
     };
-    h += '<tr><td>' + tk + '</td><td>' + cell(t['240m'], tdf['240m']) + '</td><td>' + cell(t['1d'], tdf['1d']) + '</td><td>' + cell(t['1wk'], tdf['1wk']) + '</td><td>' + cell(t['1mo'], tdf['1mo']) + '</td>'
+    h += '<tr><td>' + tk + '</td><td>' + cell(t['240m'], tdf['240m'], '240m') + '</td><td>' + cell(t['1d'], tdf['1d'], '1d') + '</td><td>' + cell(t['1wk'], tdf['1wk'], '1wk') + '</td><td>' + cell(t['1mo'], tdf['1mo'], '1mo') + '</td>'
        + '<td style="text-align:center;padding:2px 0"><button class="delbtn" onclick="removeSymbol(&quot;' + esc(sym) + '&quot;)" aria-label="' + esc(sym) + ' 삭제">×</button></td></tr>';
   }
   h += '</table>';
   document.getElementById('rsiTable').innerHTML = h;
 }
+document.getElementById('rsiTable').addEventListener('click', function(ev) {
+  const el = ev.target;
+  if (!el || !el.closest) return;
+  const ddB = el.closest('[data-bt-dd]');
+  if (ddB) {
+    openDd(ddB.getAttribute('data-bt-dd'), Number(ddB.getAttribute('data-bt-dd-val')), ddB.getAttribute('data-bt-name') || '');
+    return;
+  }
+  const rB = el.closest('[data-bt-rsi]');
+  if (rB) {
+    openRsi(rB.getAttribute('data-bt-rsi'), rB.getAttribute('data-bt-tf'), Number(rB.getAttribute('data-bt-val')), rB.getAttribute('data-bt-name') || '');
+  }
+});
 async function refresh() {
   try {
     const r = await fetch('/status');
@@ -1328,6 +1434,158 @@ async function saveCfToken() {
   msg(d.message || (d.ok ? '저장 완료' : '저장 실패'));
   await refresh();
 }
+// ---------------------------------------------------------------- v17 백테스팅 팝업
+const TF_KO = {'240m':'240분봉','1d':'일봉','1wk':'주봉','1mo':'월봉'};
+let btSeq = 0;
+function btRate(v) {
+  if (v === null || v === undefined || !isFinite(Number(v))) return '-';
+  return (Math.round(Number(v) * 10) / 10).toFixed(1).replace(/\\.0$/, '') + '%';
+}
+function btSigned(v, digits) {
+  if (v === null || v === undefined || !isFinite(Number(v))) return '-';
+  const n = Number(v);
+  const s = Math.abs(n).toFixed(digits === undefined ? 1 : digits);
+  return (n > 0 ? '+' : (n < 0 ? '-' : '')) + s + '%';
+}
+function btBars(v, unit) {
+  if (v === null || v === undefined || !isFinite(Number(v))) return '-';
+  return (Math.round(Number(v) * 10) / 10).toFixed(1).replace(/\\.0$/, '') + unit;
+}
+function btVal(v) {
+  if (v === null || v === undefined || !isFinite(Number(v))) return '-';
+  const n = Number(v);
+  return (Math.abs(n - Math.round(n)) < 1e-9) ? String(Math.round(n)) : n.toFixed(1);
+}
+function btCls(v) {
+  if (v === null || v === undefined || !isFinite(Number(v))) return '';
+  return Number(v) > 0 ? 'pos' : (Number(v) < 0 ? 'neg' : '');
+}
+function btTargetTable(p) {
+  const t = p.targets || [];
+  if (!t.length) return '';
+  let h = '<table class="bttab"><colgroup><col style="width:18%"><col style="width:17%"><col style="width:21%"><col style="width:20%"><col style="width:24%"></colgroup>';
+  h += '<thead><tr><th>타점</th><th>승률</th><th>평균 기간</th><th>기대수익</th><th>MDD</th></tr></thead><tbody>';
+  for (const x of t) {
+    const isRec = (x.target === p.recommended);
+    const has = !!x.n;
+    h += '<tr class="' + (isRec ? 'rec' : '') + '">'
+      + '<td>' + (isRec ? '<span class="btstar">★</span>' : '') + btSigned(x.target, 0) + '</td>'
+      + '<td>' + (has ? btRate(x.win_rate) : '-') + '</td>'
+      + '<td>' + (has ? btBars(x.avg_bars, p.unit) : '-') + '</td>'
+      + '<td class="' + (has ? btCls(x.avg_return) : '') + '">' + (has ? btSigned(x.avg_return) : '-') + '</td>'
+      + '<td><div>' + (has ? btSigned(x.avg_mdd) : '-') + '</div><div class="btmin">' + (has ? '최대 ' + btSigned(x.max_mdd) : '&nbsp;') + '</div></td>'
+      + '</tr>';
+  }
+  h += '</tbody></table>';
+  return h;
+}
+function btExampleRow(e) {
+  let txt, cls;
+  if (e.status === 'win') { txt = btSigned(e.ret_pct) + ' · ' + btBars(e.bars, e.unit); cls = 'win'; }
+  else if (e.status === 'loss') { txt = btSigned(e.ret_pct) + ' · ' + btBars(e.bars, e.unit) + ' 만료'; cls = 'loss'; }
+  else if (e.bars > 0) { txt = '진행 중 ' + btSigned(e.ret_pct) + ' · ' + e.bars + e.unit + ' 경과'; cls = 'open'; }
+  else { txt = '오늘 진입 · 진행 중'; cls = 'open'; }
+  return '<div class="btex"><span>' + esc(e.date) + '</span><b class="' + cls + '">' + esc(txt) + '</b></div>';
+}
+function btStatsHtml(p) {
+  let h = '';
+  const t = p.targets || [];
+  const rec = (p.recommended !== null && p.recommended !== undefined) ? t.find(function(x) { return x.target === p.recommended; }) : null;
+  if (rec && rec.n) {
+    h += '<div class="btbest">'
+      + '<div class="btbest-h">★ 추천 익절 타점 <span>' + btSigned(rec.target, 0) + '</span></div>'
+      + '<div class="btbest-g">'
+      + '<div><b>' + btRate(rec.win_rate) + '</b><span>승률 ' + rec.wins + '/' + rec.n + '</span></div>'
+      + '<div><b>' + btBars(rec.avg_bars, p.unit) + '</b><span>평균 기간</span></div>'
+      + '<div><b class="' + btCls(rec.avg_return) + '">' + btSigned(rec.avg_return) + '</b><span>기대수익</span></div>'
+      + '</div>'
+      + '<div class="btbest-r">MDD 평균 ' + btSigned(rec.avg_mdd) + ' · 최대 ' + btSigned(rec.max_mdd) + '</div>'
+      + '</div>';
+  }
+  h += btTargetTable(p);
+  const ex = p.examples || [];
+  if (ex.length) {
+    h += '<div class="btsect">최근 실제 사례 <span>(' + btSigned(ex[0].target, 0) + ' 타점 기준)</span></div>';
+    h += ex.map(btExampleRow).join('');
+  }
+  return h;
+}
+function btRender(d) {
+  const body = document.getElementById('btBody');
+  let h = '';
+  h += '<div class="btsub">' + esc(d.name || d.symbol) + ' · ' + esc(d.tf_label) + ' ' + esc(d.period_label) + ' (' + esc(d.data_from) + ' ~ ' + esc(d.data_to) + ')</div>';
+  h += '<div class="btcond">' + esc(d.entry_note) + '</div>';
+  h += '<div class="btcounts">중복 방지 ' + esc(String(d.cooldown)) + esc(d.unit) + ' 쿨다운 · 최대 보유 ' + esc(String(d.max_hold)) + esc(d.unit) + ' · 조건 진입 ' + d.n_events + '건(완료 ' + d.n_complete + '건)' + ((d.n_complete > 0 && d.n_complete < 3) ? ' · 표본이 적어 참고용' : '') + '</div>';
+  if (d.message) h += '<div class="btmsg">' + esc(d.message) + '</div>';
+  if (d.n_events > 0) h += btStatsHtml(d);
+  if (d.compare && d.compare.length) {
+    h += '<div class="btsect">참고 구간 비교 <span>(현재 -' + btVal(d.value) + '%는 고점 부근)</span></div>';
+    h += '<table class="bttab"><colgroup><col style="width:17%"><col style="width:16%"><col style="width:20%"><col style="width:21%"><col style="width:26%"></colgroup>';
+    h += '<thead><tr><th>구간</th><th>표본</th><th>추천</th><th>승률</th><th>기대수익</th></tr></thead><tbody>';
+    for (const c of d.compare) {
+      const has = c.n_events > 0;
+      h += '<tr><td>-' + btVal(c.drop) + '%</td><td>' + c.n_events + '건</td><td>'
+        + (c.recommended !== null && c.recommended !== undefined ? btSigned(c.recommended, 0) : '-') + '</td><td>'
+        + (has && c.win_rate !== null && c.win_rate !== undefined ? btRate(c.win_rate) : '-') + '</td><td class="' + (has ? btCls(c.avg_return) : '') + '">'
+        + (has && c.avg_return !== null && c.avg_return !== undefined ? btSigned(c.avg_return) : '-') + '</td></tr>';
+    }
+    h += '</tbody></table>';
+  }
+  if (d.nearest) {
+    const n = d.nearest;
+    h += '<div class="btsect">가장 가까운 구간 <span>' + esc(d.nearest_label || '') + '</span></div>';
+    h += '<div class="btcond">' + esc(n.entry_note) + '</div>';
+    h += '<div class="btcounts">조건 진입 ' + n.n_events + '건(완료 ' + n.n_complete + '건)</div>';
+    if (n.n_events > 0) h += btStatsHtml(n);
+  }
+  if (d.note) h += '<div class="btnote">' + esc(d.note) + '</div>';
+  h += '<div class="btfoot">과거 데이터 기준 통계예요 · 진입은 신호 봉 종가 1회 매수, 익절은 목표가 도달(봉 고가), 기간 만료는 마지막 봉 종가 기준이에요. 미래 수익을 보장하지 않아요.</div>';
+  body.innerHTML = h;
+  body.scrollTop = 0;
+}
+async function openBacktest(params, title) {
+  const ov = document.getElementById('btOverlay');
+  const body = document.getElementById('btBody');
+  document.getElementById('btTitle').textContent = title;
+  body.innerHTML = '<div class="btloading">백테스팅 계산 중...<span>야후 과거 데이터를 불러와요</span></div>';
+  ov.classList.add('show');
+  document.body.classList.add('btopen');
+  const my = ++btSeq;
+  try {
+    const r = await fetch('/backtest?' + new URLSearchParams(params).toString());
+    let d = {};
+    try { d = await r.json(); } catch (e) {}
+    if (my !== btSeq) return;
+    if (!r.ok || !d.ok) {
+      body.innerHTML = '<div class="btmsg">' + esc(d.message || '백테스팅을 불러오지 못했어요. 잠시 후 다시 눌러 주세요.') + '</div>';
+      return;
+    }
+    btRender(d);
+  } catch (e) {
+    if (my !== btSeq) return;
+    body.innerHTML = '<div class="btmsg">연결 오류로 백테스팅을 불러오지 못했어요.</div>';
+  }
+}
+function openDd(sym, dd, nm) {
+  const v = Math.abs(Number(dd));
+  const show = (nm && nm !== sym) ? (nm + ' (' + sym + ')') : sym;
+  openBacktest({mode: 'dd', symbol: sym, value: String(v)}, show + ' · 고점대비 -' + btVal(v) + '% 진입 백테스팅');
+}
+function openRsi(sym, tf, val, nm) {
+  const show = (nm && nm !== sym) ? (nm + ' (' + sym + ')') : sym;
+  openBacktest({mode: 'rsi', symbol: sym, tf: tf, value: String(val)}, show + ' · ' + (TF_KO[tf] || tf) + ' RSI ' + Number(val).toFixed(1) + ' 이하 백테스팅');
+}
+function closeBt() {
+  btSeq++;
+  document.getElementById('btOverlay').classList.remove('show');
+  document.body.classList.remove('btopen');
+}
+document.getElementById('btOverlay').addEventListener('click', function(ev) {
+  if (ev.target === this) closeBt();
+});
+document.addEventListener('keydown', function(ev) {
+  if (ev.key === 'Escape' && document.getElementById('btOverlay').classList.contains('show')) closeBt();
+});
 refresh();
 setInterval(refresh, 2500);
 </script>
@@ -1380,7 +1638,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         authed, set_cookie = self._is_authed()
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         if not authed:
             if path == "/status":
                 self._send_json({"ok": False, "message": "unauthorized"}, 401)
@@ -1423,7 +1682,64 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/backtest":
+            self._handle_backtest(parsed)
+            return
+
         self._send_html(HTML_PAGE, set_cookie=set_cookie)
+
+    def _handle_backtest(self, parsed) -> None:
+        """GET /backtest?mode=dd&symbol=SOXX&value=12 · mode=rsi&symbol=SOXX&tf=1d&value=27.3
+
+        v17: 표에서 종목(티커)이나 RSI 숫자를 누르면 이 API 로 과거 통계를 계산해 돌려준다.
+        야후 과거 봉 데이터는 _bt_fetch_bars 가 (티커, 봉) 별로 15분 동안 메모리 캐시한다.
+        """
+        q = parse_qs(parsed.query)
+        mode = (q.get("mode") or [""])[0].strip().lower()
+        sym = check._clean_symbol((q.get("symbol") or [""])[0])
+        cfg = check.load_config()
+        names = cfg.get("names") if isinstance(cfg.get("names"), dict) else {}
+        if not sym or sym not in (cfg.get("symbols") or []):
+            self._send_json({"ok": False, "message": "감시 목록에 있는 종목만 백테스팅할 수 있어요."}, 400)
+            return
+        name = names.get(sym) or sym
+        try:
+            if mode == "dd":
+                try:
+                    val = float((q.get("value") or [""])[0])
+                except (TypeError, ValueError):
+                    self._send_json({"ok": False, "message": "하락률을 숫자로 보내 주세요."}, 400)
+                    return
+                if not math.isfinite(val) or abs(val) >= 99:
+                    self._send_json({"ok": False, "message": "하락률 기준은 99% 미만이어야 해요."}, 400)
+                    return
+                data = _bt_fetch_bars(sym, "1d")
+                payload = check.backtest_drawdown(sym, name, data["bars"], data["tz_offset"], abs(val))
+            elif mode == "rsi":
+                tf = (q.get("tf") or [""])[0].strip()
+                if tf not in check.BACKTEST_TFS:
+                    self._send_json({"ok": False, "message": "봉 종류가 올바르지 않아요."}, 400)
+                    return
+                try:
+                    val = float((q.get("value") or [""])[0])
+                except (TypeError, ValueError):
+                    self._send_json({"ok": False, "message": "RSI 값을 숫자로 보내 주세요."}, 400)
+                    return
+                if not math.isfinite(val) or val <= 0 or val > 100:
+                    self._send_json({"ok": False, "message": "RSI 값은 0보다 크고 100 이하여야 해요."}, 400)
+                    return
+                data = _bt_fetch_bars(sym, tf)
+                payload = check.backtest_rsi(sym, name, tf, data["bars"], data["tz_offset"], val)
+            else:
+                self._send_json({"ok": False, "message": "백테스팅 종류가 올바르지 않아요."}, 400)
+                return
+        except ValueError as exc:
+            self._send_json({"ok": False, "message": f"백테스팅 계산 실패: {exc}"}, 502)
+            return
+        except Exception as exc:  # noqa: BLE001 - 백테스팅 오류가 패널을 막지 않게
+            self._send_json({"ok": False, "message": f"백테스팅 오류: {exc}"}, 500)
+            return
+        self._send_json(payload)
 
     def do_POST(self) -> None:
         authed, _ = self._is_authed()

@@ -1,4 +1,4 @@
 {
-  "version": 16,
+  "version": 17,
   "files": ["check.py", "rsi_loop.py", "bot_panel.py"]
 }

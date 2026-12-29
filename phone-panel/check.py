@@ -765,6 +765,453 @@ def collect_snapshot(symbols=None):
     return snapshots
 
 
+# ---------------------------------------------------------------- v17 백테스팅 (종목 · RSI 숫자 터치 팝업)
+#
+# 리모컨 표에서 종목(티커) 칸을 누르면 52주 고점 대비 하락률 백테스팅, RSI 숫자 칸을 누르면
+# 그 봉의 RSI 이하 진입 백테스팅을 계산한다. 모두 야후 파이낸스 차트의 실제 봉 고가·저가·종가로
+# 과거에 같은 조건이던 날에 샀다면 어땠는지를 집계한다.
+#   · 진입: 조건을 '처음' 만족한 봉(전 봉은 조건 밖, 이 봉은 조건 안)의 종가 1회 매수
+#   · 중복 방지: 한 번 진입한 뒤 cooldown 봉이 지나야 다음 진입을 센다
+#   · 청산: 진입 뒤 최대 max_hold 봉 안에 봉 고가가 목표가(진입가×(1+목표%))에 닿으면 목표가 익절,
+#           못 닿으면 기간 만료(마지막 봉 종가)
+#   · MDD: 진입 다음 봉부터 청산 봉까지 봉 저가 최저값이 진입가 대비 빠진 폭(%)
+#   · 보유 한도가 끝까지 남아 있지 않은 최근 진입은 완료 표본 통계에서 빼고 최근 사례에만 남긴다
+
+BACKTEST_TFS = {
+    "240m": {"label": "240분봉", "targets": (2.0, 4.0, 6.0), "max_hold": 60, "cooldown": 5,
+             "unit": "봉", "range": "60d", "period_label": "최근 약 60일",
+             "note": "※ 240분봉은 최근 약 60일 데이터 기준"},
+    "1d": {"label": "일봉", "targets": (5.0, 10.0, 15.0), "max_hold": 60, "cooldown": 10,
+           "unit": "일", "range": "5y", "period_label": "최근 5년", "note": ""},
+    "1wk": {"label": "주봉", "targets": (10.0, 20.0, 30.0), "max_hold": 26, "cooldown": 4,
+            "unit": "주", "range": "10y", "period_label": "최근 10년", "note": ""},
+    "1mo": {"label": "월봉", "targets": (15.0, 30.0, 50.0), "max_hold": 12, "cooldown": 2,
+            "unit": "개월", "range": "10y", "period_label": "최근 10년", "note": ""},
+}
+BACKTEST_DD = {"targets": (5.0, 10.0, 15.0), "max_hold": 60, "cooldown": 10, "unit": "일",
+               "range": "5y", "lookback": 252, "period_label": "최근 5년", "tf_label": "일봉"}
+BACKTEST_DD_REF_DROPS = (10.0, 20.0)  # 현재 하락률이 고점 부근(10% 미만)이면 함께 비교할 참고 구간
+BACKTEST_DD_WEAK_BELOW = 10.0
+BACKTEST_RECENT_CASES = 3
+
+
+def fetch_ohlc(symbol, interval, rng, retries=2):
+    """Yahoo Finance 차트 API에서 봉별 (timestamp, open, high, low, close) 목록과 meta 를 가져온다.
+
+    fetch_chart() 와 같은 주소·헤더를 쓰되, 백테스팅에는 봉별 고가·저가(MDD 계산)가 필요해 따로 읽는다.
+    시가·고가·저가가 비어 있는 봉은 종가로 채우고, 종가가 없는 봉은 건너뛴다.
+    """
+    qsym = urllib.parse.quote(symbol, safe="")
+    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{qsym}"
+           f"?interval={interval}&range={rng}&includePrePost=true")
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": UA,
+                "Accept": "application/json",
+                "Accept-Encoding": "identity",
+            })
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if resp.headers.get("Content-Encoding", "identity") != "identity":
+                    raise ValueError("compressed response")
+                raw = resp.read(2_000_001)
+            if len(raw) > 2_000_000:
+                raise ValueError("response too large")
+            data = json.loads(raw)
+            res = (data.get("chart") or {}).get("result") or []
+            if not res:
+                raise ValueError(f"empty chart result for {symbol} {interval}")
+            r0 = res[0]
+            meta = r0.get("meta") or {}
+            ts = r0.get("timestamp") or []
+            q = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
+            opens = q.get("open") or []
+            highs = q.get("high") or []
+            lows = q.get("low") or []
+            closes = q.get("close") or []
+            bars = []
+            for i, t in enumerate(ts):
+                c = closes[i] if i < len(closes) else None
+                if c is None or isinstance(c, bool) or not isinstance(c, (int, float)) or not math.isfinite(c):
+                    continue
+                c = float(c)
+                o = opens[i] if i < len(opens) else None
+                h = highs[i] if i < len(highs) else None
+                l = lows[i] if i < len(lows) else None
+                o = float(o) if isinstance(o, (int, float)) and not isinstance(o, bool) and math.isfinite(o) else c
+                h = float(h) if isinstance(h, (int, float)) and not isinstance(h, bool) and math.isfinite(h) else max(o, c)
+                l = float(l) if isinstance(l, (int, float)) and not isinstance(l, bool) and math.isfinite(l) else min(o, c)
+                bars.append((int(t), o, max(h, o, c), min(l, o, c), c))
+            if not bars:
+                raise ValueError(f"no bars for {symbol} {interval}")
+            return {"bars": bars, "meta": meta}
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError) as err:
+            last_err = err
+            if attempt < retries:
+                time.sleep(1.5 * (attempt + 1))
+    raise ValueError(f"fetch failed for {symbol} {interval}/{rng}: {last_err}")
+
+
+def resample_ohlc(bars, n):
+    """작은 봉 n개를 묶어 큰 봉으로 합친다 (시가=첫 봉, 고가=최대, 저가=최소, 종가=마지막 봉).
+
+    resample_n() 과 같은 n개 묶음을 쓰면서 고가·저가까지 남긴다 (240분봉 MDD 계산용).
+    """
+    out = []
+    for i in range(0, len(bars), n):
+        chunk = bars[i:i + n]
+        if not chunk:
+            continue
+        out.append((chunk[-1][0], chunk[0][1], max(b[2] for b in chunk),
+                    min(b[3] for b in chunk), chunk[-1][4]))
+    return out
+
+
+def fetch_backtest_bars(symbol, tf):
+    """백테스팅용 과거 봉 OHLC 와 거래소 시차(초)를 야후에서 가져온다 (tf: 240m·1d·1wk·1mo).
+
+    · 240m: 60분봉 60일(야후 최대)을 4개씩 묶어 240분봉으로 만든다 (check.TFS 의 240m 와 같은 방식)
+    · 1d:   일봉 5년 · 1wk: 주봉 10년 · 1mo: 월봉 10년
+    """
+    if tf not in BACKTEST_TFS:
+        raise ValueError(f"지원하지 않는 봉: {tf}")
+    spec = BACKTEST_TFS[tf]
+    if tf == "240m":
+        raw = fetch_ohlc(symbol, "60m", spec["range"])
+        bars = resample_ohlc(raw["bars"], 4)
+    else:
+        api_iv = {"1d": "1d", "1wk": "1wk", "1mo": "1mo"}[tf]
+        raw = fetch_ohlc(symbol, api_iv, spec["range"])
+        bars = raw["bars"]
+    tz_off = raw["meta"].get("gmtoffset")
+    if not isinstance(tz_off, (int, float)) or isinstance(tz_off, bool):
+        tz_off = 32400 if _is_kr_symbol(symbol) else -18000
+    return {"bars": bars, "tz_offset": int(tz_off)}
+
+
+def _bt_date(ts, tz_offset):
+    """봉 타임스탬프 → 거래소 현지 날짜 YYYY-MM-DD."""
+    return datetime.fromtimestamp(ts, timezone(timedelta(seconds=tz_offset))).strftime("%Y-%m-%d")
+
+
+def _bt_rsi_series(bars, period=RSI_PERIOD):
+    """봉 종가로 만든 Wilder RSI(14) 시계열 (calc_rsi_series 와 같은 계산)."""
+    return calc_rsi_series([b[4] for b in bars], period)
+
+
+def backtest_rsi_entries(bars, level, period=RSI_PERIOD, cooldown=10, series=None):
+    """RSI(14) 가 level 이하로 '내려온'(전 봉은 level 위, 이 봉은 level 이하) 봉의 인덱스 목록.
+
+    한 번 진입한 뒤 cooldown 봉이 지나기 전의 재진입은 세지 않는다 (연속 하락을 한 사건으로 묶음).
+    """
+    if series is None:
+        series = _bt_rsi_series(bars, period)
+    thr = level + 1e-9  # 반올림 오차로 딱 걸친 값(예: 30.0000000000001)을 놓치지 않게
+    entries = []
+    last = None
+    for k in range(1, len(series)):
+        if series[k] <= thr < series[k - 1]:
+            i = k + period
+            if last is None or i - last >= cooldown:
+                entries.append(i)
+                last = i
+    return entries
+
+
+def _bt_dd_series(bars, lookback=252):
+    """봉별 52주(최근 lookback 봉) 고점 대비 하락률(%) 목록. 고점은 고가 최대값, 현재가는 종가."""
+    out = []
+    peak = None
+    for i, b in enumerate(bars):
+        hi = b[2]
+        if i >= lookback:
+            peak = max(x[2] for x in bars[i - lookback + 1:i + 1])
+        else:
+            peak = hi if peak is None else max(peak, hi)
+        out.append((b[4] / peak - 1.0) * 100.0 if peak and peak > 0 else 0.0)
+    return out
+
+
+def backtest_dd_entries(bars, drop_pct, lookback=252, cooldown=10, dds=None):
+    """52주 고점 대비 하락률이 -drop_pct% 이하로 '내려온'(전 봉은 위) 날의 인덱스 목록."""
+    if dds is None:
+        dds = _bt_dd_series(bars, lookback)
+    thr = -drop_pct + 1e-9  # 예: 90/100-1 = -9.999999999999998 도 -10% 로 본다
+    entries = []
+    last = None
+    for i in range(1, len(dds)):
+        if dds[i] <= thr < dds[i - 1]:
+            if last is None or i - last >= cooldown:
+                entries.append(i)
+                last = i
+    return entries
+
+
+def backtest_simulate(bars, entries, targets, max_hold, unit, tz_offset):
+    """진입 목록으로 목표 수익률별 승률·평균 기간·기대수익·MDD 와 최근 사례를 계산한다.
+
+    · 완료 표본: 보유 한도(max_hold 봉)가 끝까지 데이터에 남아 있는 진입만 통계에 넣는다.
+    · 승률 = 목표가 도달 건 / 완료 표본, 평균 기간 = 목표가에 닿은 건의 평균 봉 수
+    · 기대수익 = 완료 표본 전체의 평균 실현 수익률(승리=목표%, 만료=마지막 봉 종가 수익률)
+    · MDD = 진입 다음 봉부터 청산 봉까지 저가 최저값의 진입가 대비 낙폭(%), 평균·최대
+    · 추천 타점 = 승률(0~1) × 기대수익 점수가 가장 높은 목표 (모두 음수면 그나마 덜 나쁜 타점 + 음수 안내)
+    """
+    n = len(bars)
+    events = []
+    for i in entries:
+        entry = bars[i][4]
+        complete = (i + max_hold) < n
+        end = min(i + max_hold, n - 1)
+        has_forward = end > i
+        per = {}
+        for t in targets:
+            tgt = entry * (1.0 + float(t) / 100.0)
+            hit = False
+            exit_idx = end
+            for k in range(i + 1, end + 1):
+                if bars[k][2] >= tgt:
+                    hit = True
+                    exit_idx = k
+                    break
+            low_min = min((bars[k][3] for k in range(i + 1, exit_idx + 1)), default=entry)
+            if hit:
+                ret = float(t)
+            elif has_forward:
+                ret = (bars[exit_idx][4] / entry - 1.0) * 100.0
+            else:
+                ret = 0.0
+            per[float(t)] = {
+                "win": hit,
+                "ret": round(ret, 2),
+                "bars": exit_idx - i,
+                # 낙폭(MDD)은 0 을 넘지 못한다 (진입 다음 봉부터 저가가 진입가보다 한 번도 안 내려오면 0%) 
+                "mdd": round(min(0.0, (low_min / entry - 1.0) * 100.0), 2),
+            }
+        events.append({
+            "index": i,
+            "date": _bt_date(bars[i][0], tz_offset),
+            "entry": entry,
+            "complete": complete,
+            "targets": per,
+        })
+
+    complete_events = [e for e in events if e["complete"]]
+    n_complete = len(complete_events)
+    stats = []
+    for t in targets:
+        t = float(t)
+        vals = [e["targets"][t] for e in complete_events]
+        wins = [v for v in vals if v["win"]]
+        cnt = len(vals)
+        stats.append({
+            "target": t,
+            "n": cnt,
+            "wins": len(wins),
+            "win_rate": round(len(wins) / cnt * 100.0, 1) if cnt else None,
+            "avg_bars": round(sum(v["bars"] for v in wins) / len(wins), 1) if wins else None,
+            "avg_return": round(sum(v["ret"] for v in vals) / cnt, 2) if cnt else None,
+            "avg_mdd": round(sum(v["mdd"] for v in vals) / cnt, 2) if cnt else None,
+            "max_mdd": round(min(v["mdd"] for v in vals), 2) if cnt else None,
+            "recommended": False,
+        })
+
+    recommended = None
+    best_score = None
+    for s in stats:
+        if not s["n"] or s["win_rate"] is None or s["avg_return"] is None:
+            continue
+        score = (s["win_rate"] / 100.0) * s["avg_return"]
+        if best_score is None or score > best_score:
+            best_score = score
+            recommended = s["target"]
+    for s in stats:
+        s["recommended"] = (s["target"] == recommended)
+
+    ex_target = recommended if recommended is not None else (float(targets[0]) if targets else None)
+    examples = []
+    if ex_target is not None:
+        for e in sorted(events, key=lambda x: x["index"], reverse=True)[:BACKTEST_RECENT_CASES]:
+            v = e["targets"][ex_target]
+            if v["win"]:
+                status = "win"
+            elif not e["complete"]:
+                status = "open"
+            else:
+                status = "loss"
+            examples.append({
+                "date": e["date"],
+                "status": status,
+                "ret_pct": v["ret"],
+                "bars": v["bars"],
+                "unit": unit,
+                "target": ex_target,
+            })
+    return {"n_complete": n_complete, "targets": stats, "recommended": recommended,
+            "examples": examples, "unit": unit}
+
+
+def _bt_negative_message(core):
+    """표본이 있는데 추천 타점의 기대수익이 음수면 안내 문구 (아니면 빈 문자열)."""
+    if core.get("n_complete", 0) <= 0 or core.get("recommended") is None:
+        return ""
+    rec = next((t for t in core["targets"] if t["target"] == core["recommended"]), None)
+    if rec and rec.get("avg_return") is not None and rec["avg_return"] <= 0:
+        return "추천 타점도 기대수익이 음수예요. 과거 이 조건 진입은 손실이 났어요."
+    return ""
+
+
+def _bt_core(bars, entries, spec, tz_offset):
+    """진입 목록 → 통계 묶음 (표본 수·목표별 통계·추천 타점·최근 사례)."""
+    sim = backtest_simulate(bars, entries, spec["targets"], spec["max_hold"], spec["unit"], tz_offset)
+    return {
+        "n_events": len(entries),
+        "n_complete": sim["n_complete"],
+        "targets": sim["targets"],
+        "recommended": sim["recommended"],
+        "examples": sim["examples"],
+        "unit": spec["unit"],
+        "max_hold": spec["max_hold"],
+        "cooldown": spec["cooldown"],
+    }
+
+
+def backtest_rsi(symbol, name, tf, bars, tz_offset, level):
+    """RSI 숫자 칸 터치 → 그 봉에서 RSI(14) ≤ level 로 내려왔을 때 진입 백테스팅."""
+    if tf not in BACKTEST_TFS:
+        raise ValueError("지원하지 않는 봉이에요.")
+    try:
+        level = float(level)
+    except (TypeError, ValueError):
+        raise ValueError("RSI 값이 숫자가 아니에요.")
+    if not math.isfinite(level) or level <= 0 or level > 100:
+        raise ValueError("RSI 값은 0보다 크고 100 이하여야 해요.")
+    spec = BACKTEST_TFS[tf]
+    series = _bt_rsi_series(bars, RSI_PERIOD)
+    entries = backtest_rsi_entries(bars, level, RSI_PERIOD, spec["cooldown"], series=series)
+    core = _bt_core(bars, entries, spec, tz_offset)
+    payload = {
+        "ok": True,
+        "mode": "rsi",
+        "symbol": symbol,
+        "name": name or symbol,
+        "tf": tf,
+        "tf_label": spec["label"],
+        "period_label": spec["period_label"],
+        "value": round(level, 2),
+        "data_from": _bt_date(bars[0][0], tz_offset) if bars else "",
+        "data_to": _bt_date(bars[-1][0], tz_offset) if bars else "",
+        "bar_count": len(bars),
+        "entry_note": f"RSI(14) {level:g} 이하 첫 진입",
+        "note": spec["note"],
+        "message": "",
+        "nearest": None,
+        "nearest_label": "",
+        "compare": [],
+        **core,
+    }
+    if core["n_events"] == 0:
+        if level >= 100.0:
+            payload["message"] = "RSI 100은 최고값이라 진입 조건을 만들 수 없어요. 더 낮은 RSI 칸을 눌러 주세요."
+        else:
+            payload["message"] = (f"과거 {spec['period_label']} 데이터에 {spec['label']} RSI가 "
+                                  f"{level:g} 이하로 내려온 적이 없습니다.")
+            cand = float(math.floor(level) + 1)
+            while cand <= 100.0:
+                near_entries = backtest_rsi_entries(bars, cand, RSI_PERIOD, spec["cooldown"], series=series)
+                if near_entries:
+                    payload["nearest_label"] = f"RSI {cand:g} 이하"
+                    payload["nearest"] = backtest_rsi(symbol, name, tf, bars, tz_offset, cand)
+                    break
+                cand += 1.0
+    elif core["n_complete"] > 0 and core["recommended"] is None:
+        payload["message"] = "과거 표본에서는 모든 목표 타점의 기대수익이 음수였어요."
+    else:
+        payload["message"] = _bt_negative_message(core)
+    return payload
+
+
+def _bt_dd_summary(bars, dds, drop, tz_offset):
+    """참고 구간 비교용 한 줄 요약 (추천 타점 기준)."""
+    spec = BACKTEST_DD
+    entries = backtest_dd_entries(bars, drop, spec["lookback"], spec["cooldown"], dds=dds)
+    core = _bt_core(bars, entries, spec, tz_offset)
+    rec = next((t for t in core["targets"] if t["target"] == core["recommended"]), None)
+    return {
+        "drop": float(drop),
+        "n_events": core["n_events"],
+        "n_complete": core["n_complete"],
+        "recommended": core["recommended"],
+        "win_rate": rec["win_rate"] if rec else None,
+        "avg_bars": rec["avg_bars"] if rec else None,
+        "avg_return": rec["avg_return"] if rec else None,
+        "avg_mdd": rec["avg_mdd"] if rec else None,
+        "max_mdd": rec["max_mdd"] if rec else None,
+    }
+
+
+def backtest_drawdown(symbol, name, bars, tz_offset, drop_pct):
+    """종목(티커) 칸 터치 → 52주 고점 대비 -drop_pct% 이하 진입 백테스팅 (일봉 5년)."""
+    try:
+        raw_drop = abs(float(drop_pct))
+    except (TypeError, ValueError):
+        raise ValueError("하락률 값이 숫자가 아니에요.")
+    if not math.isfinite(raw_drop) or raw_drop >= 99.0:
+        raise ValueError("하락률 기준은 99% 미만이어야 해요.")
+    drop = max(1.0, raw_drop)  # 0%대(고점 부근)는 하루 종일 조건이 걸려 1%로 올려 계산
+    payload = _bt_drawdown_payload(symbol, name, bars, tz_offset, drop)
+    if raw_drop < 1.0:
+        payload["clamped_from"] = round(raw_drop, 2)
+        msg = (f"현재 고점 부근({raw_drop:g}%)이라 의미가 약해 -{drop:g}% 기준으로 계산했어요.")
+        payload["message"] = (msg + " " + payload["message"]).strip()
+    if drop < BACKTEST_DD_WEAK_BELOW and payload["n_events"] != 0:
+        dds = _bt_dd_series(bars, BACKTEST_DD["lookback"])
+        payload["compare"] = [_bt_dd_summary(bars, dds, lvl, tz_offset)
+                              for lvl in BACKTEST_DD_REF_DROPS if lvl > drop]
+    return payload
+
+
+def _bt_drawdown_payload(symbol, name, bars, tz_offset, drop):
+    spec = BACKTEST_DD
+    dds = _bt_dd_series(bars, spec["lookback"])
+    entries = backtest_dd_entries(bars, drop, spec["lookback"], spec["cooldown"], dds=dds)
+    core = _bt_core(bars, entries, spec, tz_offset)
+    payload = {
+        "ok": True,
+        "mode": "dd",
+        "symbol": symbol,
+        "name": name or symbol,
+        "tf": "1d",
+        "tf_label": spec["tf_label"],
+        "period_label": spec["period_label"],
+        "value": float(drop),
+        "data_from": _bt_date(bars[0][0], tz_offset) if bars else "",
+        "data_to": _bt_date(bars[-1][0], tz_offset) if bars else "",
+        "bar_count": len(bars),
+        "entry_note": f"52주 고점 대비 -{drop:g}% 이하 첫 진입",
+        "note": "",
+        "message": "",
+        "nearest": None,
+        "nearest_label": "",
+        "compare": [],
+        **core,
+    }
+    if core["n_events"] == 0:
+        payload["message"] = f"과거 5년간 -{drop:g}% 이하로 빠진 적이 없습니다."
+        cand = float(math.floor(drop) - 1)
+        while cand >= 1.0:
+            if backtest_dd_entries(bars, cand, spec["lookback"], spec["cooldown"], dds=dds):
+                payload["nearest_label"] = f"-{cand:g}% 이하"
+                payload["nearest"] = _bt_drawdown_payload(symbol, name, bars, tz_offset, cand)
+                break
+            cand -= 1.0
+    elif core["n_complete"] > 0 and core["recommended"] is None:
+        payload["message"] = "과거 표본에서는 모든 목표 타점의 기대수익이 음수였어요."
+    else:
+        payload["message"] = _bt_negative_message(core)
+    return payload
+
+
 # ---------------------------------------------------------------- 디스코드 메시지
 
 
