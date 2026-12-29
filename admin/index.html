@@ -208,7 +208,10 @@
     background:#f6f9fd;border:1px solid #e8eef6;border-radius:9px;padding:7px 9px;
     font-size:12px;color:#1b3554;line-height:1.4;word-break:break-word;
   }
-  .memo-txt{flex:1;min-width:0;white-space:pre-wrap}
+  .memo-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .memo-txt{flex:1;min-width:0;max-width:100%;white-space:pre-wrap}
+  .memo-at{font-size:10px;font-weight:600;color:#8ea1b8;line-height:1.2;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .memo-main .memo-txt{flex:none}
   .memo-acts{display:flex;align-items:center;gap:4px;flex-shrink:0}
   .memo-edit{
     flex-shrink:0;border:1px solid #d5dfec;border-radius:6px;background:#fff;color:#4a627d;
@@ -3630,6 +3633,38 @@
     return arr;
   }
 
+  var DOW = ['일','월','화','수','목','금','토'];
+  function p2(n){ return n < 10 ? '0' + n : '' + n; }
+  // at(ISO 문자열 또는 epoch초/밀리초)을 한국시간 벽시계 Date로 바꾼다. 못 읽으면 null.
+  function toKstDate(at){
+    if(at === null || at === undefined || at === '') return null;
+    var d;
+    if(typeof at === 'number'){
+      d = new Date(at < 1e12 ? at * 1000 : at);
+    }else{
+      var s = String(at).trim();
+      if(!s) return null;
+      if(/^\d+$/.test(s)){
+        var n = Number(s);
+        d = new Date(n < 1e12 ? n * 1000 : n);
+      }else{
+        d = new Date(s);
+      }
+    }
+    if(!d || isNaN(d.getTime())) return null;
+    return new Date(d.getTime() + 9 * 3600 * 1000); // UTC 필드로 KST 벽시계를 읽는다
+  }
+  function fmtAt(at){
+    var k = toKstDate(at);
+    if(!k) return '';
+    return p2(k.getUTCMonth() + 1) + '/' + p2(k.getUTCDate()) + '(' + DOW[k.getUTCDay()] + ') ' + p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes());
+  }
+  function fmtAtFull(at){
+    var k = toKstDate(at);
+    if(!k) return '';
+    return k.getUTCFullYear() + '-' + p2(k.getUTCMonth() + 1) + '-' + p2(k.getUTCDate()) + ' ' + p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes());
+  }
+
   function renderSync(){
     if(!syncEl) return;
     var pending = loadOps().length;
@@ -3692,9 +3727,21 @@
         setTimeout(function(){ try{ einp.focus(); einp.setSelectionRange(einp.value.length, einp.value.length); }catch(e){} }, 10);
         return;
       }
+      var main = document.createElement('div');
+      main.className = 'memo-main';
       var span = document.createElement('span');
       span.className = 'memo-txt';
       span.textContent = item.text;
+      main.appendChild(span);
+      var atTxt = fmtAt(item.at);
+      if(atTxt){
+        var atEl = document.createElement('span');
+        atEl.className = 'memo-at';
+        atEl.textContent = atTxt;
+        var atFull = fmtAtFull(item.at);
+        if(atFull) atEl.title = atFull;
+        main.appendChild(atEl);
+      }
       var acts = document.createElement('div');
       acts.className = 'memo-acts';
       var editBtn = document.createElement('button');
@@ -3711,7 +3758,7 @@
       btn.addEventListener('click', function(){ removeMemo(item.id); });
       acts.appendChild(editBtn);
       acts.appendChild(btn);
-      li.appendChild(span);
+      li.appendChild(main);
       li.appendChild(acts);
       listEl.appendChild(li);
     });
