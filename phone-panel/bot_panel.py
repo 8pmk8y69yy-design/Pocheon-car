@@ -54,7 +54,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 20
+DEFAULT_LOCAL_VERSION = 21
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -156,12 +156,34 @@ def get_lan_ip() -> str:
         return "127.0.0.1"
 
 
+def _parse_nexon_keys(text: str) -> list[str]:
+    """줄바꿈(\n)이나 쉼표(,)로 구분된 API 키를 정리해 목록으로 돌려준다 (공백·빈 줄·중복 제거)."""
+    keys: list[str] = []
+    seen: set[str] = set()
+    for chunk in re.split(r"[\n,]+", text or ""):
+        key = chunk.strip().strip('"').strip("'").strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        keys.append(key)
+    return keys
+
+
+def read_nexon_keys() -> list[str]:
+    try:
+        return _parse_nexon_keys(NEXON_KEY_FILE.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return []
+
+
+def nexon_key_count() -> int:
+    """nexon_api_key.txt 에 저장된 서든어택 API 키 개수."""
+    return len(read_nexon_keys())
+
+
 def has_nexon_key() -> bool:
     """서든어택 !!조회 용 NEXON Open API 키(nexon_api_key.txt)가 저장돼 있는지."""
-    try:
-        return NEXON_KEY_FILE.exists() and bool(NEXON_KEY_FILE.read_text(encoding="utf-8", errors="replace").strip())
-    except OSError:
-        return False
+    return nexon_key_count() > 0
 
 
 def _load_panel_state() -> dict:
@@ -1027,6 +1049,7 @@ HTML_PAGE = """<!doctype html>
   .delbtn{border:0;background:transparent;color:#6b7280;font-size:15px;font-weight:700;cursor:pointer;padding:2px 3px;line-height:1}
   .delbtn:active{color:#ef4444}
   input{width:100%;padding:10px;border-radius:10px;border:1px solid #374151;background:#0f1217;color:#fff;font-size:12px;margin:6px 0}
+  textarea#nexonKeyInput{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #374151;background:#0f1217;color:#fff;font-size:11px;line-height:1.45;margin:6px 0;resize:vertical;min-height:52px;font-family:monospace;word-break:break-all}
   .btn-sub{width:100%;border:0;border-radius:10px;background:#2b313d;color:#e5e7eb;padding:10px;font-size:12px;font-weight:700;cursor:pointer}
   .link-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:#9ca3af;margin-top:6px}
   .link-row a{color:#60a5fa;text-decoration:none;word-break:break-all}
@@ -1188,8 +1211,8 @@ HTML_PAGE = """<!doctype html>
       <button class="btn-sub" onclick="saveCfToken()">토큰 저장</button>
       <div id="cfTokenState" class="muted" style="margin-top:6px">○ 미설정 (임시 주소 사용)</div>
       <div class="nexset">
-        <div class="hint" style="margin-top:12px;padding-top:10px;border-top:1px solid #2b313d">🎮 서든어택 <b>!!조회</b> 에 쓰는 NEXON Open API 키예요. 저장하면 선심봇을 다시 켜지 않아도 바로 적용됩니다. 비우고 저장하면 지워집니다.</div>
-        <input id="nexonKeyInput" type="password" placeholder="NEXON Open API 키 붙여넣기" autocomplete="off" aria-label="서든어택 NEXON Open API 키">
+        <div class="hint" style="margin-top:12px;padding-top:10px;border-top:1px solid #2b313d">🎮 서든어택 <b>!!조회</b> 에 쓰는 NEXON Open API 키예요. 여러 개면 줄바꿈이나 쉼표로 구분해 한 번에 넣으면 키마다 나눠 병렬로 조회해요. 저장하면 선심봇을 다시 켜지 않아도 바로 적용됩니다. 비우고 저장하면 지워집니다.</div>
+        <textarea id="nexonKeyInput" rows="2" placeholder="NEXON Open API 키 붙여넣기 (여러 개는 줄바꿈·쉼표로 구분)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="서든어택 NEXON Open API 키 (여러 개 가능)"></textarea>
         <button class="btn-sub" onclick="saveNexonKey()">서든 키 저장</button>
         <div id="nexonKeyState" class="muted" style="margin-top:6px">○ 미설정</div>
       </div>
@@ -1337,12 +1360,13 @@ async function refresh() {
     cts.textContent = hasCfToken ? '● 고정 도메인 토큰 저장됨' : '○ 미설정 (임시 주소 사용)';
     cts.style.color = hasCfToken ? '#4ade80' : '#9ca3af';
     hasNexonKey = !!d.has_nexon_key;
+    const nexonKeyCount = Number(d.nexon_key_count || 0);
     const nks = document.getElementById('nexonKeyState');
-    nks.textContent = hasNexonKey ? '● 서든어택 조회 API 키 저장됨' : '○ 미설정';
+    nks.textContent = hasNexonKey ? ('● 서든어택 조회 API 키 ' + nexonKeyCount + '개 저장됨' + (nexonKeyCount > 1 ? ' (분산 조회)' : '')) : '○ 미설정';
     nks.style.color = hasNexonKey ? '#4ade80' : '#9ca3af';
     const nkEl = document.getElementById('nexonKeyInput');
     if (document.activeElement !== nkEl) {
-      nkEl.placeholder = hasNexonKey ? '저장됨 (변경 시 새 키 입력)' : 'NEXON Open API 키 붙여넣기';
+      nkEl.placeholder = hasNexonKey ? '저장됨 (변경 시 새 키 입력 · 여러 개는 줄바꿈·쉼표로 구분)' : 'NEXON Open API 키 붙여넣기 (여러 개는 줄바꿈·쉼표로 구분)';
     }
     const rsi = d.rsi_latest || {};
     document.getElementById('rsiTime').textContent = rsi.updated_at ? rsi.updated_at : (st.rsi ? '갱신 대기 중' : '켜면 1분마다 갱신');
@@ -1715,6 +1739,7 @@ class Handler(BaseHTTPRequestHandler):
                 "has_webhook": has_wh,
                 "has_cf_token": bool(cf_token),
                 "has_nexon_key": has_nexon_key(),
+                "nexon_key_count": nexon_key_count(),
                 "cf_mode": "named" if cf_token else "quick",
                 "lan_ip": get_lan_ip(),
                 "port": PORT,
@@ -1989,20 +2014,21 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError as exc:
                     self._send_json({"ok": False, "message": f"삭제 오류: {exc}"}, 500)
                     return
-                self._send_json({"ok": True, "has_nexon_key": False,
+                self._send_json({"ok": True, "has_nexon_key": False, "nexon_key_count": 0,
                                  "message": "서든어택 조회 API 키를 지웠어요."})
                 return
-            if len(val) > 512 or any(ch.isspace() for ch in val):
-                self._send_json({"ok": False,
+            keys = _parse_nexon_keys(val)
+            if not keys or any(len(k) > 512 or any(ch.isspace() for ch in k) for k in keys):
+                self._send_json({"ok": False, "nexon_key_count": nexon_key_count(),
                                  "message": "API 키 형식이 올바르지 않아요. 키를 다시 복사해 주세요."}, 400)
                 return
             try:
-                NEXON_KEY_FILE.write_text(val + "\n", encoding="utf-8")
+                NEXON_KEY_FILE.write_text("\n".join(keys) + "\n", encoding="utf-8")
             except OSError as exc:
                 self._send_json({"ok": False, "message": f"저장 오류: {exc}"}, 500)
                 return
-            self._send_json({"ok": True, "has_nexon_key": True,
-                             "message": "서든어택 조회 API 키 저장됨! !!조회 로 바로 확인해 보세요."})
+            self._send_json({"ok": True, "has_nexon_key": True, "nexon_key_count": len(keys),
+                             "message": f"서든어택 조회 API 키 {len(keys)}개 저장됨! !!조회 로 바로 확인해 보세요."})
             return
 
         # ---------------------------------------------------------- 고정 도메인 토큰

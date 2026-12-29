@@ -1194,20 +1194,29 @@ def build_melon_query(title: str, artist: str) -> str:
 #   GET /match?ouid=..&match_mode=모드  → 최근 매치 목록(킬·데스·어시·승패·시각)
 #   GET /match-detail?match_id=..      → 참가자별 킬·데스·헤드샷·딜량·어시
 #   (헤더 x-nxopen-api-key 에 NEXON Open API 키)
-# - 개발 단계 API 키 한도는 초당 5회라서 전역 제한기로 초당 4회 이하로 간격을 두고,
-#   매치 상세 20판은 3개씩 병렬로 받는다. 429/5xx 는 백오프로 최대 3번 재시도한다.
+# - v21: nexon_api_key.txt 에 여러 키를 줄바꿈·쉼표로 구분해 저장할 수 있고,
+#   키마다 독립 속도제한기(키당 초당 4.5회, 최소 0.22초 간격)를 둔다.
+#   매치 상세 20판은 여러 키에 라운드 로빈으로 나눠 병렬 조회하고,
+#   한도 초과(OPENAPI00007 / 429)를 만난 키는 즉시 제외해 다른 남은 키로 폴백한다.
+#   모든 키가 한도 초과일 때만 한도 초과 안내를 돌려준다.
 # - /match 는 match_mode 가 필수라 개인전·데스매치·폭파미션·진짜를 모아라 4개를 각각 조회해 합친다.
+# - 매치 데이터는 메모리에서만 다루고 디스크 캐시 파일은 만들지 않는다.
 
 NEXON_API_BASE = "https://open.api.nexon.com/suddenattack/v1"
 NEXON_API_KEY_FILE = os.path.join(BASE_DIR, "nexon_api_key.txt")
 NEXON_MATCH_MODES = ("개인전", "데스매치", "폭파미션", "진짜를 모아라")
 NEXON_RECENT_MATCHES = 20          # 최근 몇 판을 집계할지
 NEXON_TIMEOUT_SEC = 10.0
-NEXON_RATE_LIMIT_PER_SEC = 4.0     # 개발 단계 키 한도(초당 5회) 아래로 여유를 둔다
-NEXON_CONCURRENCY = 4              # 매치 상세 동시 조회 수 (전역 제한기가 초당 4회로 조절)
+NEXON_RATE_LIMIT_PER_SEC = 4.5     # 키 하나당 초당 요청 수 (개발 단계 키 한도 초당 5회 아래)
+NEXON_MIN_INTERVAL_SEC = 0.22      # 키 하나당 요청 사이 최소 간격
+NEXON_CONCURRENCY = 4              # 키 하나당 매치 상세 동시 조회 수 (키가 N개면 N*4)
 NEXON_MAX_ATTEMPTS = 3
 NEXON_OUID_CACHE_TTL = 600.0
-NEXON_RETRYABLE_CODES = {"OPENAPI00001", "OPENAPI00007", "OPENAPI00009", "OPENAPI00010", "OPENAPI00011"}
+NEXON_RATE_LIMIT_CODE = "OPENAPI00007"
+NEXON_BAD_KEY_CODE = "OPENAPI00005"
+NEXON_KEY_COOLDOWN_SEC = 1.0       # 한도 초과를 본 키를 잠시 뒤로 미루는 시간
+NEXON_BAD_KEY_COOLDOWN_SEC = 60.0  # 잘못된 키는 더 오래 뒤로 미룬다
+NEXON_RETRYABLE_CODES = {"OPENAPI00001", "OPENAPI00009", "OPENAPI00010", "OPENAPI00011"}
 NEXON_ERROR_TEXT = {
     "OPENAPI00001": "넥슨 API 서버에 일시적인 오류가 났어요. 잠시 후 다시 시도해 주세요.",
     "OPENAPI00002": "넥슨 API 접근 권한이 없어요. 서든어택용 API 키인지 확인해 주세요.",
@@ -1232,31 +1241,50 @@ class NexonApiError(Exception):
         self.status = status
 
 
-def read_nexon_api_key(path: Optional[str] = None) -> Optional[str]:
-    """nexon_api_key.txt(또는 환경변수 NEXON_API_KEY)에서 API 키를 읽는다.
+def parse_nexon_api_keys(text: str) -> List[str]:
+    """줄바꿈(\n)이나 쉼표(,)로 구분된 API 키 문자열을 정리해 목록으로 돌려준다.
+
+    빈 줄·앞뒤 공백·따옴표·중복은 자동으로 정리한다. 키 하나만 있어도 그대로 동작한다.
+    """
+    keys: List[str] = []
+    seen = set()
+    for chunk in re.split(r"[\n,]+", text or ""):
+        key = chunk.strip().strip('"').strip("'").strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        keys.append(key)
+    return keys
+
+
+def read_nexon_api_keys(path: Optional[str] = None) -> List[str]:
+    """nexon_api_key.txt(또는 환경변수 NEXON_API_KEY)에서 API 키 여러 개를 읽는다.
 
     명령어를 칠 때마다 새로 읽으므로 리모컨에서 키를 저장하면 봇을 다시 켜지 않아도 바로 적용된다.
+    기존 단일 키 파일(한 줄)과 100% 호환된다.
     """
-    env_key = (os.environ.get("NEXON_API_KEY") or "").strip()
-    if env_key:
-        return env_key
+    env_keys = parse_nexon_api_keys(os.environ.get("NEXON_API_KEY") or "")
+    if env_keys:
+        return env_keys
     target = path or NEXON_API_KEY_FILE
     try:
         with open(target, "r", encoding="utf-8-sig", errors="ignore") as fh:
-            for raw in fh:
-                line = raw.strip().strip('"').strip("'").strip()
-                if line:
-                    return line
+            return parse_nexon_api_keys(fh.read())
     except OSError:
-        return None
-    return None
+        return []
+
+
+def read_nexon_api_key(path: Optional[str] = None) -> Optional[str]:
+    """첫 번째 API 키 하나만 돌려준다 (기존 호출부·단일 키 호환)."""
+    keys = read_nexon_api_keys(path)
+    return keys[0] if keys else None
 
 
 class _RateLimiter:
-    """여러 스레드에서 불러도 요청 사이 간격을 지켜 주는 간단한 초당 제한기."""
+    """여러 스레드에서 불러도 요청 사이 간격을 지켜 주는 간단한 초당 제한기 (키 하나당 하나)."""
 
-    def __init__(self, rate_per_sec: float):
-        self._interval = 1.0 / max(0.1, float(rate_per_sec))
+    def __init__(self, rate_per_sec: float, min_interval: float = 0.0):
+        self._interval = max(1.0 / max(0.1, float(rate_per_sec)), float(min_interval or 0.0))
         self._lock = threading.Lock()
         self._next_at = 0.0
 
@@ -1270,9 +1298,75 @@ class _RateLimiter:
             self._next_at = max(now, self._next_at) + self._interval
 
 
-_nexon_rate_limiter = _RateLimiter(NEXON_RATE_LIMIT_PER_SEC)
+class _NexonKeyRing:
+    """등록된 API 키들을 라운드 로빈으로 돌려주고, 한도 초과를 본 키는 잠시 뒤로 미룬다."""
+
+    def __init__(self, keys: List[str]):
+        self.keys = list(keys)
+        self._lock = threading.Lock()
+        self._idx = 0
+        self._cooldown: Dict[str, float] = {}
+
+    def next_key(self, exclude: Optional[set] = None) -> Optional[str]:
+        """다음 요청에 쓸 키. exclude(이번 요청에서 이미 한도 초과를 본 키)는 건너뛴다.
+
+        쿨다운 중인 키는 먼저 피하고, 그런 키밖에 없으면 그대로 쓴다.
+        쓸 수 있는 키가 하나도 없으면 None.
+        """
+        now = time.monotonic()
+        with self._lock:
+            n = len(self.keys)
+            if n == 0:
+                return None
+            for ignore_cooldown in (False, True):
+                for i in range(n):
+                    key = self.keys[(self._idx + i) % n]
+                    if exclude and key in exclude:
+                        continue
+                    if not ignore_cooldown and self._cooldown.get(key, 0.0) > now:
+                        continue
+                    self._idx = (self._idx + i + 1) % n
+                    return key
+        return None
+
+    def mark_rate_limited(self, key: str, cooldown: float = NEXON_KEY_COOLDOWN_SEC) -> None:
+        with self._lock:
+            until = time.monotonic() + max(0.0, float(cooldown))
+            self._cooldown[key] = max(self._cooldown.get(key, 0.0), until)
+
+
+def _coerce_key_ring(api_key) -> _NexonKeyRing:
+    """str(키 1개 또는 줄바꿈/쉼표 목록) · 목록 · _NexonKeyRing 을 모두 _NexonKeyRing 으로 맞춘다."""
+    if isinstance(api_key, _NexonKeyRing):
+        return api_key
+    if isinstance(api_key, str):
+        return _NexonKeyRing(parse_nexon_api_keys(api_key))
+    if isinstance(api_key, (list, tuple, set)):
+        keys: List[str] = []
+        seen = set()
+        for item in api_key:
+            for key in parse_nexon_api_keys(str(item)):
+                if key not in seen:
+                    seen.add(key)
+                    keys.append(key)
+        return _NexonKeyRing(keys)
+    return _NexonKeyRing([])
+
+
+_nexon_limiters: Dict[str, _RateLimiter] = {}
+_nexon_limiters_lock = threading.Lock()
 _nexon_ouid_cache: Dict[str, Tuple[str, float]] = {}
 _nexon_ouid_lock = threading.Lock()
+
+
+def _nexon_limiter_for(api_key: str) -> _RateLimiter:
+    """키마다 독립된 속도제한기를 하나씩 만들어 돌려준다."""
+    with _nexon_limiters_lock:
+        limiter = _nexon_limiters.get(api_key)
+        if limiter is None:
+            limiter = _RateLimiter(NEXON_RATE_LIMIT_PER_SEC, NEXON_MIN_INTERVAL_SEC)
+            _nexon_limiters[api_key] = limiter
+        return limiter
 
 
 def _nexon_error_info(raw: bytes) -> Tuple[str, str]:
@@ -1287,54 +1381,96 @@ def _nexon_error_info(raw: bytes) -> Tuple[str, str]:
     return str(err.get("name") or ""), str(err.get("message") or "")
 
 
-def _nexon_get_json(path: str, params: Dict[str, str], api_key: str) -> dict:
-    """NEXON Open API GET 요청 (헤더 x-nxopen-api-key). 실패하면 NexonApiError."""
+def _nexon_http_json(url: str, api_key: str) -> dict:
+    """NEXON Open API GET 한 번 호출. 실패하면 코드·상태가 담긴 NexonApiError."""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "x-nxopen-api-key": api_key,
+            "Accept": "application/json",
+            "User-Agent": "seonsim-music-bot/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=NEXON_TIMEOUT_SEC) as resp:
+            raw = resp.read()
+        data = json.loads(raw.decode("utf-8", errors="replace"))
+        if not isinstance(data, dict):
+            raise NexonApiError("넥슨 API 응답 형식이 예상과 달라요.")
+        return data
+    except NexonApiError:
+        raise
+    except urllib.error.HTTPError as exc:
+        try:
+            raw = exc.read()
+        except Exception:  # noqa: BLE001
+            raw = b""
+        code, _detail = _nexon_error_info(raw)
+        status = int(exc.code or 0)
+        message = NEXON_ERROR_TEXT.get(code) or (
+            f"넥슨 API 오류가 났어요 ({code or status}). 잠시 후 다시 시도해 주세요."
+        )
+        raise NexonApiError(message, code, status) from exc
+    except Exception as exc:  # noqa: BLE001 - 연결 오류·시간 초과·JSON 깨짐
+        raise NexonApiError(
+            "넥슨 API에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요."
+        ) from exc
+
+
+def _nexon_get_json(path: str, params: Dict[str, str], api_key) -> dict:
+    """NEXON Open API GET 요청. 등록된 여러 키에 분산하고 한도 초과 키는 즉시 폴백한다.
+
+    - api_key 에 키 문자열·목록·_NexonKeyRing 어느 것을 넘겨도 된다.
+    - 요청마다 속도제한기가 있는 키를 라운드 로빈으로 골라, 키가 N개면 초당 N*4.5회까지 나온다.
+    - 특정 키가 429/OPENAPI00007 이면 즉시 다른 남은 키로 재시도한다.
+    - 모든 키가 한도 초과(또는 사용 불가)일 때만 오류를 돌려준다.
+    """
+    ring = _coerce_key_ring(api_key)
+    if not ring.keys:
+        raise NexonApiError(
+            "NEXON Open API 키가 아직 없어요. 공기계 리모컨 하단 설정 '📱 접속 주소 · 고정 도메인 설정' 안의 "
+            "서든어택 API 키 칸에 키를 저장해 주세요."
+        )
     base = str(NEXON_API_BASE).rstrip("/")
     query = urllib.parse.urlencode(params)
     url = f"{base}{path}" + (f"?{query}" if query else "")
-    last_error: Optional[NexonApiError] = None
-    for attempt in range(NEXON_MAX_ATTEMPTS):
-        _nexon_rate_limiter.acquire()
-        req = urllib.request.Request(
-            url,
-            headers={
-                "x-nxopen-api-key": api_key,
-                "Accept": "application/json",
-                "User-Agent": "seonsim-music-bot/1.0",
-            },
-        )
+    exhausted: set = set()  # 이번 요청에서 한도 초과·잘못된 키로 확인된 키
+    rate_limit_error: Optional[NexonApiError] = None
+    other_error: Optional[NexonApiError] = None
+    transient_attempt = 0
+    while True:
+        key = ring.next_key(exclude=exhausted)
+        if key is None:
+            # 모든 키가 한도 초과일 때만 한도 초과 안내를 돌려준다.
+            if rate_limit_error is not None:
+                raise rate_limit_error
+            if other_error is not None:
+                raise other_error
+            raise NexonApiError(
+                NEXON_ERROR_TEXT[NEXON_RATE_LIMIT_CODE], NEXON_RATE_LIMIT_CODE, 429
+            )
+        _nexon_limiter_for(key).acquire()
         try:
-            with urllib.request.urlopen(req, timeout=NEXON_TIMEOUT_SEC) as resp:
-                raw = resp.read()
-            data = json.loads(raw.decode("utf-8", errors="replace"))
-            if not isinstance(data, dict):
-                raise NexonApiError("넥슨 API 응답 형식이 예상과 달라요.")
-            return data
-        except NexonApiError:
+            return _nexon_http_json(url, key)
+        except NexonApiError as exc:
+            if exc.status == 429 or exc.code == NEXON_RATE_LIMIT_CODE:
+                # 이 키는 한도 초과 → 같은 키로 기다렸다 재시도하지 않고 바로 다른 키로 폴백
+                ring.mark_rate_limited(key)
+                exhausted.add(key)
+                rate_limit_error = exc
+                continue
+            if exc.code == NEXON_BAD_KEY_CODE:
+                # 잘못된 키도 다른 키가 남아 있으면 그 키로 이어 간다
+                ring.mark_rate_limited(key, NEXON_BAD_KEY_COOLDOWN_SEC)
+                exhausted.add(key)
+                other_error = exc
+                continue
+            if exc.code in NEXON_RETRYABLE_CODES or exc.status == 0:
+                transient_attempt += 1
+                if transient_attempt < NEXON_MAX_ATTEMPTS:
+                    time.sleep(0.8 * (2 ** (transient_attempt - 1)) + random.random() * 0.3)
+                    continue
             raise
-        except urllib.error.HTTPError as exc:
-            try:
-                raw = exc.read()
-            except Exception:  # noqa: BLE001
-                raw = b""
-            code, _detail = _nexon_error_info(raw)
-            message = NEXON_ERROR_TEXT.get(code) or (
-                f"넥슨 API 오류가 났어요 ({code or exc.code}). 잠시 후 다시 시도해 주세요."
-            )
-            last_error = NexonApiError(message, code, int(exc.code or 0))
-            if code in NEXON_RETRYABLE_CODES and attempt + 1 < NEXON_MAX_ATTEMPTS:
-                time.sleep(0.8 * (2 ** attempt) + random.random() * 0.3)
-                continue
-            raise last_error from exc
-        except Exception as exc:  # noqa: BLE001 - 연결 오류·시간 초과·JSON 깨짐
-            last_error = NexonApiError(
-                "넥슨 API에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요."
-            )
-            if attempt + 1 < NEXON_MAX_ATTEMPTS:
-                time.sleep(0.5 * (attempt + 1))
-                continue
-            raise last_error from exc
-    raise last_error or NexonApiError("넥슨 API 요청에 실패했어요.")
 
 
 def nexon_get_ouid(nickname: str, api_key: str, *, use_cache: bool = True) -> str:
@@ -1367,29 +1503,44 @@ def nexon_get_ouid(nickname: str, api_key: str, *, use_cache: bool = True) -> st
     return ouid
 
 
-def nexon_get_recent_summaries(ouid: str, api_key: str, limit: int = NEXON_RECENT_MATCHES) -> List[dict]:
-    """모든 게임 모드의 최근 매치 목록을 합쳐 최신순 상위 limit 판을 돌려준다."""
+def nexon_get_recent_summaries(ouid: str, api_key, limit: int = NEXON_RECENT_MATCHES) -> List[dict]:
+    """모든 게임 모드의 최근 매치 목록을 합쳐 최신순 상위 limit 판을 돌려준다.
+
+    v21: 모드 4개의 /match 요청도 여러 키에 나눠 동시에 보낸다.
+    """
+    ring = _coerce_key_ring(api_key)
     merged: Dict[str, dict] = {}
     errors: List[NexonApiError] = []
-    for mode in NEXON_MATCH_MODES:
-        try:
-            data = _nexon_get_json("/match", {"ouid": ouid, "match_mode": mode}, api_key)
-        except NexonApiError as exc:
-            errors.append(exc)
-            continue
-        items = data.get("match")
-        if not isinstance(items, list):
-            continue
-        for item in items:
-            if not isinstance(item, dict):
+
+    def _fetch_mode(mode: str) -> dict:
+        return _nexon_get_json("/match", {"ouid": ouid, "match_mode": mode}, ring)
+
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=len(NEXON_MATCH_MODES), thread_name_prefix="nexon-mode"
+    ) as pool:
+        futures = [(mode, pool.submit(_fetch_mode, mode)) for mode in NEXON_MATCH_MODES]
+        for mode, fut in futures:
+            try:
+                data = fut.result()
+            except NexonApiError as exc:
+                errors.append(exc)
                 continue
-            mid = str(item.get("match_id") or "").strip()
-            if not mid or mid in merged:
+            except Exception as exc:  # noqa: BLE001 - 한 모드 실패로 전체를 막지 않는다
+                logger.debug("매치 목록 조회 실패(%s): %s", mode, exc)
                 continue
-            entry = dict(item)
-            if not entry.get("match_mode"):
-                entry["match_mode"] = mode
-            merged[mid] = entry
+            items = data.get("match")
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                mid = str(item.get("match_id") or "").strip()
+                if not mid or mid in merged:
+                    continue
+                entry = dict(item)
+                if not entry.get("match_mode"):
+                    entry["match_mode"] = mode
+                merged[mid] = entry
     if not merged and errors:
         raise errors[0]
     ordered = sorted(
@@ -1400,27 +1551,41 @@ def nexon_get_recent_summaries(ouid: str, api_key: str, limit: int = NEXON_RECEN
     return ordered[:limit]
 
 
-def nexon_get_match_details(match_ids: List[str], api_key: str) -> Dict[str, dict]:
-    """매치 상세를 최대 NEXON_CONCURRENCY 개씩 병렬로 받는다. 실패한 판은 빼고 돌려준다."""
+def nexon_get_match_details(match_ids: List[str], api_key) -> Dict[str, dict]:
+    """매치 상세를 여러 키에 라운드 로빈으로 나눠 병렬로 받는다. 실패한 판은 빼고 돌려준다.
+
+    모든 키가 한도 초과라 한 판도 못 받으면 한도 초과 안내(NexonApiError)를 올린다.
+    """
     details: Dict[str, dict] = {}
     ids = [str(mid) for mid in match_ids if str(mid or "").strip()]
     if not ids:
         return details
-    workers = max(1, min(NEXON_CONCURRENCY, len(ids)))
+    ring = _coerce_key_ring(api_key)
+    key_count = max(1, len(ring.keys))
+    workers = max(1, min(len(ids), NEXON_CONCURRENCY * key_count))
+    rate_limit_errors: List[NexonApiError] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers, thread_name_prefix="nexon") as pool:
         future_map = {
-            pool.submit(_nexon_get_json, "/match-detail", {"match_id": mid}, api_key): mid
+            pool.submit(_nexon_get_json, "/match-detail", {"match_id": mid}, ring): mid
             for mid in ids
         }
         for fut in concurrent.futures.as_completed(future_map):
             mid = future_map[fut]
             try:
                 detail = fut.result()
+            except NexonApiError as exc:
+                if exc.status == 429 or exc.code == NEXON_RATE_LIMIT_CODE:
+                    rate_limit_errors.append(exc)
+                logger.debug("매치 상세 조회 실패(%s): %s", mid, exc)
+                continue
             except Exception as exc:  # noqa: BLE001 - 한 판 상세 실패로 전체를 막지 않는다
                 logger.debug("매치 상세 조회 실패(%s): %s", mid, exc)
                 continue
             if isinstance(detail, dict) and isinstance(detail.get("match_detail"), list):
                 details[mid] = detail
+    if rate_limit_errors and len(details) < len(ids):
+        # 모든 키가 한도 초과인 순간이 있었다면 조용히 빼지 않고 한도 초과 안내를 돌려준다.
+        raise rate_limit_errors[0]
     return details
 
 
@@ -1565,31 +1730,35 @@ def aggregate_suddenattack_stats(
 
 def fetch_suddenattack_recent(
     nickname: str,
-    api_key: Optional[str] = None,
+    api_key=None,
     limit: int = NEXON_RECENT_MATCHES,
     *,
     use_cache: bool = True,
 ) -> dict:
-    """닉네임 하나로 ouid → 최근 매치 목록 → 매치 상세까지 받아 최근 limit 판 통계를 돌려준다."""
+    """닉네임 하나로 ouid → 최근 매치 목록 → 매치 상세까지 받아 최근 limit 판 통계를 돌려준다.
+
+    v21: api_key 에 단일 키 문자열·여러 키 문자열(줄바꿈/쉼표)·키 목록·None 을 넘길 수 있다.
+    None 이면 nexon_api_key.txt 에 저장된 모든 키를 읽는다.
+    """
     name = (nickname or "").strip()
     if not name:
         raise NexonApiError("사용법: `!!조회 <닉네임>` — 조회할 닉네임을 함께 입력해 주세요.")
-    key = (api_key if api_key is not None else read_nexon_api_key()) or ""
-    key = key.strip()
-    if not key:
+    key_source = api_key if api_key is not None else read_nexon_api_keys()
+    ring = _coerce_key_ring(key_source)
+    if not ring.keys:
         raise NexonApiError(
             "NEXON Open API 키가 아직 없어요. 공기계 리모컨 하단 설정 '📱 접속 주소 · 고정 도메인 설정' 안의 "
             "서든어택 API 키 칸에 키를 저장해 주세요."
         )
-    ouid = nexon_get_ouid(name, key, use_cache=use_cache)
-    summaries = nexon_get_recent_summaries(ouid, key, limit)
+    ouid = nexon_get_ouid(name, ring, use_cache=use_cache)
+    summaries = nexon_get_recent_summaries(ouid, ring, limit)
     if not summaries:
         raise NexonApiError(
             f"'{name}' 님의 최근 서든어택 매치 기록이 없어요. "
             "최근에 플레이하지 않았거나 기록이 아직 반영되지 않았어요(게임 데이터는 평균 10분 후 반영)."
         )
     match_ids = [str(m.get("match_id") or "") for m in summaries if m.get("match_id")]
-    details = nexon_get_match_details(match_ids, key)
+    details = nexon_get_match_details(match_ids, ring)
     return aggregate_suddenattack_stats(name, ouid, summaries, details, limit)
 
 
@@ -2861,8 +3030,8 @@ class MusicBot(discord.Client):
                 f"사용법: `{p}조회 <닉네임>`\n예) `{p}조회 선심`"
             )
             return
-        api_key = read_nexon_api_key()
-        if not api_key:
+        api_keys = read_nexon_api_keys()
+        if not api_keys:
             await message.channel.send(
                 "⚠️ 서든어택 조회용 NEXON Open API 키가 아직 없어요.\n"
                 "공기계 리모컨 하단의 '📱 접속 주소 · 고정 도메인 설정'을 펼쳐 "
@@ -2871,8 +3040,9 @@ class MusicBot(discord.Client):
             return
 
         # 전역 asyncio.Lock: !!조회 가 동시에 여러 번 들어와도 한 명씩 차례대로 처리한다.
-        # (넥슨 개발 단계 키 초당 5회 제한 → 요청 간격은 전역 _nexon_rate_limiter 가 4회/초로 지키고,
-        #  429/5xx 는 _nexon_get_json 이 백오프로 최대 3번 재시도한다)
+        # (v21: 등록된 키마다 독립 속도제한기(초당 4.5회·최소 0.22초)를 두고,
+        #  매치 목록·상세 요청을 여러 키에 라운드 로빈으로 나눠 병렬 호출하며,
+        #  429/OPENAPI00007 을 만난 키는 다른 남은 키로 즉시 폴백한다)
         lock = getattr(self, "_lookup_lock", None)
         if lock is None:
             lock = asyncio.Lock()
@@ -2898,7 +3068,7 @@ class MusicBot(discord.Client):
         try:
             async with lock:
                 result = await loop.run_in_executor(
-                    None, fetch_suddenattack_recent, nickname, api_key, NEXON_RECENT_MATCHES
+                    None, fetch_suddenattack_recent, nickname, api_keys, NEXON_RECENT_MATCHES
                 )
         except NexonApiError as exc:
             logger.info("[조회] 실패 (%s): %s", nickname, exc.message)
