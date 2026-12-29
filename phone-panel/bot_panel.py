@@ -14,7 +14,8 @@ import tempfile
 import threading
 import time
 import urllib.request
-from datetime import date, datetime, timedelta
+import uuid
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -54,7 +55,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 22
+DEFAULT_LOCAL_VERSION = 23
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -710,6 +711,77 @@ def toggle_blog() -> bool:
     return on
 
 
+# ---------------------------------------------------------------- 릴스 업로드 요청 (v23)
+# 상단 '릴스' 버튼 → 확인 팝업 → POST /trigger_reels 이면 panel_state.json 의 reels_request 에
+# {"requested": true, "requested_at": ISO시각, "request_id": ...} 를 저장한다.
+# 공기계 프로세스를 새로 띄우지 않고 상태만 남기며, 피클(예약 작업)이 /status 로 읽어
+# 업로드를 시작·마친 뒤 POST /clear_reels_request 로 비울 수 있다.
+
+REELS_REQUEST_DEFAULT: dict = {"requested": False, "requested_at": None, "request_id": None}
+REELS_KST = timezone(timedelta(hours=9))
+
+
+def _reels_request_from_state(state: dict) -> dict:
+    raw = state.get("reels_request") if isinstance(state, dict) else None
+    if not isinstance(raw, dict):
+        raw = {}
+    return {
+        "requested": bool(raw.get("requested")),
+        "requested_at": raw.get("requested_at"),
+        "request_id": raw.get("request_id"),
+    }
+
+
+def reels_request_state() -> dict:
+    """현재 릴스 업로드 요청 상태 {requested, requested_at, request_id}."""
+    return _reels_request_from_state(_load_panel_state())
+
+
+def ensure_reels_default() -> None:
+    """panel_state.json 에 reels_request 가 아직 없으면 기본값(요청 없음)으로 저장한다."""
+    state = _load_panel_state()
+    if not isinstance(state.get("reels_request"), dict):
+        state["reels_request"] = dict(REELS_REQUEST_DEFAULT)
+        try:
+            STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+        except OSError:
+            pass
+
+
+def trigger_reels_request() -> dict:
+    """릴스 업로드 요청을 저장한다. 이미 requested=true 면 중복으로 쌓지 않고 기존 요청을 돌려준다."""
+    state = _load_panel_state()
+    current = _reels_request_from_state(state)
+    if current["requested"]:
+        current["already"] = True
+        return current
+    now_kst = datetime.now(REELS_KST)
+    new = {
+        "requested": True,
+        "requested_at": now_kst.isoformat(timespec="seconds"),
+        "request_id": f"{now_kst.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:8]}",
+    }
+    state["reels_request"] = dict(new)
+    try:
+        STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+    except OSError:
+        pass
+    result = dict(new)
+    result["already"] = False
+    return result
+
+
+def clear_reels_request() -> dict:
+    """릴스 업로드 요청을 비운다 (피클이 업로드를 시작하거나 마친 뒤 호출)."""
+    state = _load_panel_state()
+    state["reels_request"] = dict(REELS_REQUEST_DEFAULT)
+    try:
+        STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+    except OSError:
+        pass
+    return dict(REELS_REQUEST_DEFAULT)
+
+
 def load_blog_state() -> dict | None:
     """blog_state.json → {logNo: {title, comments, likes}}. 파일이 없거나 깨졌으면 None(첫 실행)."""
     try:
@@ -1013,17 +1085,27 @@ HTML_PAGE = """<!doctype html>
   body{margin:0;background:#111318;color:#f1f3f5;min-height:100vh;display:flex;justify-content:center;padding:12px}
   .wrap{width:100%;max-width:460px}
   .card{background:#1b1f27;border:1px solid #2b313d;border-radius:18px;padding:12px;margin-bottom:10px}
-  .bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-  .mini{display:flex;align-items:center;gap:5px;border-radius:13px;padding:8px 6px;cursor:pointer;border:1.5px solid #2b313d;background:#151820;text-align:left;color:#f1f3f5;transition:.12s;min-width:0}
+  .bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .mini{display:flex;align-items:center;gap:3px;border-radius:12px;padding:8px 4px;cursor:pointer;border:1.5px solid #2b313d;background:#151820;text-align:left;color:#f1f3f5;transition:.12s;min-width:0}
   .mini:active{transform:scale(.97)}
   .mini.on{background:#143524;border-color:#22c55e}
   .mini.off{background:#241c21;border-color:#ef444488}
-  .ico{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex-shrink:0}
+  .mini.idle{background:#151820;border-color:#2b313d}
+  .ico{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;flex-shrink:0}
   .mini.on .ico{background:#22c55e;color:#052e16}
   .mini.off .ico{background:#ef4444;color:#fff}
+  .mini.idle .ico{background:#3b4557;color:#e2e8f0}
   .mini .mtx{min-width:0}
-  .m-name{font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .m-st{font-size:9.5px;margin-top:1px;white-space:nowrap}
+  .m-name{font-size:11px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-st{font-size:9px;margin-top:1px;white-space:nowrap}
+  .mini.idle .m-st{color:#9ca3af}
+  @media (max-width:345px){
+    .bar{gap:3px}
+    .mini{padding:7px 3px;gap:2px}
+    .ico{width:17px;height:17px;font-size:9px}
+    .m-name{font-size:9.5px}
+    .m-st{font-size:8.5px}
+  }
   .autohint{font-size:9.5px;color:#6b7280;text-align:right;margin-top:5px;line-height:1.2;letter-spacing:-.1px}
   .mini.on .m-st{color:#4ade80}
   .mini.off .m-st{color:#f87171}
@@ -1127,6 +1209,17 @@ HTML_PAGE = """<!doctype html>
   .btex b.open{color:#93c5fd}
   .btnote{margin-top:10px;font-size:10px;color:#6b7280;line-height:1.4}
   .btfoot{margin-top:10px;padding-top:8px;border-top:1px dashed #232a36;font-size:9.5px;color:#6b7280;line-height:1.5;word-break:keep-all}
+  .rlov{position:fixed;inset:0;z-index:70;background:rgba(5,8,14,.8);display:none;align-items:center;justify-content:center;padding:18px}
+  .rlov.show{display:flex}
+  .rlmodal{width:100%;max-width:320px;background:#141a24;border:1px solid #2e3644;border-radius:16px;padding:18px 16px 14px;box-shadow:0 18px 50px rgba(0,0,0,.6);text-align:center}
+  .rlico{font-size:26px;line-height:1;margin-bottom:6px}
+  .rltitle{font-size:15px;font-weight:800;color:#f1f3f5;line-height:1.3;word-break:keep-all}
+  .rldesc{margin-top:6px;font-size:11.5px;color:#9ca3af;line-height:1.5;word-break:keep-all}
+  .rlbtns{display:flex;gap:8px;margin-top:14px}
+  .rlbtns button{flex:1;border:0;border-radius:11px;padding:11px 8px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}
+  .rlcancel{background:#2b313d;color:#e5e7eb}
+  .rlok{background:#22c55e;color:#052e16}
+  .rlok:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -1144,6 +1237,10 @@ HTML_PAGE = """<!doctype html>
       <button id="blogMini" class="mini off" onclick="toggleBlog()">
         <div class="ico">B</div>
         <div class="mtx"><div class="m-name">블로그</div><div id="blogSt" class="m-st">● 꺼짐</div></div>
+      </button>
+      <button id="reelsMini" class="mini idle" onclick="askReels()">
+        <div class="ico">▶</div>
+        <div class="mtx"><div class="m-name">릴스</div><div id="reelsSt" class="m-st">● 대기</div></div>
       </button>
     </div>
     <div class="autohint">블로그 09~19시 2시간마다 확인</div>
@@ -1220,6 +1317,18 @@ HTML_PAGE = """<!doctype html>
   </details>
 </div>
 
+<div id="reelsOverlay" class="rlov" role="presentation">
+  <div class="rlmodal" role="dialog" aria-modal="true" aria-labelledby="reelsTitle">
+    <div class="rlico">🎬</div>
+    <div class="rltitle" id="reelsTitle">릴스를 올리시겠습니까?</div>
+    <div class="rldesc" id="reelsDesc">지금 올릴 릴스를 업로드하도록 요청을 보내요.</div>
+    <div class="rlbtns">
+      <button type="button" class="rlcancel" onclick="closeReels()">취소</button>
+      <button type="button" class="rlok" id="reelsOk" onclick="confirmReels()">올리기</button>
+    </div>
+  </div>
+</div>
+
 <div id="btOverlay" class="btov" role="presentation">
   <div class="btmodal" role="dialog" aria-modal="true" aria-labelledby="btTitle">
     <div class="bthead">
@@ -1232,6 +1341,7 @@ HTML_PAGE = """<!doctype html>
 
 <script>
 let st = {bot:false, rsi:false, cf:false, blog:true};
+let reelsReq = {requested:false};
 let cfg = {threshold:34, symbols:["QQQ","VOO","DIA","SOXX","EWY"], dd_start:10, dd_step:5};
 let hasCfToken = false;
 let hasNexonKey = false;
@@ -1242,6 +1352,13 @@ function setMini(key, on) {
   const tx = document.getElementById(key+'St');
   el.className = 'mini ' + (on ? 'on' : 'off');
   tx.textContent = on ? '● 켜짐' : '● 꺼짐';
+}
+function setReelsMini(req) {
+  const el = document.getElementById('reelsMini');
+  const tx = document.getElementById('reelsSt');
+  const on = !!(req && req.requested);
+  el.className = 'mini ' + (on ? 'on' : 'idle');
+  tx.textContent = on ? '● 요청됨' : '● 대기';
 }
 function esc(s) {
   return String(s).replace(/[&<>"']/g, function(c) {
@@ -1339,6 +1456,8 @@ async function refresh() {
     setMini('bot', st.bot);
     setMini('rsi', st.rsi);
     setMini('blog', st.blog);
+    reelsReq = d.reels_request || {requested:false};
+    setReelsMini(reelsReq);
     document.getElementById('tokenBox').style.display = d.has_token ? 'none' : 'block';
     document.getElementById('whBox').style.display = d.has_webhook ? 'none' : 'block';
     blogWhSaved = !!d.blog_webhook_saved;
@@ -1404,6 +1523,33 @@ async function toggleBlog() {
   await fetch('/toggle/blog', {method:'POST'});
   await refresh();
 }
+function askReels() {
+  const on = !!(reelsReq && reelsReq.requested);
+  document.getElementById('reelsTitle').textContent = on ? '이미 릴스 업로드를 요청했어요' : '릴스를 올리시겠습니까?';
+  document.getElementById('reelsDesc').textContent = on
+    ? ('요청 시각 ' + (reelsReq.requested_at || '-') + ' · 피클이 올리면 다시 대기로 바뀌어요')
+    : '지금 올릴 릴스를 업로드하도록 요청을 보내요.';
+  document.getElementById('reelsOk').style.display = on ? 'none' : '';
+  document.getElementById('reelsOverlay').classList.add('show');
+}
+function closeReels() {
+  document.getElementById('reelsOverlay').classList.remove('show');
+}
+async function confirmReels() {
+  const okBtn = document.getElementById('reelsOk');
+  okBtn.disabled = true;
+  const d = await postForm('/trigger_reels', {});
+  okBtn.disabled = false;
+  closeReels();
+  if (!d.ok) msg(d.message || '릴스 요청에 실패했어요.');
+  await refresh();
+}
+document.getElementById('reelsOverlay').addEventListener('click', function(ev) {
+  if (ev.target === this) closeReels();
+});
+document.addEventListener('keydown', function(ev) {
+  if (ev.key === 'Escape' && document.getElementById('reelsOverlay').classList.contains('show')) closeReels();
+});
 async function toggleTunnel() {
   const act = st.cf ? 'stop' : 'start';
   await fetch('/cf/' + act, {method:'POST'});
@@ -1735,6 +1881,7 @@ class Handler(BaseHTTPRequestHandler):
                 "blog_on": blog_is_on(),
                 "blog_watch_seconds": BLOG_WATCH_SECONDS,
                 "blog_webhook_saved": has_blog_webhook(),
+                "reels_request": reels_request_state(),
                 "has_token": has_token,
                 "has_webhook": has_wh,
                 "has_cf_token": bool(cf_token),
@@ -1851,6 +1998,20 @@ class Handler(BaseHTTPRequestHandler):
             on = toggle_blog()
             self._send_json({"ok": True, "on": on,
                              "message": "블로그 감시 켜짐" if on else "블로그 감시 꺼짐"})
+            return
+        if path == "/trigger_reels":
+            req = trigger_reels_request()
+            already = bool(req.pop("already", False))
+            self._send_json({
+                "ok": True,
+                "already_requested": already,
+                "reels_request": req,
+                "message": "이미 릴스 업로드 요청이 있어요" if already else "릴스 업로드 요청을 보냈어요",
+            })
+            return
+        if path == "/clear_reels_request":
+            req = clear_reels_request()
+            self._send_json({"ok": True, "reels_request": req, "message": "릴스 업로드 요청을 비웠어요"})
             return
         if path in ("/token", "/webhook"):
             parsed = parse_qs(body)
@@ -2081,6 +2242,7 @@ class PanelServer(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     ensure_blog_default()
+    ensure_reels_default()
     _restore_state()
     print(f"[리모컨] http://localhost:{PORT} 에서 실행 중! (와이파이: http://{get_lan_ip()}:{PORT})")
     start_update_watcher()

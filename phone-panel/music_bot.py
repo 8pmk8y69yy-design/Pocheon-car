@@ -25,6 +25,7 @@ import random
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -225,7 +226,11 @@ COOKIES_FILE = os.path.join(BASE_DIR, "cookies.txt")
 # 유튜브 음원을 임시로 내려받아 두는 폴더 (재생이 끝나면 바로 지운다)
 MUSIC_CACHE_DIR = os.path.join(tempfile.gettempdir(), "seonsim_music_cache")
 MUSIC_CACHE_MAX_AGE_SEC = 24 * 60 * 60   # 24시간이 지난 잔여 파일은 자동 정리
-AUDIO_DOWNLOAD_FORMAT = "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best"
+# v23: HLS(m3u8)/조각 스트림보다 안정적인 단일 HTTP 오디오 파일(m4a→webm)을 먼저 고른다
+AUDIO_DOWNLOAD_FORMAT = (
+    "bestaudio[protocol^=http][ext=m4a]/bestaudio[protocol^=http][ext=webm]/"
+    "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best"
+)
 
 DEFAULT_VOLUME = 70           # 0 ~ 100
 MAX_VOLUME = 100
@@ -234,7 +239,8 @@ ALONE_TIMEOUT_SEC = 300       # 봇 혼자 남았을 때 자동 퇴장까지 기
 MONITOR_INTERVAL_SEC = 10     # 자동 퇴장 확인 주기
 MAX_PLAYLIST_TRACKS = 30      # 재생목록 링크 1개에서 가져올 최대 곡 수
 MAX_QUEUE_DISPLAY = 10        # !!대기열 에 표시할 최대 곡 수
-SEARCH_LIMIT = 1              # 유튜브 검색 1위만
+SEARCH_LIMIT = 1              # 유튜브 검색 결과에서 최종으로 고를 곡 수
+SEARCH_CANDIDATES = 8         # v23: ytsearch 후보 수 (제목 키워드 일치·한국노래 우선으로 고른 뒤 limit 만큼 돌려준다)
 
 # !!멜론 [개수] 차트
 MELON_CHART_URL = "https://www.melon.com/chart/index.htm"
@@ -253,8 +259,14 @@ INTRO_SKIP_MAX_SEC = 300.0         # 5분이 넘는 스킵은 자동으로 하�
 
 # 임시로 내려받은 로컬 음원 파일을 FFmpeg 로 재생한다
 # (인트로 스킵 -ss 는 build_ffmpeg_options 에서 앞에 붙인다. -reconnect 는 로컬 파일에 필요 없어 뺐다)
+# v23: 노래마다 음량이 달라지는 문제를 잡기 위해 실시간 음량 평준화 필터(dynaudnorm)를 건다.
+# - r=0.16: 목표 RMS(-16dBFS) 로 곡 전체 음량을 맞춘다(조용한 곡은 최대 +20dB 올리고, 큰 곡은 줄인다).
+# - f=150:g=9: 150ms 프레임 + 가우시안 9프레임 -> 약 0.5초 안에 반응해 곡 중간 음량 변화도 따라간다.
+# - p=0.9: 앞뒤로 부풀려도 피크는 0.9(클리핑 방지). m=10: 최대 증폭 10배(+20dB).
+#   (FFmpeg 에 dynaudnorm 필터가 없으면 build_ffmpeg_options 가 필터 없이 돌려준다)
+FFMPEG_AUDIO_FILTER = "dynaudnorm=f=150:g=9:m=10:p=0.9:r=0.16"
 FFMPEG_OPTIONS = {
-    "before_options": "-nostdin",
+    "before_options": "-nostdin -threads 1",
     "options": "-vn",
 }
 
@@ -687,12 +699,106 @@ def track_from_info(info: dict, requester: str = "") -> Track:
     )
 
 
+# --------------------------------------------------------------------------
+# 5-1. 유튜브 검색 후보 고르기 (v23)
+# --------------------------------------------------------------------------
+# 엄서훈 요청: "노래 선택할때 유튜브검색시 키워드 가장 상위 (제목중에)",
+#             "노래 제목 적으면 한국노래 우선순위"
+# ytsearch8 로 후보를 받아온 뒤
+#   1) 검색 키워드(전체 구문 > 모든 토큰 > 일부 토큰)가 제목에 들어 있는 후보를 우선
+#   2) 한국 노래(제목·채널에 한글, 검색어가 한글)에 가중치
+#   3) 유튜브 검색 순위(위에 있을수록 유리) — 4점/순위
+#   4) 1시간·반복, 노래방/MR/반주, Shorts, 리액션, 너무 짧은 영상은 감점
+# 점수가 높은 순서로 고르고, 동점이면 유튜브 원래 순위를 유지한다.
+
+_KOREAN_RE = re.compile(r"[\uac00-\ud7a3]")
+_SEARCH_NOISE_RULES: List[Tuple[str, float, "re.Pattern[str]"]] = [
+    ("long_loop", -60.0, re.compile(
+        r"(\d+\s*시간|한\s*시간|hours?\s*(loop|long)?|\bloop\b|반복|무한\s*반복|연속\s*재생|모음(집)?|\bplaylist\b|full\s*album)",
+        re.I,
+    )),
+    ("karaoke_inst", -50.0, re.compile(
+        r"(\bmr\b|\bmr\.|반주|노래방|karaoke|instrumental|\binst\b|instr\.|커버|\bcover\b|리믹스|\bremix\b|어쿠스틱|acoustic)",
+        re.I,
+    )),
+    ("shorts", -50.0, re.compile(r"(#shorts|\bshorts\b)", re.I)),
+    ("reaction", -50.0, re.compile(r"(리액션|reaction|\breact\b)", re.I)),
+]
+_OFFICIAL_CHANNEL_RE = re.compile(
+    r"(topic|official|vevo|1thek|원더케이|mnet|kbs|mbc|sbs|jtbc|stone\s*music|스톤뮤직|"
+    r"genie|지니뮤직|bugs|벅스|멜론|melon|\bsm\b|\bjyp\b|\byg\b|hybe)",
+    re.I,
+)
+
+
+def _normalize_search_text(text: str) -> str:
+    """검색어·제목 비교용: 소문자로 바꾸고 기호는 공백으로, 연속 공백은 하나로."""
+    low = (text or "").lower()
+    cleaned = re.sub(r"[^0-9a-z\uac00-\ud7a3]+", " ", low)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def score_search_track(query: str, track: Track, rank: int = 0) -> float:
+    """검색 후보 하나의 점수. 클수록 먼저 고른다."""
+    q_norm = _normalize_search_text(query)
+    q_tokens = [tok for tok in q_norm.split() if tok]
+    title_norm = _normalize_search_text(track.title)
+    uploader_norm = _normalize_search_text(track.uploader)
+    hits = [tok for tok in q_tokens if tok in title_norm]
+    ratio = (len(hits) / len(q_tokens)) if q_tokens else 0.0
+
+    # 1) 제목 키워드 일치: 모든 토큰이 제목에 있으면 100점, 일부만 있으면 비율만큼
+    #    (전체 구문이 붙어 있는지 여부는 따지지 않는다 — 제목에 키워드가 든 후보 중 유튜브 상위를 고른다)
+    if q_tokens and len(hits) == len(q_tokens):
+        score = 100.0
+    else:
+        score = 70.0 * ratio
+
+    # 2) 한국 노래 우선: 제목이나 채널에 한글이 있으면 가중치 (한국노래가 유튜브 순위에서 몇 칸 아래여도 앞설 수 있게)
+    query_ko = bool(_KOREAN_RE.search(query or ""))
+    title_ko = bool(_KOREAN_RE.search(track.title or ""))
+    uploader_ko = bool(_KOREAN_RE.search(track.uploader or ""))
+    if title_ko or uploader_ko:
+        score += 16.0 + (4.0 if query_ko else 0.0)
+    elif query_ko:
+        score -= 4.0   # 한글 검색어인데 한글이 하나도 없는 후보는 살짝 뒤로
+
+    # 공식 음원·아티스트·방송사 채널은 아주 약간 가점 (한 순위를 뒤집을 정도는 아님)
+    if _OFFICIAL_CHANNEL_RE.search(track.uploader or ""):
+        score += 2.0
+
+    # 3) 유튜브 검색 순위 (가장 위가 유리) — 같은 조건이면 유튜브가 위인 후보가 먼저
+    score -= 4.0 * max(0, int(rank))
+
+    # 4) 감점 규칙 (검색어에 그 단어가 들어 있으면 사용자가 일부러 찾은 것이니 감점하지 않음)
+    title_raw = track.title or ""
+    for _label, penalty, pattern in _SEARCH_NOISE_RULES:
+        if pattern.search(title_raw) and not pattern.search(query or ""):
+            score += penalty
+    duration = track.duration
+    if isinstance(duration, int):
+        if duration >= 3600:
+            score -= 60.0
+        elif 0 < duration <= 75:
+            score -= 40.0   # Shorts·1분 미만 조각
+    return score
+
+
+def rank_search_tracks(query: str, tracks: List[Track]) -> List[Track]:
+    """검색 후보를 점수 순으로 정렬한다. 동점이면 유튜브 순위가 위인 후보가 먼저."""
+    indexed = list(enumerate(tracks))
+    indexed.sort(key=lambda item: (-score_search_track(query, item[1], item[0]), item[0]))
+    return [track for _rank, track in indexed]
+
+
 def search_youtube(query: str, requester: str = "", limit: int = SEARCH_LIMIT) -> List[Track]:
-    """유튜브에서 검색해 상위 결과를 Track 목록으로 돌려준다."""
+    """유튜브에서 검색해 제목 키워드·한국노래 우선순위로 고른 Track 목록을 돌려준다."""
     opts = _ydl_base_options()
     opts["extract_flat"] = True
     opts["logger"] = _YdlLogger()
-    search_query = f"ytsearch{max(1, int(limit))}:{query}"
+    wanted = max(1, int(limit))
+    fetch_count = max(wanted, SEARCH_CANDIDATES)
+    search_query = f"ytsearch{fetch_count}:{query}"
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(search_query, download=False)
@@ -709,7 +815,7 @@ def search_youtube(query: str, requester: str = "", limit: int = SEARCH_LIMIT) -
         if not entry:
             continue
         tracks.append(track_from_info(entry, requester))
-    return tracks
+    return rank_search_tracks(query, tracks)[:wanted]
 
 
 def extract_url_tracks(url: str, requester: str = "", max_tracks: int = MAX_PLAYLIST_TRACKS) -> List[Track]:
@@ -741,7 +847,7 @@ def extract_url_tracks(url: str, requester: str = "", max_tracks: int = MAX_PLAY
 
 
 def resolve_tracks(query: str, requester: str = "", max_tracks: int = MAX_PLAYLIST_TRACKS) -> List[Track]:
-    """검색어면 유튜브 검색 1위, 링크면 그 링크의 곡을 돌려준다."""
+    """검색어면 유튜브 후보 중 최적의 곡(제목 키워드·한국노래 우선), 링크면 그 링크의 곡을 돌려준다."""
     text = (query or "").strip().strip("<>").strip()
     if not text:
         raise TrackError("검색어나 링크를 입력해 주세요.")
@@ -1085,12 +1191,39 @@ def fetch_sponsorblock_intro_skip(
     return pick_intro_skip_seconds(data, duration)
 
 
-def build_ffmpeg_options(skip_seconds: Optional[float] = None) -> dict:
-    """로컬 음원 파일용 FFMPEG 옵션에 인트로 스킵(-ss)을 앞에 붙여 돌려준다."""
+def _ffmpeg_has_filter(ffmpeg_path: Optional[str], name: str = "dynaudnorm") -> bool:
+    """이 FFmpeg 빌드에 해당 오디오 필터가 들어 있는지 `-filters` 목록으로 한 번만 확인한다."""
+    global _FFMPEG_FILTER_CACHE
+    path = ffmpeg_path or find_ffmpeg() or "ffmpeg"
+    key = (path, name)
+    cached = _FFMPEG_FILTER_CACHE.get(key)
+    if cached is not None:
+        return cached
+    supported = False
+    try:
+        proc = subprocess.run(
+            [path, "-hide_banner", "-filters"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15,
+        )
+        supported = name.encode("ascii") in (proc.stdout or b"")
+    except Exception:  # noqa: BLE001 - 확인 실패 시 필터 없이 재생
+        supported = False
+    _FFMPEG_FILTER_CACHE[key] = supported
+    return supported
+
+
+_FFMPEG_FILTER_CACHE: Dict[Tuple[str, str], bool] = {}
+
+
+def build_ffmpeg_options(skip_seconds: Optional[float] = None, ffmpeg_path: Optional[str] = None) -> dict:
+    """로컬 음원 파일용 FFMPEG 옵션. 인트로 스킵(-ss)과 음량 평준화 필터(-af)를 붙인다."""
     before = FFMPEG_OPTIONS["before_options"]
     if skip_seconds is not None and skip_seconds > 0:
         before = f"{before} -ss {float(skip_seconds):.2f}".strip()
-    return {"before_options": before, "options": FFMPEG_OPTIONS["options"]}
+    options = FFMPEG_OPTIONS["options"]
+    if FFMPEG_AUDIO_FILTER and _ffmpeg_has_filter(ffmpeg_path, "dynaudnorm"):
+        options = f"{options} -af {FFMPEG_AUDIO_FILTER}".strip()
+    return {"before_options": before, "options": options}
 
 
 # --------------------------------------------------------------------------
@@ -2130,6 +2263,56 @@ def build_lookup_embed(result: dict) -> discord.Embed:
 
 
 # --------------------------------------------------------------------------
+# 7-1. 지터 보정 오디오 소스 (v23: 노래 속도가 빨랐다 느렸다 하는 문제)
+# --------------------------------------------------------------------------
+# discord.py AudioPlayer 는 `_start + 0.02*loops` 절대 시각 기준으로 20ms 프레임을 보내는데,
+# 안드로이드 공기계(proot 우분투)에서 CPU·GIL·타이머 지터로 sleep 이 늦게 끝나면
+# 밀린 프레임을 delay=0 으로 한꺼번에 몰아 보낸다(따라잡기).
+# 디스코드 클라이언트는 이 몰아친 패킷을 버퍼에서 건너뛰며 빨라졌다 느려졌다 해진다.
+# 그래서 read() 에서 20ms 간격을 직접 지켜, 늦었을 때는 몰아 보내지 않고
+# 그 시점부터 다시 20ms 간격으로 이어 보낸다(평균 재생 속도 1.0배 유지).
+
+class PacedPCMVolumeTransformer(discord.PCMVolumeTransformer):
+    FRAME_SECONDS = 0.02          # discord.py AudioPlayer.DELAY (20ms = 3840바이트 s16le 스테레오)
+    RESYNC_LAG_SECONDS = 0.010    # 10ms 넘게 늦으면 따라잡기 안 하고 지금부터 다시 20ms 간격
+
+    def __init__(self, original, volume: float = 1.0):
+        super().__init__(original, volume=volume)
+        self._next_due: Optional[float] = None
+
+    def reset_pacing(self) -> None:
+        self._next_due = None
+
+    def _pace(self) -> None:
+        now = time.monotonic()
+        due = self._next_due
+        if due is None:
+            self._next_due = now + self.FRAME_SECONDS
+            return
+        wait = due - now
+        if wait > 0.0015:
+            time.sleep(wait)
+            now = time.monotonic()
+        lag = now - due
+        if lag > self.RESYNC_LAG_SECONDS:
+            self._next_due = now + self.FRAME_SECONDS
+        else:
+            self._next_due = due + self.FRAME_SECONDS
+
+    def read(self) -> bytes:
+        self._pace()
+        data = super().read()
+        if not data:
+            self._next_due = None
+            return data
+        now = time.monotonic()
+        if self._next_due is not None and now - self._next_due > self.RESYNC_LAG_SECONDS:
+            # 파이프가 비어 read 가 막혔다가 늦게 돌아온 경우: 이 프레임을 보낸 지금부터 다시 20ms 간격
+            self._next_due = now + self.FRAME_SECONDS
+        return data
+
+
+# --------------------------------------------------------------------------
 # 8. 길드(서버)별 재생 상태
 # --------------------------------------------------------------------------
 
@@ -2530,7 +2713,7 @@ class MusicBot(discord.Client):
         if skip_seconds is not None and skip_seconds <= 0:
             skip_seconds = None
         track.skip_seconds = skip_seconds
-        ffmpeg_options = build_ffmpeg_options(skip_seconds)
+        ffmpeg_options = build_ffmpeg_options(skip_seconds, self.ffmpeg_path)
         # FFmpeg 가 오류를 내면 stderr 를 모아 두었다가 곡이 비정상으로 끝날 때 로그에 남긴다
         ffmpeg_log = _FFmpegLogSink()
 
@@ -2542,7 +2725,7 @@ class MusicBot(discord.Client):
             _cleanup_track_file(track)
             raise TrackError(f"FFmpeg 실행에 실패했어요: {shorten(str(exc), 120)}", str(exc)) from exc
 
-        transformer = discord.PCMVolumeTransformer(source, volume=player.volume)
+        transformer = PacedPCMVolumeTransformer(source, volume=player.volume)
         player.generation += 1
         generation = player.generation
         guild_id = guild.id
@@ -3306,6 +3489,8 @@ def run_self_check() -> int:
         print(f"[8] davey      : {_davey_ver} ({_davey_note})")
     except Exception as exc:  # noqa: BLE001
         print(f"[8] davey      : 없음 ({exc})")
+    filter_ok = bool(ffmpeg) and _ffmpeg_has_filter(ffmpeg, "dynaudnorm")
+    print(f"[9] 음량평준화  : {'dynaudnorm 사용' if filter_ok else '필터 없음 (일반 재생으로 폴백)'}")
     print()
     print("[결과] " + ("모두 정상이에요!" if ok else "확인이 필요한 항목이 있어요."))
     return 0 if ok else 1
@@ -3313,6 +3498,11 @@ def run_self_check() -> int:
 
 def main() -> int:
     _setup_logging()
+    # v23: 오디오 재생 스레드(AudioPlayer)가 다른 스레드(GIL)에 밀리지 않게 전환 간격을 짧게
+    try:
+        sys.setswitchinterval(0.001)
+    except Exception:  # noqa: BLE001
+        pass
 
     if "--check" in sys.argv:
         return run_self_check()
