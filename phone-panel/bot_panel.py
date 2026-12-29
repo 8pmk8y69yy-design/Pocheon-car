@@ -53,7 +53,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 17
+DEFAULT_LOCAL_VERSION = 18
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -1045,9 +1045,9 @@ HTML_PAGE = """<!doctype html>
   .blogwh-row input{flex:1;width:auto;min-width:0;margin:0;padding:8px;font-size:11px}
   .blogwh-row input.saved{border-color:#22c55e}
   .blogwh-row .pill{padding:8px 9px}
-  button.tk.tkc{border:0;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.tk.tkc{appearance:none;-webkit-appearance:none;background:transparent;border:0;margin:0;padding:2px 4px;color:inherit;font-family:inherit;font-weight:800;font-size:11px;line-height:1.25;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
   button.tk.tkc:active{opacity:.65}
-  button.rcell{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:inherit;text-align:right;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.rcell{appearance:none;-webkit-appearance:none;display:block;width:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;line-height:inherit;text-align:right;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
   button.rcell:active{opacity:.55}
   body.btopen{overflow:hidden}
   .btov{position:fixed;inset:0;z-index:60;background:rgba(5,8,14,.8);display:none;align-items:center;justify-content:center;padding:12px}
