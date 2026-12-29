@@ -1718,6 +1718,7 @@ class Handler(BaseHTTPRequestHandler):
                 "cf_mode": "named" if cf_token else "quick",
                 "lan_ip": get_lan_ip(),
                 "port": PORT,
+                "version": get_local_version(),
                 "tunnel_url": turl,
                 "pin_suffix": f"/?pin={pin}" if pin else "",
                 "rsi_config": cfg,

@@ -1676,9 +1676,9 @@ def build_help_embed() -> discord.Embed:
     embed.add_field(
         name=f"🎮 `{p}조회 <닉네임>`",
         value=(
-            "서든어택 최근 20판 전적을 조회해요. (킬·데스·킬뎃%·헤드샷%·승률·평균 딜량·평균 어시)\n"
-            f"예) `{p}조회 선심` · 별칭: `{p}전적`, `{p}전적조회`, `{p}lookup`\n"
-            "여러 명을 연달아 쳐도 한 명씩 차례대로 조회해요."
+            "서든어택 최근 20판을 1줄로 요약해요.\n"
+            f"예) `{p}조회 선심` → `20판-선심 228킬 143데스 61.5% 헤드샷 8.8%`\n"
+            f"별칭: `{p}전적`, `{p}전적조회`, `{p}lookup` · 여러 명을 연달아 쳐도 한 명씩 차례대로 조회해요."
         ),
         inline=False,
     )
@@ -1762,6 +1762,21 @@ def build_queue_embed(player: "GuildPlayer") -> discord.Embed:
     )
     embed.add_field(name="볼륨", value=f"{player.volume_percent}%", inline=True)
     return embed
+
+
+def format_lookup_summary(result: dict) -> str:
+    """!!조회 결과를 초간단 1줄 요약으로 만든다.
+
+    형식: '{games}판-{nickname} {kills}킬 {deaths}데스 {kd_pct:.1f}% 헤드샷 {hs_pct:.1f}%'
+    예: '20판-서운행 228킬 143데스 61.5% 헤드샷 8.8%'
+    """
+    games = int(result.get("games") or 0)
+    nickname = str(result.get("nickname") or "").strip()
+    kills = int(result.get("kills") or 0)
+    deaths = int(result.get("deaths") or 0)
+    kd_pct = float(result.get("kill_death_pct") or 0.0)
+    hs_pct = float(result.get("headshot_pct") or 0.0)
+    return f"{games}판-{nickname} {kills}킬 {deaths}데스 {kd_pct:.1f}% 헤드샷 {hs_pct:.1f}%"
 
 
 def build_lookup_embed(result: dict) -> discord.Embed:
@@ -2900,7 +2915,7 @@ class MusicBot(discord.Client):
         finally:
             self._lookup_pending = max(0, getattr(self, "_lookup_pending", 1) - 1)
         await self._edit_status(
-            status_message, message.channel, content=None, embed=build_lookup_embed(result)
+            status_message, message.channel, content=format_lookup_summary(result)
         )
 
 
