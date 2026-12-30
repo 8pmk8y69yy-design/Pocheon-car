@@ -1,4 +1,5 @@
 {
- "version": 26,
+ "version": 27,
+ "notes": "차트 캐시 + 델타 조회(평소 60m 5d·1d 1mo·1wk 3mo·1mo 6mo 델타 병합, 하루 1회 KST 날짜 변경 시 Full) + 리모컨 릴스 버튼 옆 인스타 릴스 대기열 개수 표기(IG_QUEUE)",
  "files": ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 }

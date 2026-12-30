@@ -55,7 +55,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 26
+DEFAULT_LOCAL_VERSION = 27
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -999,6 +999,108 @@ def clear_reels_request() -> dict:
     return dict(REELS_REQUEST_DEFAULT)
 
 
+# ---------------------------------------------------------------- 인스타 릴스 대기열 개수 (v28)
+# 상단 '릴스' 버튼 제목 옆에 대기열 개수를 숫자만 표기한다(예: 릴스 10).
+# admin/index.html 의 `var IG_QUEUE = [ ... ]` 배열 항목 수를 GitHub raw 에서 읽어
+# TTL(120초) 동안 캐시하고, /trigger_reels · /clear_reels_request 때는 즉시 새로 읽는다.
+
+IG_QUEUE_URL = os.environ.get(
+    "SEONSIM_IG_QUEUE_URL",
+    "https://raw.githubusercontent.com/8pmk8y69yy-design/Pocheon-car/main/admin/index.html",
+)
+REELS_QUEUE_TTL_SECONDS = 120
+REELS_QUEUE_TIMEOUT_SEC = 5.0
+_reels_queue_lock = threading.Lock()
+_reels_queue_cache = {"count": None, "fetched_at": 0.0, "ok_at": 0.0}
+
+
+def parse_ig_queue_count(html_text):
+    """admin/index.html 의 `var IG_QUEUE = [ ... ];` 배열에 든 항목(object) 개수를 센다.
+
+    주석을 걷어낸 뒤 `IG_QUEUE = [` 선언을 찾고, 문자열 안의 괄호는 무시하면서
+    배열 바로 안쪽(깊이 1)의 `{` 수를 센다. 배열을 못 찾거나 닫히지 않았으면 None.
+    """
+    text = str(html_text or "")
+    # JS 주석 제거 (문자열 안 // 는 잘릴 수 있지만 IG_QUEUE 선언과 무관)
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"(?m)//.*$", "", text)
+    m = re.search(r"IG_QUEUE\s*=\s*\[", text)
+    if not m:
+        return None
+    i = m.end()
+    n = len(text)
+    depth = 1
+    brace = 0
+    count = 0
+    quote = ""
+    esc = False
+    while i < n:
+        ch = text[i]
+        if quote:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == quote:
+                quote = ""
+            i += 1
+            continue
+        if ch in "'\"`":
+            quote = ch
+            i += 1
+            continue
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                return count
+        elif ch == "{":
+            if depth == 1 and brace == 0:
+                count += 1
+            brace += 1
+        elif ch == "}":
+            brace = max(0, brace - 1)
+        i += 1
+    return None
+
+
+def _fetch_ig_queue_count():
+    """GitHub raw 의 admin/index.html 을 받아 IG_QUEUE 항목 수를 센다. 실패하면 None."""
+    try:
+        req = urllib.request.Request(IG_QUEUE_URL, headers={
+            "User-Agent": "Mozilla/5.0",
+            "Accept": "text/html",
+            "Cache-Control": "no-cache",
+        })
+        with urllib.request.urlopen(req, timeout=REELS_QUEUE_TIMEOUT_SEC) as resp:
+            raw = resp.read(3_000_000)
+        return parse_ig_queue_count(raw.decode("utf-8", errors="replace"))
+    except Exception as exc:  # noqa: BLE001 - 대기열 조회 실패가 리모컨을 막지 않게
+        print(f"[릴스 대기열] 조회 실패: {exc}")
+        return None
+
+
+def reels_queue_count(force: bool = False):
+    """인스타 릴스 대기열 개수 (admin/index.html IG_QUEUE 길이) — TTL 캐시.
+
+    · TTL(120초)이 지났거나 force=True 면 지금 새로 읽는다.
+    · 못 읽으면 직전에 성공한 값을 그대로 돌려준다 (한 번도 못 읽었으면 None).
+    """
+    now = time.time()
+    with _reels_queue_lock:
+        fetched_at = float(_reels_queue_cache.get("fetched_at") or 0.0)
+        if not force and fetched_at > 0 and (now - fetched_at) < REELS_QUEUE_TTL_SECONDS:
+            return _reels_queue_cache.get("count")
+    count = _fetch_ig_queue_count()
+    with _reels_queue_lock:
+        _reels_queue_cache["fetched_at"] = time.time()
+        if count is not None:
+            _reels_queue_cache["count"] = int(count)
+            _reels_queue_cache["ok_at"] = time.time()
+        return _reels_queue_cache.get("count")
+
+
 def load_blog_state() -> dict | None:
     """blog_state.json → {logNo: {title, comments, likes}}. 파일이 없거나 깨졌으면 None(첫 실행)."""
     try:
@@ -1314,6 +1416,9 @@ HTML_PAGE = """<!doctype html>
   .mini.idle .ico{background:#3b4557;color:#e2e8f0}
   .mini .mtx{min-width:0}
   .m-name{font-size:11px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-row{display:flex;align-items:baseline;gap:3px;min-width:0}
+  .m-cnt{font-size:11px;font-weight:800;line-height:1.2;color:#60a5fa;flex-shrink:0}
+  .m-cnt:empty{display:none}
   .m-st{font-size:9px;margin-top:1px;white-space:nowrap}
   .mini.idle .m-st{color:#9ca3af}
   @media (max-width:345px){
@@ -1321,6 +1426,7 @@ HTML_PAGE = """<!doctype html>
     .mini{padding:7px 3px;gap:2px}
     .ico{width:17px;height:17px;font-size:9px}
     .m-name{font-size:9.5px}
+    .m-cnt{font-size:9.5px}
     .m-st{font-size:8.5px}
   }
   .autohint{font-size:9.5px;color:#6b7280;text-align:right;margin-top:5px;line-height:1.2;letter-spacing:-.1px}
@@ -1466,7 +1572,7 @@ HTML_PAGE = """<!doctype html>
       </button>
       <button id="reelsMini" class="mini idle" onclick="askReels()">
         <div class="ico">▶</div>
-        <div class="mtx"><div class="m-name">릴스</div><div id="reelsSt" class="m-st">● 대기</div></div>
+        <div class="mtx"><div class="m-row"><div class="m-name">릴스</div><div id="reelsCnt" class="m-cnt"></div></div><div id="reelsSt" class="m-st">● 대기</div></div>
       </button>
     </div>
     <div class="autohint">블로그 09~19시 2시간마다 확인</div>
@@ -1579,12 +1685,15 @@ function setMini(key, on) {
   el.className = 'mini ' + (on ? 'on' : 'off');
   tx.textContent = on ? '● 켜짐' : '● 꺼짐';
 }
-function setReelsMini(req) {
+function setReelsMini(req, cnt) {
   const el = document.getElementById('reelsMini');
   const tx = document.getElementById('reelsSt');
   const on = !!(req && req.requested);
   el.className = 'mini ' + (on ? 'on' : 'idle');
   tx.textContent = on ? '● 요청됨' : '● 대기';
+  // v28: 릴스 제목 옆에 대기열 개수를 숫자만 표시 (없으면 비움)
+  const cEl = document.getElementById('reelsCnt');
+  if (cEl) cEl.textContent = (cnt === null || cnt === undefined) ? '' : String(cnt);
 }
 function esc(s) {
   return String(s).replace(/[&<>"']/g, function(c) {
@@ -1685,7 +1794,7 @@ async function refresh() {
     setMini('rsi', st.rsi);
     setMini('blog', st.blog);
     reelsReq = d.reels_request || {requested:false};
-    setReelsMini(reelsReq);
+    setReelsMini(reelsReq, d.reels_queue_count);
     document.getElementById('tokenBox').style.display = d.has_token ? 'none' : 'block';
     document.getElementById('whBox').style.display = d.has_webhook ? 'none' : 'block';
     blogWhSaved = !!d.blog_webhook_saved;
@@ -2124,6 +2233,7 @@ class Handler(BaseHTTPRequestHandler):
                 "pin_suffix": f"/?pin={pin}" if pin else "",
                 "rsi_config": cfg,
                 "rsi_latest": read_rsi_latest(),
+                "reels_queue_count": reels_queue_count(),
             })
             return
 
@@ -2231,16 +2341,21 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/trigger_reels":
             req = trigger_reels_request()
             already = bool(req.pop("already", False))
+            qcount = reels_queue_count(force=True)
             self._send_json({
                 "ok": True,
                 "already_requested": already,
                 "reels_request": req,
+                "reels_queue_count": qcount,
                 "message": "이미 릴스 업로드 요청이 있어요" if already else "릴스 업로드 요청을 보냈어요",
             })
             return
         if path == "/clear_reels_request":
             req = clear_reels_request()
-            self._send_json({"ok": True, "reels_request": req, "message": "릴스 업로드 요청을 비웠어요"})
+            qcount = reels_queue_count(force=True)
+            self._send_json({"ok": True, "reels_request": req,
+                             "reels_queue_count": qcount,
+                             "message": "릴스 업로드 요청을 비웠어요"})
             return
         if path in ("/token", "/webhook"):
             parsed = parse_qs(body)
@@ -2391,6 +2506,7 @@ class Handler(BaseHTTPRequestHandler):
             check.clear_symbol_rsi_high_hits(sym)
             check.clear_symbol_drop3_alert(sym)
             check.clear_symbol_ma_support(sym)
+            check.clear_symbol_cache(sym)  # v27: 차트 캐시 파일(chart_cache/{SYM}_*.json) 정리
             touch_reload()
             self._send_json({"ok": True, "symbols": syms, "message": f"{sym} 삭제됨"})
             return

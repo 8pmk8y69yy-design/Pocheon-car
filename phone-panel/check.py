@@ -60,6 +60,23 @@ TFS = [
 ]
 TF_LABELS = {tf_code: tf_label for tf_code, tf_label, *_ in TFS}
 
+# v27: 차트 캐시 + 증분(델타) 조회
+#   · 평소 사이클: chart_cache/ 에 저장해 둔 과거 차트에 짧은 범위(델타)만 받아 timestamp 기준으로 병합한다.
+#   · 하루 1회(KST 날짜가 바뀐 첫 조회 · 마지막 Full 갱신 후 24시간 경과): 전체 범위(Full)로 새로 받아 교체한다.
+#     배당락·액면분할 같은 수정주가 반영을 위해 하루 한 번은 전체 차트를 다시 받는다.
+DELTA_RANGES = {
+    "240m": "5d",    # 60m 5d
+    "1d": "1mo",
+    "1wk": "3mo",
+    "1mo": "6mo",
+}
+FULL_REFRESH_MAX_AGE_SEC = 24 * 3600
+# 봉 캐시 스펙: tf_code → {api_iv: 야후 interval, full_range: 하루 1회 전체 범위, delta_range: 평소 짧은 범위}
+TF_CACHE_SPECS = {
+    tf_code: {"api_iv": api_iv, "full_range": rng, "delta_range": DELTA_RANGES.get(tf_code)}
+    for tf_code, _tf_label, api_iv, rng, _group_n in TFS
+}
+
 MA_SUPPORT_PERIODS = (60, 120, 200)  # 지지선으로 쓰는 단순이동평균 기간
 MA_SUPPORT_RECOVER_RATIO = 1.003     # 0.3% 이상 위로 회복하면 broken 해제(미세 틱 노이즈 방지)
 MA_SUPPORT_ALERT_REPEAT = 2          # 이탈 알림은 같은 메시지를 2번 연달아 보낸다
@@ -72,6 +89,7 @@ KST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
 DEFAULT_STATE = ROOT / "state" / "rsi_state.json"
 CONFIG_FILE = ROOT / "rsi_config.json"
+CHART_CACHE_DIR = ROOT / "chart_cache"  # v27: 차트 봉 캐시 폴더 (런타임 생성 · git 미커밋)
 DISCORD_HOSTS = {"discord.com", "discordapp.com", "canary.discord.com", "ptb.discord.com"}
 # v12부터 주식 알림에는 username/avatar_url 을 넣지 않는다 (디스코드 웹훅 자체에 설정된 이름·프로필 사진 사용).
 # 예전 코드 호환용으로 값만 남겨 둔다.
@@ -541,9 +559,14 @@ def fetch_chart(symbol, interval, rng, retries=2):
             for h in hs:
                 if h is not None and math.isfinite(h):
                     highs.append(float(h))
+            # v27: 고가도 timestamp 와 함께 보관한다 (캐시 병합·52주 고점 계산용)
+            high_bars = []
+            for t, h in zip(ts, hs):
+                if h is not None and math.isfinite(h):
+                    high_bars.append((t, float(h)))
             if not bars:
                 raise ValueError(f"no closes for {symbol} {interval}")
-            return {"bars": bars, "highs": highs, "meta": meta}
+            return {"bars": bars, "highs": highs, "high_bars": high_bars, "meta": meta}
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError) as err:
             last_err = err
             if attempt < retries:
@@ -554,6 +577,266 @@ def fetch_chart(symbol, interval, rng, retries=2):
 def fetch_closes(symbol, interval, rng, retries=2):
     """Yahoo Finance 차트 API에서 (타임스탬프, 종가) 목록만 가져온다."""
     return fetch_chart(symbol, interval, rng, retries=retries)["bars"]
+
+
+# ---------------------------------------------------------------- v27: 차트 캐시 + 델타 조회
+
+def _safe_sym(symbol):
+    """캐시 파일 이름에 쓰는 티커 문자열 (영문·숫자·. _ - ^ = 외에는 _ 로)."""
+    s = str(symbol or "").strip().upper()
+    return "".join(ch if (ch.isalnum() or ch in "._-^=") else "_" for ch in s) or "_"
+
+
+def chart_cache_path(symbol, tf_code):
+    """차트 캐시 파일 경로: chart_cache/{safe_sym}_{tf_key}.json (tf_key = 240m/1d/1wk/1mo)."""
+    return CHART_CACHE_DIR / f"{_safe_sym(symbol)}_{tf_code}.json"
+
+
+def _merge_ts_values(old_series, new_series):
+    """[(timestamp, value)] 두 목록을 timestamp 기준으로 병합한다.
+
+    · 기존에 없는 timestamp → 새로 추가 (신규 봉)
+    · 기존에 있는 timestamp → 새 값으로 덮어쓰기 (진행 중인 최신 봉 갱신)
+    · timestamp 오름차순 정렬
+    반환: [[timestamp, value], ...]
+    """
+    merged = {}
+    for series in (old_series, new_series):
+        for item in series or []:
+            try:
+                t, v = item[0], item[1]
+                if isinstance(v, bool) or isinstance(t, bool):
+                    continue
+                t_int = int(t)
+                v_f = float(v)
+            except (TypeError, ValueError, IndexError, KeyError):
+                continue
+            if not math.isfinite(v_f):
+                continue
+            merged[t_int] = v_f
+    return [[t, merged[t]] for t in sorted(merged)]
+
+
+def _valid_ts_series(series, allow_empty=False):
+    """[[timestamp, number], ...] 형식이 맞는지 확인한다."""
+    if not isinstance(series, list):
+        return False
+    if not series:
+        return allow_empty
+    for item in series:
+        if not isinstance(item, (list, tuple)) or len(item) < 2:
+            return False
+        t, v = item[0], item[1]
+        if isinstance(t, bool) or isinstance(v, bool):
+            return False
+        if not isinstance(t, (int, float)) or not isinstance(v, (int, float)):
+            return False
+        if not math.isfinite(float(v)) or not math.isfinite(float(t)):
+            return False
+    return True
+
+
+def _cache_valid(cache, symbol, tf_code):
+    """불러온 캐시 dict 가 그대로 쓸 수 있는지 (필수 키·형식·종목·봉 확인)."""
+    if not isinstance(cache, dict):
+        return False
+    for key in ("symbol", "tf", "full_date_kst", "fetched_ts", "bars", "high_bars", "meta"):
+        if key not in cache:
+            return False
+    if str(cache.get("symbol") or "").upper() != str(symbol or "").upper():
+        return False
+    if str(cache.get("tf") or "") != str(tf_code):
+        return False
+    if not isinstance(cache.get("full_date_kst"), str) or not cache["full_date_kst"].strip():
+        return False
+    if not isinstance(cache.get("meta"), dict):
+        return False
+    try:
+        float(cache.get("fetched_ts"))
+    except (TypeError, ValueError):
+        return False
+    if not _valid_ts_series(cache.get("bars")):
+        return False
+    if not _valid_ts_series(cache.get("high_bars"), allow_empty=True):
+        return False
+    return True
+
+
+def load_chart_cache(symbol, tf_code):
+    """차트 캐시를 읽는다. 없거나 JSON 손상/필수 키 누락이면 None (→ Full Fetch)."""
+    path = chart_cache_path(symbol, tf_code)
+    try:
+        if not path.exists():
+            return None
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError):
+        return None
+    return raw if _cache_valid(raw, symbol, tf_code) else None
+
+
+def save_chart_cache(symbol, tf_code, cache):
+    """차트 캐시를 원자적으로 저장한다 (.tmp 파일에 쓴 뒤 os.replace)."""
+    path = chart_cache_path(symbol, tf_code)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+        return True
+    except OSError as err:
+        print(f"[{symbol} {tf_code}] 차트 캐시 저장 실패: {err}", file=sys.stderr)
+        return False
+
+
+def clear_symbol_cache(symbol):
+    """종목 삭제 시 그 종목의 차트 캐시 파일(chart_cache/{safe_sym}_*.json)을 모두 지운다."""
+    prefix = f"{_safe_sym(symbol)}_"
+    removed = 0
+    try:
+        if not CHART_CACHE_DIR.is_dir():
+            return 0
+        for p in list(CHART_CACHE_DIR.iterdir()):
+            if p.is_file() and p.name.startswith(prefix) and p.name.endswith(".json"):
+                try:
+                    p.unlink()
+                    removed += 1
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return removed
+
+
+def needs_full_refresh(cache, now_kst):
+    """캐시를 통째로 새로 받아야 하는지 (하루 1회 Full 리프레시).
+
+    · 캐시의 full_date_kst 가 오늘 KST 날짜와 다르면 True (날짜가 바뀐 첫 조회)
+    · 마지막 Full 갱신(full_ts, 없으면 fetched_ts)으로부터 24시간이 지났으면 True
+    · 시각이 거꾸로 간 경우(미래 시각)도 True
+    """
+    today = now_kst.strftime("%Y-%m-%d")
+    if str(cache.get("full_date_kst")) != today:
+        return True
+    try:
+        full_ts = float(cache.get("full_ts", cache.get("fetched_ts", 0)) or 0)
+    except (TypeError, ValueError):
+        return True
+    now_ts = float(now_kst.timestamp())
+    if full_ts <= 0 or (now_ts - full_ts) >= FULL_REFRESH_MAX_AGE_SEC or (full_ts - now_ts) > 60:
+        return True
+    return False
+
+
+def _raw_high_bars(raw, bars):
+    """fetch_chart 응답에서 timestamp 붙은 고가 목록을 꺼낸다.
+
+    v27 fetch_chart 는 high_bars 를 함께 돌려주지만, 예전 형식(highs 만 있는) 응답이면
+    bars 의 timestamp 와 highs 를 순서대로 짝지어 만든다.
+    """
+    hb = raw.get("high_bars")
+    if isinstance(hb, list) and hb:
+        out = []
+        for t, h in hb:
+            out.append([int(t), float(h)])
+        return out
+    highs = raw.get("highs")
+    if isinstance(highs, list) and highs:
+        out = []
+        for (t, _c), h in zip(bars, highs):
+            out.append([int(t), float(h)])
+        return out
+    return []
+
+
+def _cached_result(bars, high_bars, meta, source):
+    """캐시/병합 결과를 fetch_chart 와 같은 모양으로 돌려준다."""
+    return {
+        "bars": [(int(t), float(c)) for t, c in bars],
+        "highs": [float(h) for _t, h in high_bars],
+        "high_bars": [(int(t), float(h)) for t, h in high_bars],
+        "meta": meta if isinstance(meta, dict) else {},
+        "source": source,
+    }
+
+
+def fetch_chart_cached(symbol, tf_code, now_kst=None):
+    """v27: 차트 캐시 + 증분(델타) 조회. fetch_chart 와 같은 모양의 dict 를 돌려준다.
+
+    · 캐시 없음/손상/필수 키 누락 → Full Fetch (TFS 의 전체 범위: 60m 1y · 1d 2y · 1wk 5y · 1mo max)
+    · 캐시의 full_date_kst 가 오늘(KST)과 다르거나 마지막 Full 후 24시간 경과 → Full Fetch
+      (같은 날 이미 Full 을 했으면 이후 사이클은 델타만)
+    · 그 외 → Delta Fetch (DELTA_RANGES 의 짧은 범위) → 캐시와 timestamp 기준으로 병합
+      (새 timestamp 추가 · 같은 timestamp 는 새 값으로 덮어쓰기 · 오름차순 정렬)
+    · 델타 조회가 실패하거나 비어 있으면 Full 로 폴백한다.
+    반환 dict 에 "source": "full" | "delta" 가 붙는다.
+    """
+    spec = TF_CACHE_SPECS.get(tf_code)
+    if spec is None:
+        raise ValueError(f"지원하지 않는 봉: {tf_code}")
+    if now_kst is None:
+        now = datetime.now(KST)
+    elif now_kst.tzinfo is None:
+        now = now_kst.replace(tzinfo=KST)
+    else:
+        now = now_kst.astimezone(KST)
+    today = now.strftime("%Y-%m-%d")
+    now_ts = float(now.timestamp())
+
+    cache = load_chart_cache(symbol, tf_code)
+    full = cache is None or needs_full_refresh(cache, now)
+
+    if not full:
+        # ---- Delta Fetch: 짧은 범위만 받아 캐시와 timestamp 기준으로 병합
+        delta = None
+        try:
+            delta = fetch_chart(symbol, spec["api_iv"], spec["delta_range"])
+        except (ValueError, KeyError, TypeError) as err:
+            print(f"[{symbol} {tf_code}] 델타 조회 실패 → Full 폴백: {err}", file=sys.stderr)
+        if delta and delta.get("bars"):
+            new_bars = [[int(t), float(c)] for t, c in delta.get("bars") or [] if c is not None]
+            new_highs = _raw_high_bars(delta, new_bars)
+            merged_bars = _merge_ts_values(cache.get("bars"), new_bars)
+            if merged_bars:
+                merged_highs = _merge_ts_values(cache.get("high_bars"), new_highs)
+                meta = delta.get("meta") if isinstance(delta.get("meta"), dict) and delta.get("meta") else (cache.get("meta") or {})
+                new_cache = {
+                    "symbol": symbol,
+                    "tf": tf_code,
+                    "api_interval": spec["api_iv"],
+                    "full_range": spec["full_range"],
+                    "full_date_kst": cache["full_date_kst"],
+                    "full_ts": cache.get("full_ts", cache.get("fetched_ts")),
+                    "fetched_ts": now_ts,
+                    "bars": merged_bars,
+                    "high_bars": merged_highs,
+                    "meta": meta,
+                }
+                save_chart_cache(symbol, tf_code, new_cache)
+                return _cached_result(merged_bars, merged_highs, meta, "delta")
+        # 델타가 비었거나 병합 결과가 비면 아래 Full 로 폴백
+
+    # ---- Full Fetch: 전체 범위를 새로 받아 캐시를 교체
+    raw = fetch_chart(symbol, spec["api_iv"], spec["full_range"])
+    bars = [[int(t), float(c)] for t, c in (raw.get("bars") or [])]
+    if not bars:
+        raise ValueError(f"no bars for {symbol} {tf_code}")
+    high_bars = _raw_high_bars(raw, bars)
+    meta = raw.get("meta") if isinstance(raw.get("meta"), dict) else {}
+    new_cache = {
+        "symbol": symbol,
+        "tf": tf_code,
+        "api_interval": spec["api_iv"],
+        "full_range": spec["full_range"],
+        "full_date_kst": today,
+        "full_ts": now_ts,
+        "fetched_ts": now_ts,
+        "bars": bars,
+        "high_bars": high_bars,
+        "meta": meta,
+    }
+    save_chart_cache(symbol, tf_code, new_cache)
+    print(f"[{symbol} {tf_code}] Full 차트 갱신 ({len(bars)}봉)")
+    return _cached_result(bars, high_bars, meta, "full")
 
 
 def probe_symbol(symbol):
@@ -823,24 +1106,28 @@ def calc_ma_supports(closes, price):
 
 # ---------------------------------------------------------------- 스냅샷 계산
 
-def collect_snapshot(symbols=None):
+def collect_snapshot(symbols=None, now_kst=None):
     """종목별 시세 지표(chg_pct · dd_pct · peak)와 4개 봉(240분·일·주·월) RSI 스냅샷을 만든다.
 
-    한 종목이 실패하면 그 종목만 건너뛰고 나머지는 계속 계산한다.
-    전부 실패하면 ValueError.
+    · v27: 봉 데이터는 fetch_chart_cached() 로 받는다 — 캐시(chart_cache/) + 평소 델타 조회,
+      하루 1회(KST 날짜가 바뀐 첫 조회)만 전체(Full) 차트를 새로 받는다.
+    · 한 종목이 실패하면 그 종목만 건너뛰고 나머지는 계속 계산한다.
+    · 전부 실패하면 ValueError.
     """
     cfg = load_config()
     if not symbols:
         symbols = cfg["symbols"]
     name_map = cfg.get("names") if isinstance(cfg.get("names"), dict) else {}
+    now = now_kst if now_kst is not None else datetime.now(KST)
     snapshots = []
     ok_symbols = 0
     for sym in symbols:
         label = name_map.get(sym) or LABELS.get(sym, sym)
         try:
             # v25: 240분봉 지지선(MA200)까지 계산하도록 60m 범위를 넓혔다 (v26: 60m 1y · 1d 2y)
-            chart60 = fetch_chart(sym, "60m", "1y")
-            daily = fetch_chart(sym, "1d", "2y")
+            # v27: 캐시+델타 조회 (하루 1회 Full 범위는 TFS 그대로: 60m 1y · 1d 2y · 1wk 5y · 1mo max)
+            chart60 = fetch_chart_cached(sym, "240m", now_kst=now)
+            daily = fetch_chart_cached(sym, "1d", now_kst=now)
             bars_60m = chart60["bars"]
             daily_closes = daily["bars"]
             if not bars_60m or not daily_closes:
@@ -893,7 +1180,7 @@ def collect_snapshot(symbols=None):
                 elif tf_code == "1d":
                     bars = daily_closes
                 else:
-                    bars = fetch_closes(sym, api_iv, rng)
+                    bars = fetch_chart_cached(sym, tf_code, now_kst=now)["bars"]
                 closes = [b[1] for b in bars]
                 rsi = calc_rsi(closes, RSI_PERIOD)
                 if rsi is None:
