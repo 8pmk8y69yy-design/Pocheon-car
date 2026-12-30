@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import base64
 import json
 import html
 import math
@@ -44,6 +45,18 @@ STATE_FILE = BASE_DIR / "panel_state.json"
 BLOG_STATE_FILE = BASE_DIR / "blog_state.json"
 PORT = int(os.environ.get("SEONSIM_PORT", "8090"))
 
+# ---- v34: 📞 문의 메모·사진 (기기 로컬 전용 — 공개 저장소에 절대 올리지 않는다)
+INQ_FILE = BASE_DIR / "inquiries.json"
+INQ_PHOTO_DIR = BASE_DIR / "inquiry_photos"
+INQ_MAX_PHOTOS = 10
+INQ_MAX_MEMO = 2000
+INQ_MAX_PHOTO_BYTES = 6 * 1024 * 1024
+INQ_MAX_BODY_BYTES = 48 * 1024 * 1024
+INQ_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
+INQ_MIME_EXT = {"jpeg": "jpg", "jpg": "jpg", "png": "png", "webp": "webp"}
+INQ_EXT_TYPE = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+_inq_lock = threading.Lock()
+
 # ---- GitHub 자동 업데이트 (phone-panel/ 폴더의 version.json 을 60초마다 확인)
 UPDATE_BASE_URL = os.environ.get(
     "SEONSIM_UPDATE_URL",
@@ -56,7 +69,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 33
+DEFAULT_LOCAL_VERSION = 34
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -2163,6 +2176,227 @@ button{width:100%;padding:12px;border:0;border-radius:10px;background:#22c55e;co
 <body><form method="GET"><div style="font-weight:700">🔒 비밀번호 입력</div><input name="pin" type="password" inputmode="numeric" placeholder="4자리 숫자" autofocus><button>열기</button></form></body></html>"""
 
 
+# ---------------------------------------------------------------- 📞 문의 메모·사진 저장소 (v34)
+# 문의 내용·사진은 공개 GitHub 저장소에 절대 올리지 않고 기기 로컬에만 둔다:
+#   inquiries.json + inquiry_photos/  (BASE_DIR)
+def _inq_now_iso() -> str:
+    # 밀리초까지 남겨 같은 초에 수정해도 작성/수정 일시가 구분되게 한다
+    return datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="milliseconds")
+
+
+def _inq_load() -> dict:
+    try:
+        with open(INQ_FILE, encoding="utf-8") as f:
+            st = json.load(f)
+        if isinstance(st, dict) and isinstance(st.get("items"), list):
+            return st
+    except (OSError, ValueError):
+        pass
+    return {"items": []}
+
+
+def _inq_save(st: dict) -> None:
+    tmp = INQ_FILE.with_name(INQ_FILE.name + ".tmp")
+    tmp.write_text(json.dumps(st, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, INQ_FILE)
+
+
+def _inq_public(it: dict) -> dict:
+    pin = get_pin()
+    q = f"pin={quote(pin)}&" if pin else ""
+    photos = []
+    for p in it.get("photos") or []:
+        if not isinstance(p, dict) or not p.get("id"):
+            continue
+        pid = str(p["id"])
+        photos.append({"id": pid, "url": f"/inquiry_photo?{q}id={quote(pid)}"})
+    return {
+        "id": it.get("id") or "",
+        "back4": it.get("back4") or "",
+        "memo": it.get("memo") or "",
+        "created_at": it.get("created_at") or "",
+        "updated_at": it.get("updated_at") or it.get("created_at") or "",
+        "photos": photos,
+    }
+
+
+def _inq_sort(items: list) -> None:
+    items.sort(key=lambda x: (x.get("updated_at") or "", x.get("created_at") or "", x.get("id") or ""), reverse=True)
+
+
+def _inq_list_payload() -> dict:
+    with _inq_lock:
+        items = [_inq_public(it) for it in _inq_load()["items"]]
+    _inq_sort(items)
+    return {"ok": True, "items": items, "count": len(items)}
+
+
+def _inq_decode_photo(data_url: object) -> tuple[bytes, str]:
+    """base64 data URL 사진 한 장을 검증해 (원본 바이트, 확장자)로 돌려준다."""
+    m = re.match(r"^data:image/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$", str(data_url or ""), re.S)
+    if not m:
+        raise ValueError("사진은 JPEG·PNG·WEBP 이미지만 올릴 수 있어요.")
+    ext = INQ_MIME_EXT[m.group(1)]
+    try:
+        raw = base64.b64decode(m.group(2), validate=False)
+    except Exception:
+        raise ValueError("사진 데이터가 손상됐어요.")
+    if not raw or len(raw) > INQ_MAX_PHOTO_BYTES:
+        raise ValueError("사진 한 장은 6MB 이하여야 해요.")
+    if ext == "jpg" and not raw.startswith(b"\xff\xd8"):
+        raise ValueError("사진 데이터가 손상됐어요.")
+    if ext == "png" and not raw.startswith(b"\x89PNG"):
+        raise ValueError("사진 데이터가 손상됐어요.")
+    if ext == "webp" and not (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
+        raise ValueError("사진 데이터가 손상됐어요.")
+    return raw, ext
+
+
+def _inq_upsert(payload: object) -> tuple[dict, int]:
+    """POST /inquiries — 새 문의 저장 또는 id 기준 수정.
+
+    photos 는 원하는 최종 목록: 기존 사진은 {"id": "p_..."} 로 유지, 새 사진은
+    {"data": "data:image/jpeg;base64,..."} 로 보내면 된다. 목록에서 빠진 기존 사진은 지운다.
+    """
+    if not isinstance(payload, dict):
+        return {"ok": False, "message": "잘못된 요청"}, 400
+    back4 = re.sub(r"\D", "", str(payload.get("back4") or ""))[:4]
+    memo = str(payload.get("memo") or "").strip()[:INQ_MAX_MEMO]
+    if not back4 and not memo:
+        return {"ok": False, "message": "뒷번호 4자리나 메모 내용 중 하나는 꼭 적어 주세요."}, 400
+    if back4 and len(back4) != 4:
+        return {"ok": False, "message": "뒷번호는 숫자 4자리로 적어 주세요."}, 400
+    raw_photos = payload.get("photos")
+    if raw_photos is None:
+        raw_photos = []
+    if not isinstance(raw_photos, list):
+        return {"ok": False, "message": "사진 형식이 올바르지 않아요."}, 400
+    if len(raw_photos) > INQ_MAX_PHOTOS:
+        return {"ok": False, "message": f"사진은 최대 {INQ_MAX_PHOTOS}장까지 저장할 수 있어요."}, 400
+    with _inq_lock:
+        st = _inq_load()
+        items = st["items"]
+        iid = str(payload.get("id") or "").strip()
+        old = None
+        if iid:
+            for it in items:
+                if it.get("id") == iid:
+                    old = it
+                    break
+        now = _inq_now_iso()
+        if old is None:
+            iid = iid if INQ_ID_RE.match(iid) else ("inq_" + uuid.uuid4().hex[:12])
+            old = {"id": iid, "created_at": now}
+        old_photos = {p.get("id"): p for p in (old.get("photos") or []) if isinstance(p, dict) and p.get("id")}
+        new_photos: list[dict] = []
+        kept: set[str] = set()
+        written: list[Path] = []
+        try:
+            INQ_PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+            for rp in raw_photos:
+                if not isinstance(rp, dict):
+                    continue
+                pid = str(rp.get("id") or "").strip()
+                if pid and pid in old_photos and pid not in kept:
+                    p = old_photos[pid]
+                    if (INQ_PHOTO_DIR / f"{pid}.{p.get('ext', 'jpg')}").exists():
+                        new_photos.append({"id": pid, "ext": p.get("ext", "jpg")})
+                        kept.add(pid)
+                        continue
+                data = rp.get("data")
+                if not data:
+                    continue
+                raw, ext = _inq_decode_photo(data)
+                npid = "p_" + uuid.uuid4().hex[:14]
+                fp = INQ_PHOTO_DIR / f"{npid}.{ext}"
+                fp.write_bytes(raw)
+                written.append(fp)
+                new_photos.append({"id": npid, "ext": ext})
+        except (ValueError, OSError) as exc:
+            for fp in written:
+                try:
+                    fp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            msg = str(exc) if isinstance(exc, ValueError) else "사진을 저장하지 못했어요."
+            return {"ok": False, "message": msg}, 400
+        # 수정하며 목록에서 뺀 기존 사진 파일은 정리
+        for pid, p in old_photos.items():
+            if pid not in kept:
+                try:
+                    (INQ_PHOTO_DIR / f"{pid}.{p.get('ext', 'jpg')}").unlink(missing_ok=True)
+                except OSError:
+                    pass
+        new_item = {
+            "id": old.get("id") or iid,
+            "back4": back4,
+            "memo": memo,
+            "created_at": old.get("created_at") or now,
+            "updated_at": now,
+            "photos": new_photos,
+        }
+        replaced = False
+        for idx, it in enumerate(items):
+            if it.get("id") == new_item["id"]:
+                items[idx] = new_item
+                replaced = True
+                break
+        if not replaced:
+            items.append(new_item)
+        _inq_sort(items)
+        _inq_save(st)
+        return {"ok": True, "item": _inq_public(new_item), "count": len(items)}, 200
+
+
+def _inq_delete(iid: str) -> tuple[dict, int]:
+    """DELETE /inquiries?id=... · POST /inquiries/delete — 문의와 연결 사진 파일을 지운다."""
+    iid = (iid or "").strip()
+    if not iid:
+        return {"ok": False, "message": "삭제할 문의 id가 없어요."}, 400
+    with _inq_lock:
+        st = _inq_load()
+        items = st["items"]
+        target = None
+        rest = []
+        for it in items:
+            if it.get("id") == iid and target is None:
+                target = it
+            else:
+                rest.append(it)
+        if target is None:
+            return {"ok": False, "message": "이미 삭제된 문의예요."}, 404
+        for p in target.get("photos") or []:
+            if not isinstance(p, dict):
+                continue
+            pid = str(p.get("id") or "")
+            ext = str(p.get("ext") or "jpg")
+            if INQ_ID_RE.match(pid) and ext in INQ_EXT_TYPE:
+                try:
+                    (INQ_PHOTO_DIR / f"{pid}.{ext}").unlink(missing_ok=True)
+                except OSError:
+                    pass
+        st["items"] = rest
+        _inq_save(st)
+        return {"ok": True, "deleted": iid, "count": len(rest)}, 200
+
+
+def _inq_photo_lookup(pid: str) -> tuple[Path, str] | None:
+    if not INQ_ID_RE.match(pid or ""):
+        return None
+    with _inq_lock:
+        st = _inq_load()
+    for it in st["items"]:
+        for p in it.get("photos") or []:
+            if isinstance(p, dict) and p.get("id") == pid:
+                ext = str(p.get("ext") or "jpg")
+                if ext not in INQ_EXT_TYPE:
+                    ext = "jpg"
+                fp = INQ_PHOTO_DIR / f"{pid}.{ext}"
+                if fp.exists():
+                    return fp, INQ_EXT_TYPE[ext]
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         return
@@ -2184,9 +2418,36 @@ class Handler(BaseHTTPRequestHandler):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        # v34: 관리자 페이지(github.io)에서 문의 API 를 직접 부를 수 있게 CORS 허용
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def do_OPTIONS(self) -> None:
+        """v34: 문의 API CORS 프리플라이트(JSON POST·DELETE)."""
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_DELETE(self) -> None:
+        authed, _ = self._is_authed()
+        if not authed:
+            self._send_json({"ok": False, "message": "unauthorized"}, 401)
+            return
+        parsed = urlparse(self.path)
+        if parsed.path == "/inquiries":
+            q = parse_qs(parsed.query)
+            iid = (q.get("id") or [""])[0].strip()
+            res, code = _inq_delete(iid)
+            self._send_json(res, code)
+            return
+        self._send_json({"ok": False, "message": "not found"}, 404)
 
     def _send_html(self, text: str, set_cookie: bool = False) -> None:
         data = text.encode("utf-8")
@@ -2203,7 +2464,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if not authed:
-            if path == "/status":
+            if path in ("/status", "/inquiries", "/inquiry_photo"):
                 self._send_json({"ok": False, "message": "unauthorized"}, 401)
                 return
             self._send_html(LOCK_PAGE)
@@ -2256,7 +2517,47 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_backtest(parsed)
             return
 
+        if path == "/inquiries":
+            self._handle_inquiries_list()
+            return
+
+        if path == "/inquiry_photo":
+            self._handle_inquiry_photo(parsed)
+            return
+
         self._send_html(HTML_PAGE, set_cookie=set_cookie)
+
+    def _handle_inquiries_list(self) -> None:
+        """v34: GET /inquiries?pin=... — 저장된 문의 목록(사진은 /inquiry_photo 주소로)."""
+        try:
+            self._send_json(_inq_list_payload())
+        except Exception as exc:  # noqa: BLE001 — 문의 오류가 패널을 막지 않게
+            self._send_json({"ok": False, "message": f"문의 목록 오류: {exc}"}, 500)
+
+    def _handle_inquiry_photo(self, parsed) -> None:
+        """v34: GET /inquiry_photo?pin=...&id=... — 기기 로컬(inquiry_photos/)의 문의 사진."""
+        q = parse_qs(parsed.query)
+        pid = (q.get("id") or [""])[0].strip()
+        found = _inq_photo_lookup(pid)
+        if not found:
+            self._send_json({"ok": False, "message": "not found"}, 404)
+            return
+        fp, ctype = found
+        try:
+            data = fp.read_bytes()
+        except OSError:
+            self._send_json({"ok": False, "message": "not found"}, 404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "private, max-age=86400")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except OSError:
+            pass
 
     def _handle_backtest(self, parsed) -> None:
         """GET /backtest?mode=dd&symbol=SOXX&value=12 · mode=rsi&symbol=SOXX&tf=1d&value=27.3
@@ -2319,9 +2620,38 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             length = int(self.headers.get("Content-Length", "0") or "0")
+        except (ValueError, OSError):
+            self._send_json({"ok": False, "message": "잘못된 요청"}, 400)
+            return
+        if length > INQ_MAX_BODY_BYTES and path in ("/inquiries", "/inquiries/delete"):
+            self._send_json({"ok": False, "message": "요청이 너무 커요."}, 413)
+            return
+        try:
             body = self.rfile.read(length).decode("utf-8", errors="replace")
         except (ValueError, OSError):
             self._send_json({"ok": False, "message": "잘못된 요청"}, 400)
+            return
+
+        # ---------------------------------------------------------- 📞 문의 메모·사진 (v34)
+        if path == "/inquiries":
+            try:
+                payload = json.loads(body) if body else None
+            except ValueError:
+                self._send_json({"ok": False, "message": "잘못된 JSON"}, 400)
+                return
+            res, code = _inq_upsert(payload)
+            self._send_json(res, code)
+            return
+        if path == "/inquiries/delete":
+            iid = ""
+            try:
+                jb = json.loads(body) if body else {}
+                if isinstance(jb, dict):
+                    iid = str(jb.get("id") or "")
+            except ValueError:
+                iid = str((parse_qs(body).get("id") or [""])[0])
+            res, code = _inq_delete(iid)
+            self._send_json(res, code)
             return
 
         if path == "/bot/start":

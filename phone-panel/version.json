@@ -1,5 +1,10 @@
 {
- "version": 33,
- "notes": "v27 차트 캐시+델타 조회 + v28 병렬 조회 + v29 HTTPS keep-alive + #에이전트 시스템 알림 분리 + v30 fetch_stats 진단 + v31 timing 진단 + v32 대기 마감 벽시계 + v33 Termux wake lock 자동 시도(기기 deep sleep 으로 늘어지던 갱신 주기 개선, /status.wakelock) + 리모컨 릴스 버튼 옆 대기열 개수(IG_QUEUE)",
- "files": ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
+ "version": 34,
+ "notes": "v34 문의 메모·사진 관리 API — GET/POST/DELETE /inquiries · GET /inquiry_photo (기기 로컬 inquiries.json·inquiry_photos/ 에만 비공개 저장, CORS·OPTIONS 허용)",
+ "files": [
+  "check.py",
+  "rsi_loop.py",
+  "bot_panel.py",
+  "music_bot.py"
+ ]
 }
