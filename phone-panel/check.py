@@ -33,6 +33,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -71,6 +72,9 @@ DELTA_RANGES = {
     "1mo": "6mo",
 }
 FULL_REFRESH_MAX_AGE_SEC = 24 * 3600
+# v28: 종목×봉 차트 요청을 병렬로 받는 일꾼 수 — 느린 회선에서도 요청 지연(연결·TLS)을 겹치게 해
+#      한 바퀴 갱신 주기를 줄인다. (32요청을 4개씩 나누어 동시에 받음)
+FETCH_WORKERS = 4
 # 봉 캐시 스펙: tf_code → {api_iv: 야후 interval, full_range: 하루 1회 전체 범위, delta_range: 평소 짧은 범위}
 TF_CACHE_SPECS = {
     tf_code: {"api_iv": api_iv, "full_range": rng, "delta_range": DELTA_RANGES.get(tf_code)}
@@ -1106,11 +1110,43 @@ def calc_ma_supports(closes, price):
 
 # ---------------------------------------------------------------- 스냅샷 계산
 
+def _fetch_charts_parallel(symbols, now_kst, workers=None):
+    """v28: 종목×봉(4개 봉) 차트를 병렬로 받아 {(sym, tf_code): 결과 또는 예외} 로 돌려준다.
+
+    느린 회선에서 요청 지연(연결·TLS)이 겹치도록 ThreadPoolExecutor 로 동시에 받는다.
+    실패는 예외 객체로 담아 두어 collect_snapshot 이 종목·봉 단위로 기존과 똑같이 격리한다.
+    """
+    jobs = [(sym, tf_code) for sym in symbols for tf_code, _l, _i, _r, _g in TFS]
+    results = {}
+    if not jobs:
+        return results
+    n = FETCH_WORKERS if workers is None else int(workers)
+    n = max(1, min(n, len(jobs)))
+    if n == 1:
+        for sym, tf_code in jobs:
+            try:
+                results[(sym, tf_code)] = fetch_chart_cached(sym, tf_code, now_kst=now_kst)
+            except Exception as err:  # noqa: BLE001 - 종목/봉 단위 격리는 collect_snapshot 이 한다
+                results[(sym, tf_code)] = err
+        return results
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        futs = {pool.submit(fetch_chart_cached, sym, tf_code, now_kst=now_kst): (sym, tf_code)
+                for sym, tf_code in jobs}
+        for fut in as_completed(futs):
+            key = futs[fut]
+            try:
+                results[key] = fut.result()
+            except Exception as err:  # noqa: BLE001
+                results[key] = err
+    return results
+
+
 def collect_snapshot(symbols=None, now_kst=None):
     """종목별 시세 지표(chg_pct · dd_pct · peak)와 4개 봉(240분·일·주·월) RSI 스냅샷을 만든다.
 
     · v27: 봉 데이터는 fetch_chart_cached() 로 받는다 — 캐시(chart_cache/) + 평소 델타 조회,
       하루 1회(KST 날짜가 바뀐 첫 조회)만 전체(Full) 차트를 새로 받는다.
+    · v28: 종목×봉 요청은 _fetch_charts_parallel 로 병렬 조회한다 (결과·격리는 기존과 동일).
     · 한 종목이 실패하면 그 종목만 건너뛰고 나머지는 계속 계산한다.
     · 전부 실패하면 ValueError.
     """
@@ -1119,6 +1155,7 @@ def collect_snapshot(symbols=None, now_kst=None):
         symbols = cfg["symbols"]
     name_map = cfg.get("names") if isinstance(cfg.get("names"), dict) else {}
     now = now_kst if now_kst is not None else datetime.now(KST)
+    charts = _fetch_charts_parallel(symbols, now)
     snapshots = []
     ok_symbols = 0
     for sym in symbols:
@@ -1126,8 +1163,14 @@ def collect_snapshot(symbols=None, now_kst=None):
         try:
             # v25: 240분봉 지지선(MA200)까지 계산하도록 60m 범위를 넓혔다 (v26: 60m 1y · 1d 2y)
             # v27: 캐시+델타 조회 (하루 1회 Full 범위는 TFS 그대로: 60m 1y · 1d 2y · 1wk 5y · 1mo max)
-            chart60 = fetch_chart_cached(sym, "240m", now_kst=now)
-            daily = fetch_chart_cached(sym, "1d", now_kst=now)
+            chart60 = charts.get((sym, "240m"))
+            daily = charts.get((sym, "1d"))
+            if isinstance(chart60, Exception):
+                raise chart60
+            if isinstance(daily, Exception):
+                raise daily
+            if not isinstance(chart60, dict) or not isinstance(daily, dict):
+                raise ValueError("no chart")
             bars_60m = chart60["bars"]
             daily_closes = daily["bars"]
             if not bars_60m or not daily_closes:
@@ -1180,7 +1223,12 @@ def collect_snapshot(symbols=None, now_kst=None):
                 elif tf_code == "1d":
                     bars = daily_closes
                 else:
-                    bars = fetch_chart_cached(sym, tf_code, now_kst=now)["bars"]
+                    res = charts.get((sym, tf_code))
+                    if isinstance(res, Exception):
+                        raise res
+                    if not isinstance(res, dict):
+                        raise ValueError("no chart")
+                    bars = res["bars"]
                 closes = [b[1] for b in bars]
                 rsi = calc_rsi(closes, RSI_PERIOD)
                 if rsi is None:
