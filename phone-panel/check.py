@@ -75,10 +75,24 @@ DELTA_RANGES = {
 }
 FULL_REFRESH_MAX_AGE_SEC = 24 * 3600
 # v28: 종목×봉 차트 요청을 병렬로 받는 일꾼 수 — 느린 회선에서도 요청 지연(연결·TLS)을 겹치게 해
-#      한 바퀴 갱신 주기를 줄인다. (32요청을 4개씩 나누어 동시에 받음)
-FETCH_WORKERS = 4
-# v29: 직전 collect_snapshot 의 차트 조회 집계 ({"full": n, "delta": n, "errors": n}) — rsi_latest 로 노출
+#      한 바퀴 갱신 주기를 줄인다. (32요청을 4개씩 나누어 동시에 받음 → v30: 6)
+FETCH_WORKERS = 6
+# v29: 직전 collect_snapshot 의 차트 조회 집계 — rsi_latest.fetch_stats 로 노출 (공기계 실측 진단용)
+# {"full": n, "delta": n, "errors": n, "seconds": 조회 소요초, "http_requests": 실제 HTTP 요청 수, "connects": 새 연결 수}
 LAST_FETCH_STATS = {}
+_metrics_lock = threading.Lock()
+_FETCH_METRICS = {"http_requests": 0, "connects": 0}
+
+
+def _bump_metric(name, n=1):
+    with _metrics_lock:
+        _FETCH_METRICS[name] = int(_FETCH_METRICS.get(name, 0)) + n
+
+
+def _reset_metrics():
+    with _metrics_lock:
+        for k in _FETCH_METRICS:
+            _FETCH_METRICS[k] = 0
 # 봉 캐시 스펙: tf_code → {api_iv: 야후 interval, full_range: 하루 1회 전체 범위, delta_range: 평소 짧은 범위}
 TF_CACHE_SPECS = {
     tf_code: {"api_iv": api_iv, "full_range": rng, "delta_range": DELTA_RANGES.get(tf_code)}
@@ -549,9 +563,11 @@ def _yahoo_chart_get(path, timeout=15):
     """
     conn = getattr(_yahoo_local, "conn", None)
     if conn is None:
+        _bump_metric("connects")
         conn = http.client.HTTPSConnection(_YAHOO_HOST, timeout=timeout)
         _yahoo_local.conn = conn
     try:
+        _bump_metric("http_requests")
         conn.request("GET", path, headers={
             "User-Agent": UA,
             "Accept": "application/json",
@@ -1170,6 +1186,8 @@ def _fetch_charts_parallel(symbols, now_kst, workers=None):
     if not jobs:
         LAST_FETCH_STATS.clear()
         return results
+    _reset_metrics()
+    t_start = time.monotonic()
     n = FETCH_WORKERS if workers is None else int(workers)
     n = max(1, min(n, len(jobs)))
     if n == 1:
@@ -1196,6 +1214,10 @@ def _fetch_charts_parallel(symbols, now_kst, workers=None):
             stats["full"] += 1
         elif isinstance(res, dict) and res.get("source") == "delta":
             stats["delta"] += 1
+    with _metrics_lock:
+        stats["http_requests"] = int(_FETCH_METRICS.get("http_requests", 0))
+        stats["connects"] = int(_FETCH_METRICS.get("connects", 0))
+    stats["seconds"] = round(time.monotonic() - t_start, 1)
     LAST_FETCH_STATS.clear()
     LAST_FETCH_STATS.update(stats)
     return results
