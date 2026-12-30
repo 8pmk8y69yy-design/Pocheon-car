@@ -48,13 +48,20 @@ SYMBOLS = [(sym, LABELS[sym]) for sym in DEFAULT_SYMBOLS]
 
 # (key, 라벨, Yahoo interval, Yahoo range, 60분봉에서 n개씩 묶어 만들지)
 # v16: 60분봉·120분봉 제거 → 240분·일·주·월 4개 봉만 계산한다.
+# v25: MA60/120/200 지지선까지 계산하도록 조회 범위를 넓혔다.
+#      240m = 60m 봉 2y(약 8000개 → 240분봉 약 2000개) · 1d = 2y · 1wk = 5y · 1mo = max
 TFS = [
-    ("240m", "240분봉", "60m", "3mo", 4),
-    ("1d", "일봉", "1d", "6mo", 0),
-    ("1wk", "주봉", "1wk", "2y", 0),
-    ("1mo", "월봉", "1mo", "5y", 0),
+    ("240m", "240분봉", "60m", "2y", 4),
+    ("1d", "일봉", "1d", "2y", 0),
+    ("1wk", "주봉", "1wk", "5y", 0),
+    ("1mo", "월봉", "1mo", "max", 0),
 ]
+TF_LABELS = {tf_code: tf_label for tf_code, tf_label, *_ in TFS}
 
+MA_SUPPORT_PERIODS = (60, 120, 200)  # 지지선으로 쓰는 단순이동평균 기간
+MA_SUPPORT_RECOVER_RATIO = 1.003     # 0.3% 이상 위로 회복하면 broken 해제(미세 틱 노이즈 방지)
+MA_SUPPORT_ALERT_REPEAT = 2          # 이탈 알림은 같은 메시지를 2번 연달아 보낸다
+MA_SUPPORT_ALERT_GAP_SEC = 0.4       # 두 번 사이 간격(초)
 THRESHOLD = 34.0
 RSI_PERIOD = 14
 RSI_MA_PERIOD = 14  # RSI(14) 의 이동평균 기간 (트레이딩뷰·토스 RSI (14, 14) 의 파란 선)
@@ -379,6 +386,115 @@ def update_drop3_alerts(alerted, by_sym, today_kst, trigger=DROP3_TRIGGER):
     return hits, changed
 
 
+# ---------------------------------------------------------------- MA60/120/200 지지선 이탈 상태 (ma_support_state)
+
+def load_ma_support_state(state_path=None):
+    """rsi_state.json 의 ma_support_state({'종목:봉:기간': broken True/False})를 읽는다."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    raw = state.get("ma_support_state")
+    out = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(v, bool):
+                out[str(k)] = v
+    return out
+
+
+def save_ma_support_state(ma_state, state_path=None, extra=None):
+    """ma_support_state 를 rsi_state.json 에 저장한다 (다른 필드는 유지)."""
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    state["ma_support_state"] = {str(k): bool(v) for k, v in ma_state.items()}
+    if extra:
+        state.update(extra)
+    save_state(path, state)
+    return state
+
+
+def clear_symbol_ma_support(symbol, state_path=None):
+    """종목을 표에서 삭제할 때 ma_support_state 에서 그 종목('SYM:봉:기간') 기록을 지운다."""
+    ma_state = load_ma_support_state(state_path)
+    prefix = f"{symbol}:"
+    removed = [k for k in ma_state if k.startswith(prefix)]
+    if not removed:
+        return False
+    for k in removed:
+        ma_state.pop(k, None)
+    save_ma_support_state(ma_state, state_path)
+    return True
+
+
+def update_ma_support_alerts(ma_state, by_sym, recover_ratio=MA_SUPPORT_RECOVER_RATIO):
+    """fresh 종목의 봉별 MA60/120/200 지지선 이탈(price < ma)을 감지한다 (v25).
+
+    · ma_state: {'SYM:tf:period': broken(True/False)} — 영구 저장
+    · 키가 없으면(최초 관측) 알림 없이 현재 상태(broken = price < ma)만 저장
+    · broken == False 상태에서 price < ma 가 되면 → True 저장 + hits 추가(1회 알림)
+      (broken == True 이면 계속 아래에 있어도 재알림 없음)
+    · broken == True 이고 price >= ma * recover_ratio(1.003) 이면 → False 로 조용히 리셋
+      (이후 다시 price < ma 가 되면 재알림)
+    · stale 행과 ma 가 없는 봉·기간은 건너뛴다
+    반환: (hits, changed)
+    """
+    hits = []
+    changed = False
+    for row in by_sym.values():
+        if row.get("stale"):
+            continue
+        sym = row["symbol"]
+        price = row.get("price")
+        if price is None or isinstance(price, bool):
+            continue
+        try:
+            p = float(price)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(p) or p <= 0:
+            continue
+        mas = row.get("mas") if isinstance(row.get("mas"), dict) else {}
+        for tf_code in TF_LABELS:
+            tf_mas = mas.get(tf_code)
+            if not isinstance(tf_mas, dict):
+                continue
+            for period in MA_SUPPORT_PERIODS:
+                raw_ma = tf_mas.get(str(period), tf_mas.get(period))
+                if raw_ma is None or isinstance(raw_ma, bool):
+                    continue
+                try:
+                    ma = float(raw_ma)
+                except (TypeError, ValueError):
+                    continue
+                if not math.isfinite(ma) or ma <= 0:
+                    continue
+                key = f"{sym}:{tf_code}:{period}"
+                broken = p < ma
+                if key not in ma_state:
+                    # 최초 관측: 알림 폭탄 없이 현재 상태만 조용히 저장
+                    ma_state[key] = bool(broken)
+                    changed = True
+                    continue
+                cur = bool(ma_state.get(key))
+                if not cur and broken:
+                    ma_state[key] = True
+                    changed = True
+                    hits.append({
+                        "symbol": sym,
+                        "name": row.get("name") or sym,
+                        "tf_code": tf_code,
+                        "tf": TF_LABELS.get(tf_code, tf_code),
+                        "period": period,
+                        "price": round(p, 2),
+                        "ma": round(ma, 2),
+                        "diff_pct": round((p / ma - 1.0) * 100.0, 1),
+                    })
+                elif cur and p >= ma * float(recover_ratio):
+                    # 0.3% 이상 회복 → 조용히 해제 (다음 이탈 때 재알림)
+                    ma_state[key] = False
+                    changed = True
+    return hits, changed
+
+
 # ---------------------------------------------------------------- Yahoo Finance
 
 def fetch_chart(symbol, interval, rng, retries=2):
@@ -402,8 +518,8 @@ def fetch_chart(symbol, interval, rng, retries=2):
             with urllib.request.urlopen(req, timeout=15) as resp:
                 if resp.headers.get("Content-Encoding", "identity") != "identity":
                     raise ValueError("compressed response")
-                raw = resp.read(1_048_577)
-            if len(raw) > 1_048_576:
+                raw = resp.read(2_097_153)
+            if len(raw) > 2_097_152:
                 raise ValueError("response too large")
             data = json.loads(raw)
             res = (data.get("chart") or {}).get("result") or []
@@ -663,6 +779,46 @@ def round_half_away(value):
     return int(math.copysign(math.floor(abs(value) + 0.5), value))
 
 
+def calc_sma(closes, period):
+    """종가 리스트의 마지막 period 개 단순이동평균. 봉이 period 개보다 적으면 None."""
+    if period <= 0 or len(closes) < period:
+        return None
+    window = closes[-period:]
+    return sum(window) / float(period)
+
+
+def calc_ma_supports(closes, price):
+    """봉 종가에서 MA60/120/200 지지선을 계산한다 (v25).
+
+    · mas: {"60": ma, "120": ma, "200": ma} — 봉 개수가 부족한 선은 넣지 않는다.
+    · support_period / support_pct / support_ma: 현재가(price)보다 아래(ma < price)에 있는
+      선들 중 price 에 가장 가까운(ma 가 가장 큰) 선 1개. 없으면 모두 None.
+      support_pct = (ma - price) / price * 100 을 소수 1자리로 반올림한 음수(예: -3.2).
+    반환: (mas, support_period, support_pct, support_ma)
+    """
+    mas = {}
+    for period in MA_SUPPORT_PERIODS:
+        ma = calc_sma(closes, period)
+        if ma is not None and math.isfinite(ma) and ma > 0:
+            mas[str(period)] = round(ma, 2)
+    best_period = None
+    best_ma = None
+    if isinstance(price, (int, float)) and not isinstance(price, bool) \
+            and math.isfinite(float(price)) and float(price) > 0:
+        p = float(price)
+        for period in MA_SUPPORT_PERIODS:
+            ma = mas.get(str(period))
+            if ma is None or ma >= p:
+                continue
+            if best_ma is None or ma > best_ma:
+                best_ma = ma
+                best_period = period
+    if best_period is None:
+        return mas, None, None, None
+    support_pct = round((best_ma - float(price)) / float(price) * 100.0, 1)
+    return mas, best_period, support_pct, best_ma
+
+
 # ---------------------------------------------------------------- 스냅샷 계산
 
 def collect_snapshot(symbols=None):
@@ -680,8 +836,9 @@ def collect_snapshot(symbols=None):
     for sym in symbols:
         label = name_map.get(sym) or LABELS.get(sym, sym)
         try:
-            chart60 = fetch_chart(sym, "60m", "3mo")
-            daily = fetch_chart(sym, "1d", "1y")
+            # v25: 240분봉 지지선(MA200)까지 계산하도록 60m 2y · 1d 2y 를 받는다
+            chart60 = fetch_chart(sym, "60m", "2y")
+            daily = fetch_chart(sym, "1d", "2y")
             bars_60m = chart60["bars"]
             daily_closes = daily["bars"]
             if not bars_60m or not daily_closes:
@@ -691,10 +848,11 @@ def collect_snapshot(symbols=None):
             meta = daily.get("meta") or {}
             meta60 = chart60.get("meta") or {}
 
-            # 52주 최고점: 일봉 1y high 최대값 + chart meta fiftyTwoWeekHigh 중 더 큰 값
+            # 52주 최고점: 일봉 최근 252봉(약 1년) high 최대값 + chart meta fiftyTwoWeekHigh 중 더 큰 값
+            # (v25부터 일봉을 2y 받으므로 최근 252봉만 본다 — 1y high 최대값과 같다)
             peak_candidates = []
             if daily.get("highs"):
-                peak_candidates.append(max(daily["highs"]))
+                peak_candidates.append(max(daily["highs"][-252:]))
             for m in (meta, meta60):
                 v = m.get("fiftyTwoWeekHigh")
                 if isinstance(v, (int, float)) and v > 0:
@@ -742,6 +900,8 @@ def collect_snapshot(symbols=None):
                 # 파란 선(RSI 14일선) 대비 비율 차이 % (34 / 37 → -8)
                 rsi_diff = (int(round((rsi / rsi_ma - 1.0) * 100.0))
                             if rsi_ma is not None and rsi_ma > 0 else None)
+                # v25: MA60/120/200 지지선 — 현재가 아래에서 가장 가까운 선 1개
+                mas, sup_period, sup_pct, sup_ma = calc_ma_supports(closes, price)
             except Exception as err:  # noqa: BLE001
                 print(f"[{sym} {tf_code}] 계산 오류: {err}", file=sys.stderr)
                 continue
@@ -753,6 +913,10 @@ def collect_snapshot(symbols=None):
                 "rsi": rsi,
                 "rsi_ma": round(rsi_ma, 2) if rsi_ma is not None else None,
                 "rsi_diff": rsi_diff,
+                "support_period": sup_period,
+                "support_pct": sup_pct,
+                "support_ma": sup_ma,
+                "mas": mas,
                 "price": round(price, 2),
                 "chg_pct": chg_pct,
                 "dd_pct": dd_pct,
@@ -1535,6 +1699,58 @@ def build_drop3_payload(hits, today_kst=None, trigger=DROP3_TRIGGER):
             lines.append(f"• **{display_name(h)}** {chg:.1f}% · 현재 {cur}{dd_txt}")
         embed = {
             "title": f"🔻 당일 -{pct:g}% 하락알림",
+            "description": "\n".join(lines),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    return {
+        "allowed_mentions": {"parse": []},
+        "embeds": [embed],
+    }
+
+
+def build_ma_support_payload(hits, today_kst=None):
+    """MA60/120/200 지지선 이탈 알림 메시지 (초심플 2줄 · v25).
+
+    hits 각 항목: symbol, name, tf_code, tf(라벨), period(60/120/200), price, ma, diff_pct(음수 %)
+    1종목)  📉 한온시스템 일봉 60선 이탈
+            현재 3,885원 · 60선 3,962원 (-1.9%)
+    여러 종목)  📉 지지선 이탈 알림
+                • **한온시스템** 일봉 60선 이탈 · 현재 3,885원 · 60선 3,962원 (-1.9%)
+    """
+    def _diff_txt(h):
+        v = h.get("diff_pct")
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v)):
+            return f"{float(v):+.1f}%"
+        return "-"
+
+    if len(hits) == 1:
+        h = hits[0]
+        sym = h.get("symbol")
+        period = h.get("period")
+        embed = {
+            "title": f"📉 {display_name(h)} {h.get('tf') or ''} {period}선 이탈",
+            "description": (
+                f"현재 {fmt_price(sym, h.get('price'))} · "
+                f"{period}선 {fmt_price(sym, h.get('ma'))} ({_diff_txt(h)})"
+            ),
+            "color": 0xE74C3C,
+            "footer": _simple_footer(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    else:
+        lines = []
+        for h in hits:
+            sym = h.get("symbol")
+            period = h.get("period")
+            lines.append(
+                f"• **{display_name(h)}** {h.get('tf') or ''} {period}선 이탈 · "
+                f"현재 {fmt_price(sym, h.get('price'))} · "
+                f"{period}선 {fmt_price(sym, h.get('ma'))} ({_diff_txt(h)})"
+            )
+        embed = {
+            "title": "📉 지지선 이탈 알림",
             "description": "\n".join(lines),
             "color": 0xE74C3C,
             "footer": _simple_footer(),

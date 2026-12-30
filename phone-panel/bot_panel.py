@@ -55,7 +55,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 24
+DEFAULT_LOCAL_VERSION = 25
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -1338,12 +1338,21 @@ HTML_PAGE = """<!doctype html>
   .cfg-row button{border:0;border-radius:7px;background:#2b313d;color:#e5e7eb;padding:6px 7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
   .cfg-row button.blue{background:#2563eb;color:#fff}
   table{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px;table-layout:fixed}
+  col.c-tk{width:94px}
+  col.c-del{width:18px}
   th,td{padding:4px 1px;text-align:right;border-bottom:1px solid #262b35;white-space:nowrap;overflow:hidden}
   th:first-child,td:first-child{text-align:left}
   th{color:#9ca3af;font-size:10px;font-weight:700;padding-bottom:4px}
   td{vertical-align:middle}
   .rnum{line-height:1.15}
   .rdiff{font-size:9.5px;color:#9ca3af;line-height:1.1;margin-top:1px}
+  @media (max-width:345px){
+    col.c-tk{width:86px}
+    col.c-del{width:15px}
+    th,td{padding:4px 0}
+    .rdiff{font-size:8.5px;letter-spacing:-.2px}
+    .rnum{font-size:10.5px}
+  }
   .tk{display:inline-block;padding:2px 4px;border-radius:6px;font-weight:800;font-size:11px;line-height:1.25;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
   .delbtn{border:0;background:transparent;color:#6b7280;font-size:15px;font-weight:700;cursor:pointer;padding:2px 3px;line-height:1}
   .delbtn:active{color:#ef4444}
@@ -1615,7 +1624,7 @@ function renderTable(rsi) {
     document.getElementById('rsiTable').innerHTML = '<div class="muted" style="padding:10px 0">종목이 없어요. 위에서 티커를 추가해 주세요.</div>';
     return;
   }
-  let h = '<table><colgroup><col style="width:94px"><col><col><col><col><col style="width:18px"></colgroup>';
+  let h = '<table><colgroup><col class="c-tk"><col><col><col><col><col class="c-del"></colgroup>';
   h += '<tr><th>종목</th><th>240분</th><th>일봉</th><th>주봉</th><th>월봉</th><th></th></tr>';
   for (const sym of syms) {
     const row = rowsBySym[sym];
@@ -1630,21 +1639,23 @@ function renderTable(rsi) {
       ? '<span class="tk" style="' + bg + 'color:' + ts.fg + '">' + esc(label) + '</span>'
       : '<button type="button" class="tk tkc" style="' + bg + 'color:' + ts.fg + '" data-bt-dd="' + esc(sym) + '" data-bt-dd-val="' + ddNum + '" data-bt-name="' + esc(nm) + '" aria-label="' + esc(nm) + ' 고점대비 하락률 백테스팅">' + esc(label) + '</button>';
     const t = row ? (row.tfs || {}) : {};
-    const tdf = row ? (row.tfs_diff || {}) : {};
-    const cell = function(v, dv, tf) {
+    const supP = row ? (row.support_period || {}) : {};
+    const supPct = row ? (row.support_pct || {}) : {};
+    const cell = function(v, tf) {
       if (v === null || v === undefined) return '<span style="color:#4b5563">-</span>';
       const c = rsiColor(Number(v), T);
       const bold = (Number(v) <= T) ? 'font-weight:800;' : '';
-      let dtx = '';
-      if (dv !== null && dv !== undefined && dv !== '' && isFinite(Number(dv))) {
-        const n = Math.round(Number(dv));
-        dtx = (n > 0 ? ('+' + n) : String(n)) + '%';
+      // v25: RSI 숫자 밑에 가장 가까운 아래 지지선(MA60/120/200) 표기 — 예) 60 -3.2%, 없으면 -
+      let dtx = '-';
+      const sp = supP[tf], sc = supPct[tf];
+      if (sp !== null && sp !== undefined && sc !== null && sc !== undefined && sc !== '' && isFinite(Number(sc))) {
+        dtx = Number(sp) + ' ' + Number(sc).toFixed(1) + '%';
       }
       return '<button type="button" class="rcell" data-bt-rsi="' + esc(sym) + '" data-bt-tf="' + tf + '" data-bt-val="' + Number(v) + '" data-bt-name="' + esc(nm) + '" aria-label="' + esc(nm) + ' ' + (TF_KO[tf] || tf) + ' RSI 백테스팅">'
         + '<div class="rnum" style="' + bold + 'color:' + c + '">' + Number(v).toFixed(1) + '</div>'
         + '<div class="rdiff">' + dtx + '</div></button>';
     };
-    h += '<tr><td>' + tk + '</td><td>' + cell(t['240m'], tdf['240m'], '240m') + '</td><td>' + cell(t['1d'], tdf['1d'], '1d') + '</td><td>' + cell(t['1wk'], tdf['1wk'], '1wk') + '</td><td>' + cell(t['1mo'], tdf['1mo'], '1mo') + '</td>'
+    h += '<tr><td>' + tk + '</td><td>' + cell(t['240m'], '240m') + '</td><td>' + cell(t['1d'], '1d') + '</td><td>' + cell(t['1wk'], '1wk') + '</td><td>' + cell(t['1mo'], '1mo') + '</td>'
        + '<td style="text-align:center;padding:2px 0"><button class="delbtn" onclick="removeSymbol(&quot;' + esc(sym) + '&quot;)" aria-label="' + esc(sym) + ' 삭제">×</button></td></tr>';
   }
   h += '</table>';
@@ -2379,6 +2390,7 @@ class Handler(BaseHTTPRequestHandler):
             check.clear_symbol_rsi_hits(sym)
             check.clear_symbol_rsi_high_hits(sym)
             check.clear_symbol_drop3_alert(sym)
+            check.clear_symbol_ma_support(sym)
             touch_reload()
             self._send_json({"ok": True, "symbols": syms, "message": f"{sym} 삭제됨"})
             return

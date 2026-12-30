@@ -35,14 +35,24 @@
      - rsi_state.json 의 drop3_alert_date({'SOXX': 'YYYY-MM-DD'}, KST 오늘 날짜) 에 기록해
        종목당 하루 1회만 발송한다. 날짜가 바뀌면 자동으로 다시 알림, 종목 삭제 시 정리.
      - stale 행과 chg_pct 가 None 인 종목은 제외한다.
-  5) 호출 간격 (v24)
-     - 한국시간(Asia/Seoul) 기준 get_poll_interval_sec(now_kst) 로 정한다.
-       · 60초  : 평일·장외 모두 — 월요일 08:50 KST ~ 토요일 07:00 KST
-                 (한국장·미국장·평일 장외 쉬는 시간 전부 기존처럼 1분마다)
-       · 1800초: 주말만 — 토요일 07:00 ~ 월요일 08:50 KST (30분마다)
+  5) MA60/120/200 지지선 이탈 알림 (v25)
+     - 각 종목·봉(240m·1d·1wk·1mo)의 MA60·MA120·MA200 중 현재가 아래로 내려간 선(price < ma)을 본다.
+     - 상태는 rsi_state.json 의 ma_support_state {"SYM:tf:period": broken True/False} 영구 저장.
+     - 키가 없을 때(최초 관측)는 이미 깨진 선이 알림 폭탄을 쏘지 않도록 현재 상태(broken = price < ma)만 저장.
+     - broken == False 에서 price < ma 가 되면(이탈) 1회 알림 후 broken = True 저장.
+       문구: 📉 {종목이름} {봉라벨} {period}선 이탈 / 현재 {현재가} · {period}선 {MA} ({차이%})
+     - broken == True 이면 계속 아래에 있어도 재알림 없음.
+     - price >= ma * 1.003 (0.3% 이상 회복)이면 조용히 broken = False 로 리셋 → 다음 이탈 때 재알림.
+     - 이탈 알림은 같은 메시지를 2번 연달아(0.4초 간격) 보낸다. 두 번째가 실패해도 예외로 죽지 않고
+       broken = True 는 정상 저장한다.
+  6) 호출 간격·주말 조회 중지 (v25)
+     - 한국시간(Asia/Seoul) 기준 [토요일 10:00, 월요일 08:00) 반열린 구간은 야후 파이낸스 조회를
+       아예 실행하지 않고 대기한다(is_weekend_stop).
+     - 그 외 시간(월요일 08:00 ~ 토요일 10:00 KST)은 전부 기존대로 1분(60초) 간격으로 조회한다.
      - 기다리는 동안 5초 단위로 깨어 rsi_reload.flag(리모컨 설정 변경)와
-       rsi_config.json 변경(mtime·size)을 확인해, 주말에도 즉시 1회 갱신한다.
-     - 간격 구간 경계(토 07:00 · 월 08:50)를 넘겨 잠들지 않도록 기다림을 경계에서 자른다.
+       rsi_config.json 변경(mtime·size)을 확인해, 주말 대기 중에도 즉시 1회 갱신 후 다시 월요일 08:00까지 대기한다.
+     - 간격 구간 경계(토 10:00 · 월 08:00)를 넘겨 잠들지 않도록 기다림을 경계에서 자른다.
+       (월요일 08:00 경계에 맞춰 깨어나 바로 재개)
 """
 import json
 import os
@@ -57,12 +67,11 @@ WEBHOOK_FILE = BASE_DIR / "rsi_webhook.txt"
 LATEST_FILE = BASE_DIR / "rsi_latest.json"
 STATE_FILE = BASE_DIR / "rsi_state.json"
 RELOAD_FILE = BASE_DIR / "rsi_reload.flag"
-# v24: 평일(장중·장외 모두) 60초 · 주말(토 07:00 ~ 월 08:50 KST)만 1800초
-POLL_WEEKDAY_SEC = 60
-POLL_WEEKEND_SEC = 1800
-WEEKEND_START_SEC = 7 * 3600          # 토요일 07:00 KST 부터 주말
-WEEKEND_END_SEC = 8 * 3600 + 50 * 60  # 월요일 08:50 KST 까지 주말
-CYCLE_SECONDS = POLL_WEEKDAY_SEC  # 호환용 (기본 간격)
+# v25: 월 08:00 ~ 토 10:00 KST 60초 · 토 10:00 ~ 월 08:00 KST 조회 완전 중지
+POLL_ACTIVE_SEC = 60
+WEEKEND_STOP_START_SEC = 10 * 3600      # 토요일 10:00 KST 부터 조회 중지
+WEEKEND_STOP_END_SEC = 8 * 3600         # 월요일 08:00 KST 까지 조회 중지
+CYCLE_SECONDS = POLL_ACTIVE_SEC  # 호환용 (기본 간격)
 RELOAD_POLL_SECONDS = 5.0  # 기다리는 중 config 변경·종료 신호를 확인하는 주기(초)
 RECOVER_GAP = 5.0  # 알린 단계보다 이만큼(%p) 이상 반등하면 단계를 낮춰 다시 알림받게 한다
 RSI_ALERT_TRIGGER = 30.0  # 이 값 이하로 처음 터치하면 RSI 터치 알림 1회
@@ -158,6 +167,26 @@ def prune_rsi_high_state(high_state: dict, symbols) -> bool:
     for key in list(high_state.keys()):
         if _stale_state_key(key, sym_set):
             high_state.pop(key, None)
+            removed = True
+    return removed
+
+
+def _stale_ma_support_key(key, sym_set) -> bool:
+    """키 형식이 '{종목}:{봉}:{기간(60/120/200)}' 이 아니거나 종목·봉이 설정에 없으면 True."""
+    parts = str(key).split(":")
+    if len(parts) != 3:
+        return True
+    sym, tf_code, period = parts
+    return sym not in sym_set or tf_code not in TF_ORDER or period not in ("60", "120", "200")
+
+
+def prune_ma_support_state(ma_state: dict, symbols) -> bool:
+    """설정 종목 목록에 없거나 봉·기간이 맞지 않는 ma_support_state 기록을 지운다."""
+    sym_set = set(symbols)
+    removed = False
+    for key in list(ma_state.keys()):
+        if _stale_ma_support_key(key, sym_set):
+            ma_state.pop(key, None)
             removed = True
     return removed
 
@@ -288,10 +317,19 @@ def run_once() -> None:
                 "peak": s.get("peak"),
                 "tfs": {},
                 "tfs_diff": {},
+                "support_period": {},
+                "support_pct": {},
+                "support_ma": {},
+                "mas": {},
             }
         by_sym[sym]["tfs"][s["tf_code"]] = round(s["rsi"], 2)
         if s.get("rsi_diff") is not None:
             by_sym[sym]["tfs_diff"][s["tf_code"]] = int(s["rsi_diff"])
+        # v25: 봉별 가장 가까운 아래 지지선 + MA60/120/200 전체
+        by_sym[sym]["support_period"][s["tf_code"]] = s.get("support_period")
+        by_sym[sym]["support_pct"][s["tf_code"]] = s.get("support_pct")
+        by_sym[sym]["support_ma"][s["tf_code"]] = s.get("support_ma")
+        by_sym[sym]["mas"][s["tf_code"]] = s.get("mas") or {}
 
     # 직전 rsi_latest.json 의 정상 데이터 (야후 일시 조회 실패 종목 유지용)
     prev_rows: dict[str, dict] = {}
@@ -325,6 +363,10 @@ def run_once() -> None:
         # 직전 정상값의 tfs_diff 를 함께 유지한다 (예전 버전 rsi_latest 에 없던 종목은 빈 맵)
         old_diffs = kept.get("tfs_diff") if isinstance(kept.get("tfs_diff"), dict) else {}
         kept["tfs_diff"] = {tf: old_diffs[tf] for tf in TF_ORDER if tf in old_diffs}
+        # v25: 지지선 정보도 직전 정상값에서 유지한다
+        for skey in ("support_period", "support_pct", "support_ma", "mas"):
+            old_map = kept.get(skey) if isinstance(kept.get(skey), dict) else {}
+            kept[skey] = {tf: old_map[tf] for tf in TF_ORDER if tf in old_map}
         if not kept["tfs"]:
             # 유지할 4개 봉 값이 하나도 없으면 직전 값 유지 대상에서 뺀다
             continue
@@ -365,6 +407,11 @@ def run_once() -> None:
     pruned_high = prune_rsi_high_state(high_state, symbols)
     rsi_high_hits, high_changed = update_rsi_high_hits(high_state, fresh, RSI_HIGH_TRIGGER, RSI_HIGH_RECOVER)
 
+    # v25: MA60/120/200 지지선 이탈 알림 (최초 관측은 조용히 저장, 이탈 1회, 0.3% 회복 시 해제)
+    ma_state = check.load_ma_support_state(STATE_FILE)
+    pruned_ma = prune_ma_support_state(ma_state, symbols)
+    ma_hits, ma_changed = check.update_ma_support_alerts(ma_state, fresh, check.MA_SUPPORT_RECOVER_RATIO)
+
     # 당일 -3% 이하 하락 알림 (종목별 하루 1회, KST 날짜 기준 · 날짜가 바뀌면 자동 초기화)
     drop3_state = check.load_drop3_alert_date(STATE_FILE)
     pruned_drop3 = check.prune_drop3_alert(drop3_state, symbols)
@@ -395,16 +442,36 @@ def run_once() -> None:
         check.post_discord(webhook_url, msg)
         alerts_sent += 1
         print(f"[{payload['updated_at']}] 당일 -3% 하락 알림 {len(drop3_hits)}건 전송!")
+    if ma_hits:
+        # v25 스티어링: 지지선 이탈 알림은 같은 메시지를 2번 연달아(0.4초 간격) 보낸다.
+        # 1회차 성공 후 2회차가 실패해도 예외로 죽지 않고 broken = True 는 정상 저장한다.
+        msg = check.build_ma_support_payload(ma_hits, now_kst.strftime("%Y-%m-%d"))
+        repeat = max(1, int(getattr(check, "MA_SUPPORT_ALERT_REPEAT", 2) or 1))
+        gap = float(getattr(check, "MA_SUPPORT_ALERT_GAP_SEC", 0.4) or 0.0)
+        ma_sent = 0
+        for i in range(repeat):
+            if i:
+                time.sleep(gap)
+            try:
+                check.post_discord(webhook_url, msg)
+                ma_sent += 1
+            except Exception as exc:  # noqa: BLE001 - 2회차 실패가 루프를 죽이지 않게
+                print(f"[{payload['updated_at']}] 지지선 이탈 알림 {i + 1}/{repeat}회차 전송 실패: {exc}")
+        if ma_sent:
+            alerts_sent += 1
+        print(f"[{payload['updated_at']}] 지지선 이탈 알림 {len(ma_hits)}건 × {ma_sent}/{repeat}회 전송!")
 
     state_changed = (steps_changed or hits_changed or pruned
                      or high_changed or pruned_high
-                     or drop3_changed or pruned_drop3)
+                     or drop3_changed or pruned_drop3
+                     or ma_changed or pruned_ma)
     if alerts_sent or state_changed:
         extra = {
             "last_run_kst": now_iso,
             "rsi_hit_state": {str(k): bool(v) for k, v in hit_state.items()},
             "rsi_high_state": {str(k): bool(v) for k, v in high_state.items()},
             "drop3_alert_date": {str(k): str(v) for k, v in drop3_state.items()},
+            "ma_support_state": {str(k): bool(v) for k, v in ma_state.items()},
         }
         if alerts_sent:
             extra["last_alert_kst"] = now_iso
@@ -424,51 +491,65 @@ def _as_kst(dt: datetime | None = None) -> datetime:
     return dt.astimezone(check.KST)
 
 
-def get_poll_interval_sec(now_kst: datetime) -> int:
-    """한국시간 기준 1분 RSI 조회 간격(초) — v24.
+def is_weekend_stop(now_kst: datetime | None = None) -> bool:
+    """한국시간 기준 [토요일 10:00, 월요일 08:00) 이면 True — 야후 조회 자체를 하지 않고 대기한다 (v25).
 
-    · 60초  : 월요일 08:50 KST ~ 토요일 07:00 KST (평일 장중·장외 모두)
-              한국장·미국 프리/정규장·평일 장외 쉬는 시간을 가리지 않고 1분마다.
-    · 1800초: 토요일 07:00 ~ 월요일 08:50 KST (주말만 30분마다)
-
-    경계는 [시작, 끝) 반열린 구간이다. 토요일 07:00:00·일요일 종일·월요일 08:50:00 전까지 1800초,
-    월요일 08:50:00 부터 60초.
+    경계는 [시작, 끝) 반열린 구간: 토요일 10:00:00 부터 중지, 월요일 08:00:00 부터 재개.
+    naive 값은 KST, aware 값은 KST 로 바꿔서 본다.
     """
     now = _as_kst(now_kst)
     wd = now.weekday()  # 월=0 ... 일=6
     t = now.hour * 3600 + now.minute * 60 + now.second + now.microsecond / 1_000_000
-    if wd == 5 and t >= WEEKEND_START_SEC:  # 토요일 07:00 이후
-        return POLL_WEEKEND_SEC
+    if wd == 5 and t >= WEEKEND_STOP_START_SEC:  # 토요일 10:00 이후
+        return True
     if wd == 6:  # 일요일 종일
-        return POLL_WEEKEND_SEC
-    if wd == 0 and t < WEEKEND_END_SEC:  # 월요일 08:50 전
-        return POLL_WEEKEND_SEC
-    return POLL_WEEKDAY_SEC
+        return True
+    if wd == 0 and t < WEEKEND_STOP_END_SEC:  # 월요일 08:00 전
+        return True
+    return False
 
 
-def _next_interval_change_sec(now_kst: datetime, interval: int | None = None) -> float | None:
-    """지금 간격 구간이 끝나 간격이 바뀌는 다음 경계까지 남은 초.
+def get_poll_interval_sec(now_kst: datetime) -> int | None:
+    """한국시간 기준 1분 RSI 조회 간격(초) — v25.
 
-    간격은 분 단위 경계에서만 바뀌므로 1분씩 건너뛰며 찾는다. interval 안에 바뀌는 경계가 없으면 None.
-    (예: 토 06:59:30 의 60초 구간 → 07:00 경계까지 30초에서 기다림을 자른다)
+    · 60초 : 월요일 08:00 KST ~ 토요일 10:00 KST (평일·휴일 새벽 포함 전부 1분마다)
+    · None : 토요일 10:00 ~ 월요일 08:00 KST — 조회하지 않고 대기(중지)
     """
-    now = _as_kst(now_kst)
-    cur = get_poll_interval_sec(now) if interval is None else int(interval)
-    nxt = now.replace(second=0, microsecond=0) + timedelta(minutes=1)
-    limit = now + timedelta(seconds=cur)
-    while nxt <= limit:
-        if get_poll_interval_sec(nxt) != cur:
-            return max(0.5, (nxt - now).total_seconds())
-        nxt += timedelta(minutes=1)
-    return None
+    return None if is_weekend_stop(now_kst) else POLL_ACTIVE_SEC
+
+
+def _next_boundary(now: datetime, target_wd: int, target_sec: int) -> datetime:
+    """now 이후(now 포함 안 함) 가장 먼저 오는 target_wd 요일 target_sec(자정부터 초) 시각."""
+    now = _as_kst(now)
+    base = now.replace(hour=target_sec // 3600, minute=(target_sec % 3600) // 60,
+                       second=target_sec % 60, microsecond=0)
+    days = (target_wd - now.weekday()) % 7
+    cand = base + timedelta(days=days)
+    if cand <= now:
+        cand += timedelta(days=7)
+    return cand
+
+
+def next_weekend_stop_at(now_kst: datetime) -> datetime:
+    """다음 주말 중지 시작 경계(토요일 10:00 KST)."""
+    return _next_boundary(_as_kst(now_kst), 5, WEEKEND_STOP_START_SEC)
+
+
+def next_resume_at(now_kst: datetime) -> datetime:
+    """다음 재개 경계(월요일 08:00 KST)."""
+    return _next_boundary(_as_kst(now_kst), 0, WEEKEND_STOP_END_SEC)
 
 
 def _loop_wait_seconds(now_kst: datetime | None = None) -> float:
-    """이번 주기에 기다릴 시간(초) = 현재 상태의 간격, 단 간격 경계가 먼저 오면 그 경계까지."""
+    """이번에 기다릴 시간(초).
+
+    · 주말 중지 구간이면 → 월요일 08:00 경계까지 (경계에서 바로 재개)
+    · 조회 구간이면 → 60초, 단 토요일 10:00 중지 경계가 먼저 오면 그 경계까지
+    """
     now = _as_kst(now_kst)
-    interval = get_poll_interval_sec(now)
-    change = _next_interval_change_sec(now, interval)
-    return float(interval if change is None else min(interval, change))
+    if is_weekend_stop(now):
+        return max(0.0, (next_resume_at(now) - now).total_seconds())
+    return max(0.0, min(float(POLL_ACTIVE_SEC), (next_weekend_stop_at(now) - now).total_seconds()))
 
 
 def _config_stamp():
@@ -485,7 +566,7 @@ _UNSET = object()
 
 def _wait_next_cycle(max_seconds: float | None = None, config_stamp=_UNSET,
                      chunk_seconds: float = RELOAD_POLL_SECONDS) -> bool:
-    """다음 호출까지 기다린다 (v24: 60초·1800초를 통째로 자지 않고 chunk_seconds 단위로 깨운다).
+    """다음 호출까지 기다린다 (v25: 아무리 길어도 chunk_seconds 단위로 깨운다).
 
     · rsi_reload.flag 가 생기면(리모컨 종목 추가/삭제·기준 변경) 즉시 깨워 True
     · config_stamp 와 rsi_config.json 이 달라져도 즉시 깨워 True
@@ -510,18 +591,39 @@ def _wait_next_cycle(max_seconds: float | None = None, config_stamp=_UNSET,
         time.sleep(min(max(0.01, float(chunk_seconds)), remaining))
 
 
-if __name__ == "__main__":
-    print("[RSI] v24 감시 시작! (평일·장외 60초 · 주말 토 07:00~월 08:50 1800초)")
+def main() -> None:
+    """v25 메인 루프.
+
+    · 주말 중지 구간([토 10:00, 월 08:00) KST)이면 run_once() 를 아예 부르지 않고
+      월 08:00 경계(또는 설정 변경)까지 대기한다.
+    · 대기 중 rsi_reload.flag·rsi_config.json 이 바뀌면 그때만 1회 갱신 후 다시 월 08:00까지 대기.
+    · 그 외 구간은 60초 간격으로 조회하고, 토 10:00 경계가 먼저 오면 그 경계에서 멈춘다.
+    """
+    print("[RSI] v25 감시 시작! (월 08:00~토 10:00 KST 60초마다 · 토 10:00~월 08:00 KST 조회 중지)")
     while True:
         cfg_stamp = _config_stamp()
-        try:
-            run_once()
-        except Exception as exc:
-            print(f"[RSI 오류] {exc}")
+        if not is_weekend_stop():
+            try:
+                run_once()
+            except Exception as exc:
+                print(f"[RSI 오류] {exc}")
         try:
             wait_sec = _loop_wait_seconds()
         except Exception as exc:
             print(f"[RSI 간격 계산 오류] {exc}")
             wait_sec = float(CYCLE_SECONDS)
         if _wait_next_cycle(wait_sec, config_stamp=cfg_stamp):
-            print("[RSI] 설정 변경 감지 → 즉시 다시 갱신")
+            if is_weekend_stop():
+                # 주말 대기 중 설정 변경 → 딱 1회만 갱신하고 다시 월 08:00까지 대기
+                cfg_stamp = _config_stamp()
+                print("[RSI] 주말 중지 중 설정 변경 감지 → 1회 갱신 후 다시 대기")
+                try:
+                    run_once()
+                except Exception as exc:
+                    print(f"[RSI 오류] {exc}")
+            else:
+                print("[RSI] 설정 변경 감지 → 즉시 다시 갱신")
+
+
+if __name__ == "__main__":
+    main()
