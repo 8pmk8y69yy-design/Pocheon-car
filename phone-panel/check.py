@@ -108,6 +108,9 @@ CACHE_GAP_WINDOW = {"1wk": 30, "1mo": 12}
 CACHE_GAP_BAD_PAIRS = 2
 # v37: 캐시 오염 시절 잘못 기록된 ma_support_state 를 한 번 비우고 다시 판정하기 위한 스키마 버전
 MA_SUPPORT_SCHEMA_VERSION = 2
+# v37: 주봉·월봉 델타는 timestamp 병합 대신 꼬리 교체 — 야후가 진행 중인 봉을 '마지막 거래 시각'
+#      타임스탬프로 내려줘서, 그 시각이 바뀔 때마다 같은 진행 봉이 새 봉처럼 쌓이는 것을 막는다.
+DELTA_TAIL_REPLACE_TFS = ("1wk", "1mo")
 
 MA_SUPPORT_PERIODS = (60, 120, 200)  # 지지선으로 쓰는 단순이동평균 기간
 MA_SUPPORT_RECOVER_RATIO = 1.003     # 0.3% 이상 위로 회복하면 broken 해제(미세 틱 노이즈 방지)
@@ -749,6 +752,33 @@ def _merge_ts_values(old_series, new_series):
     return [[t, merged[t]] for t in sorted(merged)]
 
 
+def _merge_delta_series(old_series, new_series, tf_code, cutoff=None):
+    """v37: 델타 봉 시리즈를 캐시에 병합한다.
+
+    · 주봉·월봉(DELTA_TAIL_REPLACE_TFS): 야후가 진행 중인 봉을 '마지막 거래 시각' 타임스탬프로
+      내려는데 그 시각이 거래 때마다 바뀌어, timestamp 병합으로는 같은 진행 봉이 델타마다 새 봉처럼
+      쌓여 MA 가 왜곡된다. 그래서 델타 응답의 첫 봉 시각(cutoff) 이상인 기존 봉(꼬리)은 버리고
+      델타 봉으로 통째로 교체한다 (델타 범위 3mo / 6mo 안의 봉은 델타 응답이 모두 담고 있다).
+    · 나머지 봉(240m · 1d)은 기존 timestamp 병합을 그대로 쓴다.
+    """
+    if tf_code not in DELTA_TAIL_REPLACE_TFS or not new_series:
+        return _merge_ts_values(old_series, new_series)
+    if cutoff is None:
+        try:
+            cutoff = min(int(item[0]) for item in new_series)
+        except (TypeError, ValueError, IndexError):
+            return _merge_ts_values(old_series, new_series)
+    head = []
+    for item in old_series or []:
+        try:
+            t = int(item[0])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if t < cutoff:
+            head.append(item)
+    return _merge_ts_values(head, new_series)
+
+
 def _valid_ts_series(series, allow_empty=False):
     """[[timestamp, number], ...] 형식이 맞는지 확인한다."""
     if not isinstance(series, list):
@@ -976,13 +1006,20 @@ def fetch_chart_cached(symbol, tf_code, now_kst=None):
         if delta and delta.get("bars"):
             new_bars = [[int(t), float(c)] for t, c in delta.get("bars") or [] if c is not None]
             new_highs = _raw_high_bars(delta, new_bars)
-            merged_bars = _merge_ts_values(cache.get("bars"), new_bars)
+            # v37: 주봉·월봉은 델타 꼬리 교체(start 이상인 기존 봉을 버리고 델타로 교체)
+            cutoff = None
+            if tf_code in DELTA_TAIL_REPLACE_TFS and new_bars:
+                try:
+                    cutoff = min(int(t) for t, _c in new_bars)
+                except (TypeError, ValueError):
+                    cutoff = None
+            merged_bars = _merge_delta_series(cache.get("bars"), new_bars, tf_code, cutoff)
             # v37: 델타를 합친 결과에 다른 봉 간격이 섞였으면 저장하지 않고 Full 로 다시 받는다.
             if merged_bars and _interval_contaminated(merged_bars, tf_code):
                 print(f"[{symbol} {tf_code}] 델타 병합 결과 봉 간격 오염 감지 → Full 재조회", file=sys.stderr)
                 merged_bars = []
             if merged_bars:
-                merged_highs = _merge_ts_values(cache.get("high_bars"), new_highs)
+                merged_highs = _merge_delta_series(cache.get("high_bars"), new_highs, tf_code, cutoff)
                 meta = delta.get("meta") if isinstance(delta.get("meta"), dict) and delta.get("meta") else (cache.get("meta") or {})
                 new_cache = {
                     "schema_version": CACHE_SCHEMA_VERSION,
