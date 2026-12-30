@@ -175,6 +175,7 @@
   .sc .ic svg.i{width:15px;height:15px}
   .sc .nm{font-size:9.5px;font-weight:800;color:#33506f;letter-spacing:-.02em;line-height:1.2}
   .sc .sub{font-size:8.5px;font-weight:700;color:#9aabbf;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sc .nm .sc-num{display:inline-block;margin-left:2px;padding:0 4px;border-radius:999px;background:#ffd200;color:#173c64;font-size:8.5px;font-weight:900;line-height:1.4;font-variant-numeric:tabular-nums;vertical-align:1px}
   .sc .go{display:none}
   .sc-stat{
     display:flex;flex-direction:column;align-items:center;gap:0;
@@ -1084,6 +1085,28 @@
   .cs-v-amt{font-size:19px;font-weight:900;color:#38bdf8;letter-spacing:-.2px;margin-top:3px}
   .cs-v-amt.is-none{color:#7b8ea8;font-size:12.5px;font-weight:700}
   .cs-viewer.is-hide-amt .cs-v-amt{display:none}
+
+  /* ---------------- 영수증 리뷰 버튼·QR 모달 ---------------- */
+  .tq-item[hidden]{display:none}
+  .rv-open-btn{appearance:none;display:inline-flex;align-items:center;gap:4px;background:rgba(255,210,0,.18);border:1px solid rgba(255,210,0,.5);color:#ffd200;font-family:inherit;font-size:11px;font-weight:800;letter-spacing:-.01em;line-height:1;padding:6px 10px;border-radius:999px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,transform .1s}
+  .rv-open-btn:active{background:rgba(255,210,0,.32);transform:scale(.95)}
+  .rv-modal{position:fixed;inset:0;z-index:960;background:rgba(10,22,40,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+  .rv-modal[hidden]{display:none}
+  .rv-box{position:relative;width:100%;max-width:340px;max-height:100%;overflow-y:auto;background:#fff;border-radius:22px;padding:18px 16px 14px;text-align:center;box-shadow:0 18px 44px rgba(8,20,38,.38);animation:rvUp .2s ease both}
+  @keyframes rvUp{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+  .rv-x{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:50%;background:#f2f6fb;color:#5c7592;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .rv-x svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .rv-ttl{font-size:16px;font-weight:900;color:var(--navy);margin-top:2px;letter-spacing:-.02em}
+  .rv-img{display:block;width:100%;max-width:300px;height:auto;margin:12px auto 8px;border-radius:12px;border:1px solid #e6edf5}
+  .rv-url{font-size:11.5px;font-weight:700;color:#3a5a7e;word-break:break-all;font-variant-numeric:tabular-nums}
+  .rv-btns{display:flex;gap:8px;margin-top:12px}
+  .rv-btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:12px 8px;font-size:13.5px;font-weight:800;text-decoration:none;cursor:pointer;border:0;font-family:inherit;letter-spacing:-.01em;line-height:1.15}
+  .rv-go{background:var(--navy);color:#fff}
+  .rv-go:active{background:var(--navy-3)}
+  .rv-copy{background:#eef3f9;color:var(--navy);border:1px solid #d5e0ee;box-shadow:none;padding:12px 8px;font-size:13.5px}
+  .rv-copy:active{background:#e2eaf4;transform:scale(.98)}
+  .rv-copy.done{background:var(--green);color:#fff;border-color:var(--green)}
+  .rv-close2{display:block;width:100%;margin-top:6px;border:0;background:none;color:#7a8da5;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;font-family:inherit}
 </style>
 </head>
 <body>
@@ -1151,8 +1174,9 @@
           <span class="brand-txt"><span class="nm-row"><span class="nm">포천차유리</span><span class="hdr-mwork" id="hdr-month-work" title="이번 달 작업 건수"><b id="hdr-month-work-num">0</b></span></span><span class="sub">차량·중장비 유리 교환 · 일동면</span></span>
         </div>
         <div class="top-queue">
-          <span class="tq-item">블로그 <b>0건</b></span>
-          <button type="button" class="tq-item" id="ig-open" aria-label="인스타 릴스 대기열 열기">인스타 <b id="ig-top-cnt">10건</b></button>
+          <span class="tq-item" id="bl-top-cnt" hidden>블로그 <b>0건</b></span>
+          <button type="button" class="tq-item" id="ig-open" aria-label="인스타 릴스 대기열 열기" hidden>인스타 <b id="ig-top-cnt">10건</b></button>
+          <button type="button" class="rv-open-btn" id="rv-open" aria-label="영수증 리뷰 QR 열기">📱 리뷰</button>
         </div>
       </div>
       <div class="top-row">
@@ -1214,14 +1238,12 @@
           <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
             <span class="ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
             <span class="nm">인스타</span>
-            <span class="sc-stat"><span>팔로워 <b>135</b></span><span>팔로우 <b>319</b></span></span>
-            <span class="sc-dt">최근 12/29</span>
+            <span class="sub">인스타그램</span>
           </a>
           <a class="sc" href="https://blog.naver.com/dja980" target="_blank" rel="noopener">
             <span class="ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
-            <span class="nm">블로그</span>
-            <span class="sc-stat"><span>상위노출 <b>7건</b></span><span>오늘 방문 <b>0</b></span></span>
-            <span class="sc-dt">최근 12/30</span>
+            <span class="nm">블로그 <b class="sc-num" id="blog-rank-num">7</b></span>
+            <span class="sub">네이버 블로그</span>
           </a>
           <a class="sc" href="https://ray-enrolled-rely-knitting.trycloudflare.com/?pin=0925">
             <span class="ic ic-rsi"><svg class="i"><use href="#i-robot"/></svg></span>
@@ -1309,6 +1331,14 @@
                 <div class="cv">897-11-02960</div>
               </div>
               <button class="copy-btn" data-copy="897-11-02960" data-label="사업자등록번호">복사</button>
+            </div>
+            <div class="copy-row">
+              <span class="ci"><svg class="i"><use href="#i-link"/></svg></span>
+              <div class="ct">
+                <div class="cl">영수증 리뷰</div>
+                <div class="cv" style="white-space:normal;overflow-wrap:anywhere;line-height:1.3;font-size:12.5px"><a href="https://m.place.naver.com/my/checkin" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">https://m.place.naver.com/my/checkin</a></div>
+              </div>
+              <button class="copy-btn" data-copy="https://m.place.naver.com/my/checkin" data-label="영수증 리뷰 링크">복사</button>
             </div>
           </div>
         </div>
@@ -4392,6 +4422,38 @@
 })();
 </script>
 <!-- ===== 인스타 릴스 대기열 SCRIPT END ===== -->
+
+<!-- ===== 영수증 리뷰 QR 모달 ===== -->
+<div class="rv-modal" id="rv-qr-modal" hidden role="dialog" aria-modal="true" aria-label="영수증 리뷰 QR">
+  <div class="rv-box">
+    <button type="button" class="rv-x" id="rv-close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></svg></button>
+    <div class="rv-ttl">📱 영수증 리뷰</div>
+    <img class="rv-img" src="./review-qr.png" alt="포천차유리 영수증 리뷰 QR 코드" width="640" height="720">
+    <div class="rv-url">https://m.place.naver.com/my/checkin</div>
+    <div class="rv-btns">
+      <a class="rv-btn rv-go" href="https://m.place.naver.com/my/checkin" target="_blank" rel="noopener noreferrer">링크 열기</a>
+      <button type="button" class="rv-btn rv-copy copy-btn" data-copy="https://m.place.naver.com/my/checkin" data-label="영수증 리뷰 링크">링크 복사</button>
+    </div>
+    <button type="button" class="rv-close2" id="rv-close2">닫기</button>
+  </div>
+</div>
+<!-- ===== 영수증 리뷰 QR 모달 SCRIPT START ===== -->
+<script>
+(function(){
+  var openBtn = document.getElementById('rv-open');
+  var modal = document.getElementById('rv-qr-modal');
+  if(!openBtn || !modal) return;
+  function openRv(){ modal.hidden = false; }
+  function closeRv(){ modal.hidden = true; }
+  openBtn.addEventListener('click', openRv);
+  var c1 = document.getElementById('rv-close'), c2 = document.getElementById('rv-close2');
+  if(c1) c1.addEventListener('click', closeRv);
+  if(c2) c2.addEventListener('click', closeRv);
+  modal.addEventListener('click', function(ev){ if(ev.target === modal) closeRv(); });
+  document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && !modal.hidden) closeRv(); });
+})();
+</script>
+<!-- ===== 영수증 리뷰 QR 모달 SCRIPT END ===== -->
 
 <!-- ===== 달력 모달 ===== -->
 <div class="ins-modal" id="cal-modal" hidden role="dialog" aria-modal="true" aria-label="이번 달 달력">
