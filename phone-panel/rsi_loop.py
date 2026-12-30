@@ -600,7 +600,10 @@ def _wait_next_cycle(max_seconds: float | None = None, config_stamp=_UNSET,
     """
     if max_seconds is None:
         max_seconds = _loop_wait_seconds()
-    deadline = time.monotonic() + max(0.0, float(max_seconds))
+    # v32: 대기 마감을 벽시계(time.time)로 잡는다. 안드로이드가 화면 꺼짐·Doze 로 잠깐 잠드는 동안
+    #      시간.monotonic() 은 멈춰 있어서, 60초를 재도 실제 벽시계로는 ~155초가 걸렸다(v31 실측).
+    #      벽시계 마감이면 자다 깬 시점에 “이미 60초 지남”을 바로 알아 다음 사이클로 넘어간다.
+    deadline = time.time() + max(0.0, float(max_seconds))
     while True:
         if RELOAD_FILE.exists():
             try:
@@ -610,7 +613,7 @@ def _wait_next_cycle(max_seconds: float | None = None, config_stamp=_UNSET,
             return True
         if config_stamp is not _UNSET and _config_stamp() != config_stamp:
             return True
-        remaining = deadline - time.monotonic()
+        remaining = deadline - time.time()
         if remaining <= 0:
             return False
         time.sleep(min(max(0.01, float(chunk_seconds)), remaining))
@@ -637,9 +640,9 @@ def main() -> None:
         except Exception as exc:
             print(f"[RSI 간격 계산 오류] {exc}")
             wait_sec = float(CYCLE_SECONDS)
-        t_wait0 = time.monotonic()
+        t_wait0 = time.time()
         woke = _wait_next_cycle(wait_sec, config_stamp=cfg_stamp)
-        _LOOP_TIMING["last_wait_sec"] = round(time.monotonic() - t_wait0, 1)
+        _LOOP_TIMING["last_wait_sec"] = round(time.time() - t_wait0, 1)
         _LOOP_TIMING["last_wait_target"] = round(float(wait_sec), 1)
         _LOOP_TIMING["last_wait_woke"] = bool(woke)
         if woke:

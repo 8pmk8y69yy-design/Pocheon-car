@@ -1,5 +1,5 @@
 {
- "version": 31,
- "notes": "v27 차트 캐시+델타 조회 + v28 종목×봉 병렬 조회 + v29 HTTPS keep-alive + #에이전트 시스템 알림 분리 + v30 병렬 6·fetch_stats 진단 + v31 rsi_latest.timing(조회·대기 소요) 진단 + 리모컨 릴스 버튼 옆 대기열 개수(IG_QUEUE)",
+ "version": 32,
+ "notes": "v27 차트 캐시+델타 조회 + v28 병렬 조회 + v29 HTTPS keep-alive + #에이전트 시스템 알림 분리 + v30 fetch_stats 진단 + v31 timing 진단 + v32 대기 마감을 벽시계(time.time)로 (기기 suspend 중 monotonic 정지로 60초 대기가 ~155초로 늘던 문제 수정) + 리모컨 릴스 버튼 옆 대기열 개수(IG_QUEUE)",
  "files": ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 }
