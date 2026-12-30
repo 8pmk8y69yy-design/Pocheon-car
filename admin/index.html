@@ -516,6 +516,9 @@
   .rk-item.is-g b{background:#fff3bf;color:#b07800}
   .rk-item.is-b{background:#fffaf6;border-color:#f0cfb3}
   .rk-item.is-b b{background:#fbe8d8;color:#b5601d}
+  .rk-item.is-x{background:#f8fafc;border-color:#e6edf6}
+  .rk-item.is-x span{color:#6b7c93}
+  .rk-item.is-x b{background:#eef2f7;color:#8fa0b5}
   .rk-note{margin-top:4px;font-size:9.5px;font-weight:600;color:#8fa0b5;text-align:right}
   .r-box{
     background:#fff;border:1px solid #e8eef6;border-radius:14px;
@@ -1102,8 +1105,6 @@
   .rv-url{font-size:11.5px;font-weight:700;color:#3a5a7e;word-break:break-all;font-variant-numeric:tabular-nums}
   .rv-btns{display:flex;gap:8px;margin-top:12px}
   .rv-btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:12px 8px;font-size:13.5px;font-weight:800;text-decoration:none;cursor:pointer;border:0;font-family:inherit;letter-spacing:-.01em;line-height:1.15}
-  .rv-go{background:var(--navy);color:#fff}
-  .rv-go:active{background:var(--navy-3)}
   .rv-copy{background:#eef3f9;color:var(--navy);border:1px solid #d5e0ee;box-shadow:none;padding:12px 8px;font-size:13.5px}
   .rv-copy:active{background:#e2eaf4;transform:scale(.98)}
   .rv-copy.done{background:var(--green);color:#fff;border-color:var(--green)}
@@ -1206,6 +1207,79 @@
   .pl-go:active{background:var(--navy-3)}
   .pl-photo{background:rgba(255,210,0,.22);color:#14335a;border:1px solid rgba(232,191,0,.6)}
   .pl-photo:active{background:rgba(255,210,0,.38)}
+
+  /* ===== v39: 첫화면 4타일(관리·주문) 팝업 ===== */
+  .ic-mng{background:#e6f3ff;color:#1b6ec2}
+  .ic-ord{background:#eef2ff;color:#4338ca}
+  .mg-box{max-width:320px;text-align:left}
+  .mg-box .pl-ttl{text-align:center}
+  .mg-btns{display:flex;flex-direction:column;gap:8px}
+  .mg-btn{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;border:1px solid #e2eaf4;border-radius:13px;padding:11px 12px;background:#fff;color:var(--navy);font-family:inherit;font-size:14.5px;font-weight:900;letter-spacing:-.01em;line-height:1.15;text-decoration:none;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+  .mg-btn:active{background:#f2f7fc;transform:scale(.99)}
+  .mg-btn .mg-ic{flex:0 0 auto;width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+  .mg-btn .mg-ic svg.i{width:17px;height:17px}
+  .mg-btn .mg-tx{flex:1 1 auto;min-width:0}
+  .mg-btn .mg-sub{display:block;font-size:10.5px;font-weight:700;color:#8497ae;margin-top:2px;letter-spacing:-.01em}
+  .mg-btn .mg-num{flex:0 0 auto;display:inline-block;padding:1px 7px;border-radius:999px;background:#ffd200;color:#173c64;font-size:11px;font-weight:900;line-height:1.45;font-variant-numeric:tabular-nums}
+  .mg-btn .mg-num[hidden]{display:none}
+  .mg-btn.mg-place{background:#f3fbf6;border-color:#cdebd9}
+  .ord-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .ord-grid .sc{padding:11px 4px 10px}
+  .ord-grid .sc .ic{width:30px;height:30px;border-radius:10px}
+  .ord-grid .sc .ic svg.i{width:17px;height:17px}
+  .ord-grid .sc .nm{font-size:12px}
+  .ord-grid .sc .sub{font-size:9.5px}
+
+  /* ===== v39: 문의/예약 탭 ===== */
+  .inq-tabs{display:flex;gap:5px;margin-top:8px;background:#0c1628;border:1px solid #24344d;border-radius:12px;padding:4px}
+  .inq-tab{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:5px;border:0;background:transparent;color:#8fa3be;border-radius:9px;padding:8px 6px;font-family:inherit;font-size:13px;font-weight:900;letter-spacing:-.01em;cursor:pointer;line-height:1.1;-webkit-tap-highlight-color:transparent}
+  .inq-tab b{font-size:11.5px;font-weight:900;font-variant-numeric:tabular-nums;background:#24344d;color:#b9c9dd;border-radius:999px;padding:1px 7px;line-height:1.4}
+  .inq-tab.is-on{background:linear-gradient(180deg,#fde047,#facc15);color:#17263f;box-shadow:0 2px 8px rgba(250,204,21,.22)}
+  .inq-tab.is-on b{background:#17263f;color:#fde047}
+
+  /* ===== v39: 확정 버튼 · 예약 카드 ===== */
+  .inq-confirm{flex:0 0 auto;margin-left:auto;border:0;border-radius:9px;background:linear-gradient(180deg,#4ade80,#22c55e);color:#052e16;font-family:inherit;font-size:12px;font-weight:900;padding:5px 12px;cursor:pointer;letter-spacing:-.01em;line-height:1.2;box-shadow:0 2px 8px rgba(34,197,94,.24);-webkit-tap-highlight-color:transparent}
+  .inq-confirm:active{transform:scale(.96);background:#16a34a}
+  .inq-card.is-resv{flex-direction:column;gap:8px}
+  .inq-resv-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .inq-resv-main{display:flex;gap:11px;align-items:flex-start}
+  .inq-appt{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;font-weight:900;color:#fde047;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
+  .inq-appt.is-past{color:#94a3b8}
+  .inq-left{font-size:11px;font-weight:800;color:#7dd3fc;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.32);border-radius:7px;padding:2px 6px;line-height:1.25;white-space:nowrap;letter-spacing:-.01em}
+  .inq-appt.is-past .inq-left{color:#a8b6c8;background:#24344d;border-color:#36475f}
+  .inq-past{font-size:10px;font-weight:900;color:#cbd5e1;background:#334155;border-radius:6px;padding:2px 6px;line-height:1.2;letter-spacing:-.01em}
+  .inq-loc{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;font-weight:700;color:#c4d1e2;line-height:1.4;overflow-wrap:anywhere}
+  .inq-loc .inq-loc-tx{flex:1 1 auto;min-width:0}
+  .inq-loc.is-store{color:#8fa3be}
+  .inq-loc-copy{flex:0 0 auto;border:1px solid rgba(56,189,248,.36);background:rgba(56,189,248,.12);color:#7dd3fc;border-radius:7px;padding:3px 8px;font-family:inherit;font-size:10.5px;font-weight:800;line-height:1.25;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .inq-loc-copy:active{background:rgba(56,189,248,.26)}
+  .inq-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px}
+  .inq-total{font-size:17px;font-weight:900;color:#38bdf8;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+  .inq-parts{font-size:10.5px;font-weight:700;color:#8fa3be;letter-spacing:-.01em}
+  .inq-btn.hold{background:rgba(250,204,21,.14);border-color:rgba(250,204,21,.38);color:#fde047}
+  .rv-open-cnt{display:inline-flex;align-items:center;margin-left:4px;padding:1px 5px;border-radius:999px;background:#ffd200;color:#14294a;font-size:9.5px;font-weight:900;line-height:1.35;letter-spacing:-.01em;white-space:nowrap}
+  .rv-open-cnt[hidden]{display:none}
+
+  /* ===== v39: 예약 확정·수정 시트 ===== */
+  .resv-info{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:#0c1628;border:1px solid #24344d;border-radius:11px;padding:8px 10px}
+  .resv-info-b{flex:0 0 auto;background:#ffd200;color:#14294a;border-radius:7px;padding:3px 7px;font-size:12px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+  .resv-info-m{flex:1 1 100%;font-size:12px;font-weight:600;color:#c4d1e2;line-height:1.4;overflow-wrap:anywhere}
+  .resv-block{display:flex;flex-direction:column;gap:5px}
+  .resv-lbl{font-size:12px;font-weight:800;color:#9fb4cf}
+  .resv-lbl b{color:#fde047}
+  .resv-dt{display:flex;gap:6px}
+  .resv-dt .qs-inp{flex:1 1 0;min-width:0;min-height:44px;padding:9px 10px;font-size:15px;color-scheme:dark}
+  .resv-dt .qs-inp.resv-date{flex:1.3 1 0}
+  .resv-prices{display:flex;flex-direction:column;gap:5px}
+  .resv-prow{display:flex;align-items:center;gap:6px}
+  .resv-prow label{flex:0 0 34px;font-size:12px;font-weight:800;color:#9fb4cf}
+  .resv-prow .qs-inp{flex:1 1 auto;min-width:0;text-align:right;font-size:15px;padding:9px 10px;font-variant-numeric:tabular-nums}
+  .resv-prow span{flex:0 0 auto;font-size:12px;font-weight:700;color:#8fa3be}
+  .resv-prow.is-total{margin-top:2px;padding-top:7px;border-top:1px solid #24344d}
+  .resv-prow.is-total label{color:#fde047}
+  .resv-prow.is-total .qs-inp{border-color:#3a5478;color:#fde047;font-weight:900;font-size:17px}
+  .resv-extra{display:flex;flex-direction:column;gap:6px}
+  .resv-extra[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -1260,6 +1334,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.6 4.6L19 7.4"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4"/></symbol>
   <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M4.4 10.6v2.8l11.2 5V5.6l-11.2 5Z"/><path d="M18.4 9.2a3.2 3.2 0 0 1 0 5.6"/><path d="M6.4 14.2v3.6c0 .9.7 1.6 1.6 1.6h1"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.6" y="3.6" width="7" height="7" rx="1.8"/><rect x="13.4" y="3.6" width="7" height="7" rx="1.8"/><rect x="3.6" y="13.4" width="7" height="7" rx="1.8"/><rect x="13.4" y="13.4" width="7" height="7" rx="1.8"/></symbol>
 </svg>
 
 <div class="app">
@@ -1276,7 +1351,7 @@
           <span class="tq-item" id="bl-top-cnt" hidden>블로그 <b>0건</b></span>
           <button type="button" class="tq-item" id="ig-open" aria-label="인스타 릴스 대기열 열기" hidden>인스타 <b id="ig-top-cnt">10건</b></button>
           <div class="top-qacts">
-            <button type="button" class="rv-open-btn" id="inq-open" aria-label="문의 메모·사진 열기">📞 문의</button>
+            <button type="button" class="rv-open-btn" id="inq-open" aria-label="문의 메모·사진 열기">📞 문의<span class="rv-open-cnt" id="inq-open-cnt" hidden></span></button>
             <button type="button" class="rv-open-btn" id="rv-open" aria-label="영수증 리뷰 QR 열기">📱 리뷰</button>
           </div>
         </div>
@@ -1329,52 +1404,25 @@
     <section>
       <div class="shortcuts">
         <div class="sc-row r4">
-          <button type="button" class="sc" id="place-open" aria-label="플레이스 메뉴 열기 (플레이스·사진)">
-            <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
-            <span class="nm">플레이스 <b class="sc-num" id="place-photo-num">0</b></span>
-            <span class="sub">네이버 지도</span>
+          <button type="button" class="sc" id="mng-open" aria-label="관리 메뉴 열기 (플레이스·인스타·블로그)">
+            <span class="ic ic-mng"><svg class="i"><use href="#i-grid"/></svg></span>
+            <span class="nm">관리</span>
+            <span class="sub">채널 관리</span>
           </button>
-          <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
-            <span class="ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
-            <span class="nm">인스타</span>
-            <span class="sub">인스타그램</span>
-          </a>
-          <a class="sc" href="https://blog.naver.com/dja980" target="_blank" rel="noopener">
-            <span class="ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
-            <span class="nm">블로그 <b class="sc-num" id="blog-rank-num">7</b></span>
-            <span class="sub">네이버 블로그</span>
-          </a>
-          <a class="sc" href="https://ray-enrolled-rely-knitting.trycloudflare.com/?pin=0925">
-            <span class="ic ic-rsi"><svg class="i"><use href="#i-robot"/></svg></span>
-            <span class="nm">서버</span>
-            <span class="sub">공기계 서버</span>
-          </a>
-        </div>
-        <div class="sc-row r5">
-          <button type="button" class="sc" data-contact="0" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
-            <span class="ic ic-c1"><svg class="i"><use href="#i-diamond"/></svg></span>
-            <span class="nm">이차장님</span>
-            <span class="sub">다이아</span>
-          </button>
-          <button type="button" class="sc" data-contact="1" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
-            <span class="ic ic-c2"><svg class="i"><use href="#i-diamond"/></svg></span>
-            <span class="nm">다이아</span>
-            <span class="sub">경리</span>
-          </button>
-          <button type="button" class="sc" data-contact="2" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
-            <span class="ic ic-c3"><svg class="i"><use href="#i-reel"/></svg></span>
-            <span class="nm">대명필름</span>
-            <span class="sub">경리</span>
-          </button>
-          <button type="button" class="sc" data-contact="3" style="border:1px solid #e8eef6;font-family:inherit;cursor:pointer">
-            <span class="ic ic-c4"><svg class="i"><use href="#i-phone"/></svg></span>
-            <span class="nm">거성고무</span>
-            <span class="sub">배성환과장</span>
+          <button type="button" class="sc" id="ord-open" aria-label="주문 거래처 열기">
+            <span class="ic ic-ord"><svg class="i"><use href="#i-diamond"/></svg></span>
+            <span class="nm">주문</span>
+            <span class="sub">유리·필름</span>
           </button>
           <a class="sc" href="https://www.car.go.kr/home/main.do" target="_blank" rel="noopener noreferrer">
             <span class="ic ic-as">A/S</span>
             <span class="nm">리콜조회</span>
             <span class="sub">무상수리</span>
+          </a>
+          <a class="sc" href="https://ray-enrolled-rely-knitting.trycloudflare.com/?pin=0925">
+            <span class="ic ic-rsi"><svg class="i"><use href="#i-robot"/></svg></span>
+            <span class="nm">봇서버</span>
+            <span class="sub">공기계 서버</span>
           </a>
         </div>
       </div>
@@ -1439,19 +1487,19 @@
     <!-- ============ 📍 플레이스 순위 (작게) ============ -->
     <div class="trk-card" id="rk-card">
       <div class="trk-head">
-        <div class="trk-title">📍 플레이스 순위<span class="trk-sum">1위 3건 · 3위 1건 · 6위 2건</span></div>
+        <div class="trk-title">📍 플레이스 순위<span class="trk-sum">1위 2건 · 3위 1건 · 6위 2건 · 순위권 외 1건</span></div>
         <button type="button" class="trk-fold" data-card-fold="rk-card" aria-expanded="true">▴ 접기</button>
       </div>
       <div class="trk-body">
         <div class="rk-grid" id="rk-grid">
           <div class="rk-item is-g"><span>포천 중장비유리</span><b>1위</b></div>
-          <div class="rk-item is-g"><span>포천 화물차유리</span><b>1위</b></div>
           <div class="rk-item is-g"><span>포천 굴삭기유리</span><b>1위</b></div>
           <div class="rk-item is-b"><span>포천 자동차유리교환</span><b>3위</b></div>
           <div class="rk-item"><span>포천 차유리</span><b>6위</b></div>
           <div class="rk-item"><span>포천자동차유리</span><b>6위</b></div>
+          <div class="rk-item is-x"><span>철원자동차유리</span><b>순위권 외</b></div>
         </div>
-        <div class="rk-note">2026-12-27 09:42 확인 · 매주 일요일 09:30 갱신</div>
+        <div class="rk-note">2026-12-30 18:10 확인 · 매주 일요일 09:30 갱신</div>
       </div>
     </div>
 
@@ -1855,10 +1903,14 @@
         </div>
       </div>
       <form class="cs-form" id="inq-search-form" role="search" autocomplete="off">
-        <input class="cs-inp" id="inq-q" type="search" placeholder="뒷번호 4자리 또는 메모 내용 검색..." enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="뒷번호 또는 메모 내용 검색">
+        <input class="cs-inp" id="inq-q" type="search" placeholder="뒷번호 4자리 · 메모 · 주소 검색..." enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="뒷번호·메모·주소 검색">
         <button type="button" class="inq-sclr" id="inq-sclr" hidden aria-label="검색어 지우기">✕</button>
         <button type="submit" class="cs-go" id="inq-go">검색</button>
       </form>
+      <div class="inq-tabs" role="tablist" aria-label="문의·예약 구분">
+        <button type="button" class="inq-tab is-on" id="inq-tab-inquiry" data-tab="inquiry" role="tab" aria-selected="true">문의 <b id="inq-tab-inquiry-n">0</b></button>
+        <button type="button" class="inq-tab" id="inq-tab-reserved" data-tab="reserved" role="tab" aria-selected="false">예약 <b id="inq-tab-reserved-n">0</b></button>
+      </div>
       <div class="cs-bar">
         <div class="cs-chip is-plain" id="inq-count">저장된 문의 0건</div>
         <span class="inq-sync" id="inq-sync"></span>
@@ -1894,6 +1946,54 @@
         <button type="button" class="qs-cancel" id="inq-cancel" hidden>취소</button>
       </div>
       <div class="qs-hint">사진은 최대 8장 · 고르면 자동으로 줄여 저장 · 공기계 서버에만 비공개 보관</div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== v39: 📅 예약 확정·수정 시트 ===== -->
+<div class="inq-sheet" id="resv-sheet" hidden role="dialog" aria-modal="true" aria-label="예약 확정">
+  <div class="qs-box">
+    <div class="qs-hd">
+      <h3 class="qs-ttl" id="resv-ttl">📅 예약 확정</h3>
+      <button type="button" class="cs-x" id="resv-x">닫기</button>
+    </div>
+    <form class="qs-form" id="resv-form" autocomplete="off" novalidate>
+      <div class="resv-info" id="resv-info"></div>
+      <div class="resv-block">
+        <div class="resv-lbl">작업 일자 · 시간 <b>*</b></div>
+        <div class="resv-dt">
+          <input class="qs-inp resv-date" id="resv-date" type="date" required aria-label="작업 날짜">
+          <input class="qs-inp resv-time" id="resv-time" type="time" required aria-label="작업 시간">
+        </div>
+      </div>
+      <div class="resv-block">
+        <div class="resv-lbl">작업 위치</div>
+        <input class="qs-inp" id="resv-loc" type="text" maxlength="200" placeholder="내 가게(매장)면 비워두세요 · 출장이면 주소 입력" aria-label="작업 위치">
+      </div>
+      <div class="resv-block">
+        <div class="resv-lbl">확정 금액 <b>*</b> <span style="font-weight:700;color:#7b8ea8">총액 필수</span></div>
+        <div class="resv-prices">
+          <div class="resv-prow"><label for="resv-glass">유리</label><input class="qs-inp" id="resv-glass" type="text" inputmode="numeric" placeholder="0" aria-label="유리 금액"><span>원</span></div>
+          <div class="resv-prow"><label for="resv-tint">썬팅</label><input class="qs-inp" id="resv-tint" type="text" inputmode="numeric" placeholder="0" aria-label="썬팅 금액"><span>원</span></div>
+          <div class="resv-prow"><label for="resv-trip">출장</label><input class="qs-inp" id="resv-trip" type="text" inputmode="numeric" placeholder="0" aria-label="출장 금액"><span>원</span></div>
+          <div class="resv-prow is-total"><label for="resv-total">총액</label><input class="qs-inp" id="resv-total" type="text" inputmode="numeric" placeholder="필수" aria-label="총액"><span>원</span></div>
+        </div>
+      </div>
+      <div class="resv-extra" id="resv-extra" hidden>
+        <div class="resv-lbl">메모</div>
+        <textarea class="qs-memo" id="resv-memo" rows="3" maxlength="2000" placeholder="메모 내용" aria-label="메모 내용"></textarea>
+        <div class="qs-fbar">
+          <label class="qs-addbtn" for="resv-file">📷 사진 추가<input type="file" id="resv-file" accept="image/*" multiple></label>
+          <span class="qs-fcnt" id="resv-fcnt">0 / 8장</span>
+        </div>
+        <div class="qs-thumbs" id="resv-thumbs"></div>
+      </div>
+      <div class="qs-fmsg" id="resv-msg" role="alert"></div>
+      <div class="qs-btns">
+        <button type="submit" class="qs-save" id="resv-save">확인</button>
+        <button type="button" class="qs-cancel" id="resv-cancel">취소</button>
+      </div>
+      <div class="qs-hint" id="resv-hint">확인하면 예약 탭으로 옮겨요 · 사진·메모는 그대로 유지</div>
     </form>
   </div>
 </div>
@@ -4319,19 +4419,92 @@
 (function(){
   var tile = document.getElementById('place-open');
   var modal = document.getElementById('pl-modal');
-  if(!tile || !modal) return;
+  if(!modal) return;
   var closeBtn = document.getElementById('pl-close');
   var goBtn = document.getElementById('pl-go');
   var photoBtn = document.getElementById('pl-photo');
   function openPl(){ modal.hidden = false; }
   function closePl(){ modal.hidden = true; }
-  tile.addEventListener('click', openPl);
+  if(tile) tile.addEventListener('click', openPl);
   if(closeBtn) closeBtn.addEventListener('click', closePl);
   if(photoBtn) photoBtn.addEventListener('click', closePl);
   if(goBtn) goBtn.addEventListener('click', function(){ setTimeout(closePl, 60); });
   modal.addEventListener('click', function(ev){ if(ev.target === modal) closePl(); });
   document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && !modal.hidden){ closePl(); ev.preventDefault(); } });
   window.__placeMenu = { open: openPl, close: closePl };
+})();
+</script>
+
+<!-- ===== v39: 관리(플레이스·인스타·블로그) / 주문(거래처 4) 팝업 ===== -->
+<div class="pl-modal" id="mng-modal" hidden role="dialog" aria-modal="true" aria-label="관리 메뉴">
+  <div class="pl-box mg-box">
+    <button type="button" class="rv-x" id="mng-close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <div class="pl-ttl">관리</div>
+    <div class="mg-btns">
+      <button type="button" class="mg-btn mg-place" id="mng-place" aria-label="플레이스 메뉴 열기 (플레이스·사진)">
+        <span class="mg-ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
+        <span class="mg-tx">플레이스<small class="mg-sub">네이버 지도 · 사진 보관함</small></span>
+        <b class="mg-num" id="place-photo-num">0</b>
+      </button>
+      <a class="mg-btn" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
+        <span class="mg-ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
+        <span class="mg-tx">인스타<small class="mg-sub">인스타그램</small></span>
+      </a>
+      <a class="mg-btn" href="https://blog.naver.com/dja980" target="_blank" rel="noopener">
+        <span class="mg-ic ic-blog"><svg class="i"><use href="#i-pencil"/></svg></span>
+        <span class="mg-tx">블로그<small class="mg-sub">네이버 블로그</small></span>
+        <b class="mg-num" id="blog-rank-num">7</b>
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="pl-modal" id="ord-modal" hidden role="dialog" aria-modal="true" aria-label="주문 거래처">
+  <div class="pl-box mg-box">
+    <button type="button" class="rv-x" id="ord-close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <div class="pl-ttl">주문</div>
+    <div class="ord-grid">
+      <button type="button" class="sc" data-contact="0"><span class="ic ic-c1"><svg class="i"><use href="#i-diamond"/></svg></span><span class="nm">이차장님</span><span class="sub">다이아</span></button>
+      <button type="button" class="sc" data-contact="1"><span class="ic ic-c2"><svg class="i"><use href="#i-diamond"/></svg></span><span class="nm">다이아</span><span class="sub">경리</span></button>
+      <button type="button" class="sc" data-contact="2"><span class="ic ic-c3"><svg class="i"><use href="#i-reel"/></svg></span><span class="nm">대명필름</span><span class="sub">경리</span></button>
+      <button type="button" class="sc" data-contact="3"><span class="ic ic-c4"><svg class="i"><use href="#i-phone"/></svg></span><span class="nm">거성고무</span><span class="sub">배성환과장</span></button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  function wire(tileId, modalId, closeId){
+    var tile = document.getElementById(tileId);
+    var modal = document.getElementById(modalId);
+    if(!tile || !modal) return null;
+    var closeBtn = document.getElementById(closeId);
+    function open(){ modal.hidden = false; }
+    function close(){ modal.hidden = true; }
+    tile.addEventListener('click', open);
+    if(closeBtn) closeBtn.addEventListener('click', close);
+    modal.addEventListener('click', function(ev){ if(ev.target === modal) close(); });
+    document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && !modal.hidden){ close(); ev.preventDefault(); } });
+    return { open: open, close: close, modal: modal };
+  }
+  var mng = wire('mng-open', 'mng-modal', 'mng-close');
+  if(mng){
+    var placeBtn = document.getElementById('mng-place');
+    if(placeBtn) placeBtn.addEventListener('click', function(){
+      mng.close();
+      if(window.__placeMenu) window.__placeMenu.open();
+    });
+    mng.modal.querySelectorAll('a.mg-btn').forEach(function(a){
+      a.addEventListener('click', function(){ setTimeout(mng.close, 60); });
+    });
+  }
+  var ord = wire('ord-open', 'ord-modal', 'ord-close');
+  if(ord){
+    // 거래처 버튼을 누르면 기존 연락처 모달(#ct-modal, data-contact)이 뜨므로 주문 팝업은 먼저 닫는다
+    ord.modal.querySelectorAll('[data-contact]').forEach(function(b){
+      b.addEventListener('click', function(){ ord.close(); });
+    });
+  }
+  window.__mngMenu = mng; window.__ordMenu = ord;
 })();
 </script>
 
@@ -4706,7 +4879,6 @@
     <img class="rv-img" src="./review-qr.png" alt="포천차유리 영수증 리뷰 QR 코드" width="640" height="720">
     <div class="rv-url">https://m.place.naver.com/my/checkin</div>
     <div class="rv-btns">
-      <a class="rv-btn rv-go" href="https://m.place.naver.com/my/checkin" target="_blank" rel="noopener noreferrer">링크 열기</a>
       <button type="button" class="rv-btn rv-copy copy-btn" data-copy="https://m.place.naver.com/my/checkin" data-label="영수증 리뷰 링크">링크 복사</button>
     </div>
     <button type="button" class="rv-close2" id="rv-close2">닫기</button>
@@ -6641,11 +6813,12 @@
 })();
 </script>
 <script>
-/* ===== 📞 문의 메모 · 사진 (inq-) — 풀스크린 다크 검색·목록 + 작성/수정 서브 모달 ===== */
+/* ===== 📞 문의 메모 · 사진 (inq-) — 풀스크린 다크 검색·목록 + 문의/예약 탭 + 작성/수정·예약확정 서브 모달 (v39) ===== */
 (function(){
   var modal = document.getElementById('inq-modal');
   var sheet = document.getElementById('inq-sheet');
   var viewer = document.getElementById('inq-viewer');
+  var resvSheet = document.getElementById('resv-sheet');
   var openBtn = document.getElementById('inq-open');
   if(!modal || !sheet || !viewer || !openBtn) return;
 
@@ -6681,8 +6854,34 @@
   var vDots = document.getElementById('inq-v-dots');
   var vDate = document.getElementById('inq-v-date');
   var vMemo = document.getElementById('inq-v-memo');
+  /* v39: 문의/예약 탭 + 예약 확정 시트 */
+  var tabInqBtn = document.getElementById('inq-tab-inquiry');
+  var tabResBtn = document.getElementById('inq-tab-reserved');
+  var tabInqN = document.getElementById('inq-tab-inquiry-n');
+  var tabResN = document.getElementById('inq-tab-reserved-n');
+  var openCnt = document.getElementById('inq-open-cnt');
+  var resvTtl = document.getElementById('resv-ttl');
+  var resvForm = document.getElementById('resv-form');
+  var resvX = document.getElementById('resv-x');
+  var resvCancel = document.getElementById('resv-cancel');
+  var resvInfo = document.getElementById('resv-info');
+  var resvDate = document.getElementById('resv-date');
+  var resvTime = document.getElementById('resv-time');
+  var resvLoc = document.getElementById('resv-loc');
+  var resvGlass = document.getElementById('resv-glass');
+  var resvTint = document.getElementById('resv-tint');
+  var resvTrip = document.getElementById('resv-trip');
+  var resvTotal = document.getElementById('resv-total');
+  var resvExtra = document.getElementById('resv-extra');
+  var resvMemo = document.getElementById('resv-memo');
+  var resvFile = document.getElementById('resv-file');
+  var resvThumbs = document.getElementById('resv-thumbs');
+  var resvFcnt = document.getElementById('resv-fcnt');
+  var resvMsg = document.getElementById('resv-msg');
+  var resvHint = document.getElementById('resv-hint');
+  var resvSave = document.getElementById('resv-save');
 
-  /* ---------- 공기계 서버 주소 (상단 ‘서버’ 타일 링크를 그대로 사용) ---------- */
+  /* ---------- 공기계 서버 주소 (상단 ‘봇서버’ 타일 링크를 그대로 사용) ---------- */
   function serverBase(){
     try{
       var links = document.querySelectorAll('.shortcuts a.sc');
@@ -6752,6 +6951,96 @@
   function uid(prefix){
     return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
+  function copyText(txt, okMsg){
+    txt = String(txt || '');
+    if(!txt) return;
+    function fallback(){
+      try{
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select(); ta.setSelectionRange(0, ta.value.length);
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(ok ? (okMsg || '복사됨!') : '복사가 안 됐어요 · 길게 눌러 복사');
+      }catch(e){ toast('복사가 안 됐어요 · 길게 눌러 복사'); }
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ toast(okMsg || '복사됨!'); }, fallback);
+    } else fallback();
+  }
+
+  /* ---------- v39: 문의/예약 구분 · 예약 일시 도우미 ---------- */
+  function itemStatus(it){ return (it && it.status === 'reserved') ? 'reserved' : 'inquiry'; }
+  function apptParts(it){
+    var s = (it && it.appt_at) || '';
+    var m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(s);
+    return m ? {date: m[1], time: m[2]} : {date: '', time: ''};
+  }
+  function apptDate(it){
+    var ap = apptParts(it);
+    if(!ap.date || !ap.time) return null;
+    var b = ap.date.split('-'), t = ap.time.split(':');
+    var d = new Date(Number(b[0]), Number(b[1]) - 1, Number(b[2]), Number(t[0]), Number(t[1]), 0, 0);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  var WD = ['일','월','화','수','목','금','토'];
+  function fmtAppt(it){
+    var d = apptDate(it);
+    if(!d) return '일시 없음';
+    var now = new Date();
+    var hm = p2(d.getHours()) + ':' + p2(d.getMinutes());
+    var sameDay = (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate());
+    if(sameDay) return '오늘 ' + hm;
+    return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ') ' + hm;
+  }
+  function fmtRel(it){
+    var d = apptDate(it);
+    if(!d) return {past: false, text: ''};
+    var diff = d.getTime() - Date.now();
+    var past = diff < 0;
+    var m = Math.floor(Math.abs(diff) / 60000);
+    var txt;
+    if(m < 1) txt = '곧';
+    else if(m < 60) txt = m + '분';
+    else if(m < 1440){ var h = Math.floor(m / 60), mm = m % 60; txt = h + '시간' + (mm ? ' ' + mm + '분' : ''); }
+    else { var dd = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60); txt = dd + '일' + (hh ? ' ' + hh + '시간' : ''); }
+    return past ? {past: true, text: txt + ' 전'} : {past: false, text: txt + ' 후'};
+  }
+  function fmtWon(n){
+    var v = Number(n);
+    if(!isFinite(v)) return '';
+    return v.toLocaleString('ko-KR') + '원';
+  }
+  function byRecent(a, b){
+    var ka = (a.updated_at || a.created_at || '') + '|' + (a.id || '');
+    var kb = (b.updated_at || b.created_at || '') + '|' + (b.id || '');
+    return kb.localeCompare(ka);
+  }
+  function sortReserved(list){
+    var now = Date.now();
+    function key(it){
+      var d = apptDate(it);
+      if(!d) return [2, 0, String(it.id || '')];
+      var t = d.getTime();
+      return t >= now ? [0, t - now, String(it.id || '')] : [1, now - t, String(it.id || '')];
+    }
+    return list.slice().sort(function(a, b){
+      var ka = key(a), kb = key(b);
+      if(ka[0] !== kb[0]) return ka[0] - kb[0];
+      if(ka[1] !== kb[1]) return ka[1] - kb[1];
+      return ka[2].localeCompare(kb[2]);
+    });
+  }
+  function tabItems(){
+    return items.filter(function(it){ return itemStatus(it) === curTab; });
+  }
+  function tabCounts(){
+    var n = {inquiry: 0, reserved: 0};
+    items.forEach(function(it){ n[itemStatus(it)] += 1; });
+    return n;
+  }
 
   /* ---------- IndexedDB 캐시 (문의 목록·대기 작업·사진 dataURL) ---------- */
   var DB_NAME = 'pocheon_inq_v1', STORE = 'kv', dbp = null;
@@ -6804,28 +7093,29 @@
           tx.objectStore(STORE).delete(k);
           tx.oncomplete = function(){ res(true); };
           tx.onerror = function(){ res(false); };
+          tx.onabort = function(){ res(false); };
         }catch(e){ res(false); }
       });
     });
   }
 
   /* ---------- 상태 ---------- */
-  var items = [];        // 최신순: {id, back4, memo, created_at, updated_at, photos:[{id,url}], _pending}
+  var items = [];        // {id, back4, memo, created_at, updated_at, photos:[{id,url}], status, appt_at, location, price_*, reserved_at, _pending}
   var pending = [];      // [{op:'save', id, payload} | {op:'delete', id}]
   var photoCache = {};   // photoId -> dataURL
   var query = '';
+  var curTab = 'inquiry'; // v39: 'inquiry' | 'reserved'
   var online = true;
   var editingId = null;
   var draftPhotos = [];  // [{id, data?} | {id, url?}]
+  var resvMode = null;   // v39: {type:'confirm'|'edit', id}
+  var resvPhotos = [];
+  var resvTotalManual = false;
   var flushPromise = null;
   var vIt = null, vIdx = 0;
 
   function sortItems(){
-    items.sort(function(a, b){
-      var ka = (a.updated_at || a.created_at || '') + '|' + (a.id || '');
-      var kb = (b.updated_at || b.created_at || '') + '|' + (b.id || '');
-      return kb.localeCompare(ka);
-    });
+    items.sort(byRecent);
   }
   function findItem(id){
     for(var i = 0; i < items.length; i++){ if(items[i].id === id) return items[i]; }
@@ -6897,6 +7187,14 @@
             photos: pl.photos.map(function(pp){
               return (pp && pp.id && pp.id.indexOf('loc_') === 0) ? {id: pp.id, local: true} : {id: pp.id};
             }),
+            status: pl.status === 'reserved' ? 'reserved' : 'inquiry',
+            appt_at: pl.appt_at || '',
+            location: pl.location || '',
+            price_glass: (pl.price_glass == null ? null : pl.price_glass),
+            price_tint: (pl.price_tint == null ? null : pl.price_tint),
+            price_trip: (pl.price_trip == null ? null : pl.price_trip),
+            price_total: (pl.price_total == null ? null : pl.price_total),
+            reserved_at: pl.reserved_at || (pl.status === 'reserved' ? now : ''),
             _pending: true
           });
         }
@@ -6974,6 +7272,7 @@
           (op.payload.photos || []).forEach(function(pp){
             if(pp && pp.id && pp.id.indexOf('loc_') === 0){ delete photoCache[pp.id]; idbDel('photo:' + pp.id); }
           });
+          // 새로 만든 항목이면 되돌린다 (다음 동기화에서 서버 상태로 맞춰진다)
           items = items.filter(function(x){ return x.id !== op.id; });
           if(editingId === op.id) editingId = null;
           toast('저장 실패: ' + (err.serverMsg || err.message || '오류'));
@@ -7009,13 +7308,15 @@
     });
   }
 
-  /* ---------- 검색 ---------- */
+  /* ---------- 검색 (현재 선택된 탭 안에서 뒷번호·메모·위치) ---------- */
   function filterItems(){
+    var base = tabItems();
+    base = (curTab === 'reserved') ? sortReserved(base) : base.slice().sort(byRecent);
     var q = norm(query);
-    if(!q) return items.slice();
+    if(!q) return base;
     var toks = q.split(' ').filter(Boolean);
-    return items.filter(function(it){
-      var hayN = norm((it.back4 || '') + ' ' + (it.memo || ''));
+    return base.filter(function(it){
+      var hayN = norm((it.back4 || '') + ' ' + (it.memo || '') + ' ' + (it.location || ''));
       var hayS = squash(hayN);
       for(var i = 0; i < toks.length; i++){
         var t = toks[i];
@@ -7043,27 +7344,29 @@
       })(imgs[i]);
     }
   }
+  function thumbHtml(it){
+    var ph = it.photos || [];
+    if(ph.length){
+      var p0 = ph[0];
+      return '<div class="inq-thumb' + (photoCache[p0.id] ? '' : ' is-load') + '">'
+        + '<img data-pid="' + esc(p0.id) + '" alt="대표 사진">'
+        + '<span class="cs-pcnt">사진 ' + ph.length + '장</span></div>';
+    }
+    return '<div class="inq-thumb is-none"><span>사진 없음</span></div>';
+  }
   function cardHtml(it){
     var edited = !!(it.updated_at && it.created_at && it.updated_at !== it.created_at);
     var ph = it.photos || [];
-    var thumb;
-    if(ph.length){
-      var p0 = ph[0];
-      thumb = '<div class="inq-thumb' + (photoCache[p0.id] ? '' : ' is-load') + '">'
-        + '<img data-pid="' + esc(p0.id) + '" alt="대표 사진">'
-        + '<span class="cs-pcnt">사진 ' + ph.length + '장</span></div>';
-    } else {
-      thumb = '<div class="inq-thumb is-none"><span>사진 없음</span></div>';
-    }
     var back = it.back4
       ? '<span class="inq-badge">' + esc(it.back4) + '</span>'
       : '<span class="inq-badge is-none">번호 없음</span>';
     return '<div class="inq-card" data-iid="' + esc(it.id) + '">'
-      + thumb
+      + thumbHtml(it)
       + '<div class="inq-info">'
       +   '<div class="inq-meta">' + back
       +     '<span class="inq-date">' + esc(fmtWhen(it.updated_at || it.created_at, edited)) + '</span>'
       +     (it._pending ? '<span class="inq-pend">전송 대기</span>' : '')
+      +     '<button type="button" class="inq-confirm" data-act="confirm" data-iid="' + esc(it.id) + '" aria-label="예약으로 확정">확정</button>'
       +   '</div>'
       +   (it.memo ? '<div class="inq-memo-txt">' + esc(it.memo) + '</div>' : '')
       +   '<div class="inq-foot">'
@@ -7075,8 +7378,82 @@
       +   '</div>'
       + '</div></div>';
   }
+  function resvCardHtml(it){
+    var ph = it.photos || [];
+    var rel = fmtRel(it);
+    var back = it.back4
+      ? '<span class="inq-badge">' + esc(it.back4) + '</span>'
+      : '<span class="inq-badge is-none">번호 없음</span>';
+    var loc = String(it.location || '').trim();
+    var locHtml = loc
+      ? '<div class="inq-loc"><span class="inq-loc-tx">📍 ' + esc(loc) + '</span><button type="button" class="inq-loc-copy" data-act="copy-loc" data-iid="' + esc(it.id) + '" aria-label="주소 복사">복사</button></div>'
+      : '<div class="inq-loc is-store"><span class="inq-loc-tx">🏪 매장</span></div>';
+    var parts = [];
+    if(it.price_glass != null) parts.push('유리 ' + fmtWon(it.price_glass));
+    if(it.price_tint != null) parts.push('썬팅 ' + fmtWon(it.price_tint));
+    if(it.price_trip != null) parts.push('출장 ' + fmtWon(it.price_trip));
+    var priceHtml = '<div class="inq-price">'
+      + (it.price_total != null ? '<span class="inq-total">' + fmtWon(it.price_total) + '</span>' : '')
+      + (parts.length ? '<span class="inq-parts">' + esc(parts.join(' · ')) + '</span>' : '')
+      + '</div>';
+    return '<div class="inq-card is-resv" data-iid="' + esc(it.id) + '">'
+      + '<div class="inq-resv-top">'
+      +   '<div class="inq-appt' + (rel.past ? ' is-past' : '') + '">'
+      +     '<span class="inq-appt-t">' + esc(fmtAppt(it)) + '</span>'
+      +     (rel.past ? '<span class="inq-past">지남</span>' : '')
+      +     '<span class="inq-left">' + esc(rel.text) + '</span>'
+      +   '</div>'
+      + '</div>'
+      + '<div class="inq-resv-main">'
+      +   thumbHtml(it)
+      +   '<div class="inq-info">'
+      +     '<div class="inq-meta">' + back
+      +       '<span class="inq-date">' + esc(fmtWhen(it.reserved_at || it.updated_at, false).replace('작성 ', '확정 ')) + '</span>'
+      +       (it._pending ? '<span class="inq-pend">전송 대기</span>' : '')
+      +     '</div>'
+      +     locHtml
+      +     priceHtml
+      +     (it.memo ? '<div class="inq-memo-txt">' + esc(it.memo) + '</div>' : '')
+      +     '<div class="inq-foot">'
+      +       (ph.length ? '<span class="inq-view-txt">사진 보기 &gt;</span>' : '<span class="inq-view-txt is-none">사진 없음</span>')
+      +       '<span class="inq-acts">'
+      +         '<button type="button" class="inq-btn hold" data-act="hold" data-iid="' + esc(it.id) + '">보류</button>'
+      +         '<button type="button" class="inq-btn" data-act="edit" data-iid="' + esc(it.id) + '">수정</button>'
+      +         '<button type="button" class="inq-btn del" data-act="del" data-iid="' + esc(it.id) + '">삭제</button>'
+      +       '</span>'
+      +     '</div>'
+      +   '</div>'
+      + '</div>'
+      + '</div>';
+  }
+  function updateOpenBadge(){
+    if(!openCnt) return;
+    var n = 0, now = Date.now();
+    items.forEach(function(it){
+      if(itemStatus(it) !== 'reserved') return;
+      var d = apptDate(it);
+      if(d && d.getTime() >= now) n += 1;
+    });
+    if(n > 0){ openCnt.textContent = '예약 ' + n; openCnt.hidden = false; }
+    else { openCnt.textContent = ''; openCnt.hidden = true; }
+  }
+  function renderTabs(counts){
+    if(tabInqN) tabInqN.textContent = String(counts.inquiry);
+    if(tabResN) tabResN.textContent = String(counts.reserved);
+    if(tabInqBtn){
+      tabInqBtn.classList.toggle('is-on', curTab === 'inquiry');
+      tabInqBtn.setAttribute('aria-selected', curTab === 'inquiry' ? 'true' : 'false');
+    }
+    if(tabResBtn){
+      tabResBtn.classList.toggle('is-on', curTab === 'reserved');
+      tabResBtn.setAttribute('aria-selected', curTab === 'reserved' ? 'true' : 'false');
+    }
+  }
   function render(){
     if(!listEl) return;
+    var counts = tabCounts();
+    renderTabs(counts);
+    updateOpenBadge();
     var list = filterItems();
     var q = (query || '').trim();
     if(q){
@@ -7084,7 +7461,7 @@
       else { cntEl.className = 'cs-chip is-empty'; cntEl.textContent = '검색 결과 없음'; }
     } else {
       cntEl.className = 'cs-chip is-plain';
-      cntEl.textContent = '저장된 문의 ' + items.length + '건';
+      cntEl.textContent = (curTab === 'reserved' ? '예약 ' : '문의 ') + list.length + '건';
     }
     if(clrBtn) clrBtn.hidden = !q;
     if(syncEl){
@@ -7093,12 +7470,15 @@
       else { syncEl.className = 'inq-sync'; syncEl.textContent = items.length ? '공기계 서버 동기화됨' : ''; }
     }
     if(!list.length){
+      var who = curTab === 'reserved' ? '예약' : '문의';
       listEl.innerHTML = q
-        ? '<div class="inq-empty"><b>\'' + esc(q) + '\'</b>와 일치하는 문의가 없어요.<br>뒷번호 4자리나 메모의 다른 단어로 검색해 보세요.</div>'
-        : '<div class="inq-empty">아직 저장된 문의가 없어요.<br>오른쪽 위 <b>+ 추가</b>로 첫 문의를 적어 보세요.</div>';
+        ? '<div class="inq-empty"><b>\'' + esc(q) + '\'</b>와 일치하는 ' + who + '가 없어요.<br>' + (curTab === 'reserved' ? '뒷번호·메모·주소' : '뒷번호·메모') + '의 다른 단어로 검색해 보세요.</div>'
+        : (curTab === 'reserved'
+            ? '<div class="inq-empty">아직 예약이 없어요.<br><b>문의</b> 탭 카드 오른쪽 위 <b>확정</b>을 누르면 여기로 옮겨져요.</div>'
+            : '<div class="inq-empty">아직 저장된 문의가 없어요.<br>오른쪽 위 <b>+ 추가</b>로 첫 문의를 적어 보세요.</div>');
       return;
     }
-    listEl.innerHTML = list.map(cardHtml).join('');
+    listEl.innerHTML = list.map(curTab === 'reserved' ? resvCardHtml : cardHtml).join('');
     hydrate(listEl);
   }
 
@@ -7223,6 +7603,16 @@
       }),
       _pending: true
     };
+    // v39: 문의를 수정해도 기존 상태·예약 필드를 잃지 않게 그대로 옮긴다 (payload 에는 status 없이 보내 서버가 보존)
+    if(editing){
+      optimistic.status = itemStatus(editing);
+      if(editing.appt_at) optimistic.appt_at = editing.appt_at;
+      if(editing.location) optimistic.location = editing.location;
+      ['price_glass','price_tint','price_trip','price_total'].forEach(function(k){ if(editing[k] != null) optimistic[k] = editing[k]; });
+      if(editing.reserved_at) optimistic.reserved_at = editing.reserved_at;
+    } else {
+      optimistic.status = 'inquiry';
+    }
     upsertItem(optimistic);
     pending.push({op: 'save', id: id, payload: {id: id, back4: back4, memo: memo, photos: payloadPhotos}});
     persistLocal();
@@ -7232,11 +7622,187 @@
     flushPending();
   }
 
+  /* ---------- v39: 예약 확정·수정 시트 ---------- */
+  function setResvMsg(msg){ if(resvMsg) resvMsg.textContent = msg || ''; }
+  function digits(v){ return String(v == null ? '' : v).replace(/\D/g, ''); }
+  function fmtMoneyInput(v){ var d = digits(v); return d ? Number(d).toLocaleString('en-US') : ''; }
+  function moneyValEl(el){ var d = digits(el && el.value); return d ? parseInt(d, 10) : null; }
+  function subSum(){
+    return (moneyValEl(resvGlass) || 0) + (moneyValEl(resvTint) || 0) + (moneyValEl(resvTrip) || 0);
+  }
+  function anySub(){
+    return moneyValEl(resvGlass) !== null || moneyValEl(resvTint) !== null || moneyValEl(resvTrip) !== null;
+  }
+  function recalcTotal(){
+    if(resvTotalManual) return;
+    if(anySub()) resvTotal.value = fmtMoneyInput(String(subSum()));
+  }
+  function buildPhotoPayload(list){
+    return (list || []).map(function(p){
+      if(p.data) return {id: p.id, data: p.data};
+      if((p.local || String(p.id).indexOf('loc_') === 0) && photoCache[p.id]) return {id: p.id, data: photoCache[p.id]};
+      return {id: p.id};
+    });
+  }
+  function fillResvFields(it){
+    var ap = apptParts(it);
+    resvDate.value = ap.date;
+    resvTime.value = ap.time;
+    resvLoc.value = it.location || '';
+    resvGlass.value = (it.price_glass != null) ? fmtMoneyInput(it.price_glass) : '';
+    resvTint.value = (it.price_tint != null) ? fmtMoneyInput(it.price_tint) : '';
+    resvTrip.value = (it.price_trip != null) ? fmtMoneyInput(it.price_trip) : '';
+    resvTotal.value = (it.price_total != null) ? fmtMoneyInput(it.price_total) : '';
+    resvTotalManual = (it.price_total != null) && (Number(it.price_total) !== subSum());
+  }
+  function openResvConfirm(id){
+    var it = findItem(id);
+    if(!it || !resvSheet) return;
+    resvMode = {type: 'confirm', id: id};
+    resvTtl.textContent = '📅 예약 확정';
+    resvSave.textContent = '확인';
+    resvInfo.innerHTML = '<span class="resv-info-b">' + (it.back4 ? '뒷번호 ' + esc(it.back4) : '번호 없음') + '</span>'
+      + (it.memo ? '<span class="resv-info-m">' + esc(it.memo) + '</span>' : '');
+    fillResvFields(it);
+    resvExtra.hidden = true;
+    resvHint.textContent = '확인하면 예약 탭으로 옮겨요 · 사진·메모는 그대로 유지';
+    setResvMsg('');
+    resvSheet.hidden = false;
+    try{ resvSheet.scrollTop = 0; }catch(e){}
+    setTimeout(function(){ try{ resvDate.focus({preventScroll: true}); }catch(e){} }, 80);
+  }
+  function renderResvDraft(){
+    if(!resvThumbs || !resvFcnt) return;
+    resvFcnt.textContent = resvPhotos.length + ' / ' + MAX_PHOTOS + '장';
+    resvThumbs.innerHTML = resvPhotos.map(function(p, i){
+      var src = p.data || photoCache[p.id] || '';
+      var inner = src ? '<img src="' + esc(src) + '" alt="첨부 사진 ' + (i + 1) + '">' : '';
+      return '<span class="qs-th' + (src ? '' : ' is-load') + '">' + inner + '<button type="button" class="qs-th-x" data-rm="' + i + '" aria-label="사진 빼기">✕</button></span>';
+    }).join('');
+    resvPhotos.forEach(function(p){
+      if(p.data || photoCache[p.id]) return;
+      var pp = p.url ? p : findPhotoAnywhere(p.id);
+      if(pp){ loadPhoto(pp).then(function(){ renderResvDraft(); }).catch(function(){}); }
+    });
+  }
+  function openResvEdit(id){
+    var it = findItem(id);
+    if(!it || !resvSheet) return;
+    resvMode = {type: 'edit', id: id};
+    resvTtl.textContent = '✏️ 예약 수정';
+    resvSave.textContent = '수정 완료';
+    resvInfo.innerHTML = '<span class="resv-info-b">' + (it.back4 ? '뒷번호 ' + esc(it.back4) : '번호 없음') + '</span>';
+    fillResvFields(it);
+    resvExtra.hidden = false;
+    resvMemo.value = it.memo || '';
+    resvPhotos = (it.photos || []).map(function(p){ return {id: p.id, url: p.url || ''}; });
+    renderResvDraft();
+    resvHint.textContent = '예약 일시·위치·금액·메모·사진을 고칠 수 있어요 · 사진을 빼면 저장 시 함께 지워져요';
+    setResvMsg('');
+    resvSheet.hidden = false;
+    try{ resvSheet.scrollTop = 0; }catch(e){}
+  }
+  function closeResv(){
+    if(!resvSheet) return;
+    resvSheet.hidden = true;
+    resvMode = null;
+    resvPhotos = [];
+    setResvMsg('');
+  }
+  function saveResv(){
+    if(!resvMode) return;
+    var it = findItem(resvMode.id);
+    if(!it){ closeResv(); return; }
+    var date = String(resvDate.value || '').trim();
+    var time = String(resvTime.value || '').trim().slice(0, 5);
+    if(!date || !time){
+      setResvMsg('작업 일자와 시간을 모두 입력해 주세요.');
+      try{ (date ? resvTime : resvDate).focus(); }catch(e){}
+      return;
+    }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)){
+      setResvMsg('작업 일자와 시간을 올바르게 입력해 주세요.');
+      return;
+    }
+    var total = moneyValEl(resvTotal);
+    if(total === null){
+      setResvMsg('확정 금액(총액)을 꼭 입력해 주세요.');
+      try{ resvTotal.focus(); }catch(e){}
+      return;
+    }
+    setResvMsg('');
+    var glass = moneyValEl(resvGlass), tint = moneyValEl(resvTint), trip = moneyValEl(resvTrip);
+    var loc = String(resvLoc.value || '').trim();
+    var editing = (resvMode.type === 'edit');
+    var now = kstIso(new Date());
+    var srcPhotos = editing ? resvPhotos : (it.photos || []);
+    var payloadPhotos = buildPhotoPayload(srcPhotos);
+    var memo = editing ? String(resvMemo.value || '').trim() : (it.memo || '');
+    if(!(it.back4 || '').replace(/\D/g, '') && !memo){
+      setResvMsg('뒷번호 4자리나 메모 내용 중 하나는 꼭 있어야 해요.');
+      if(editing) try{ resvMemo.focus(); }catch(e){}
+      return;
+    }
+    var oldUrl = {};
+    (it.photos || []).forEach(function(p){ oldUrl[p.id] = p.url || ''; });
+    var payload = {
+      id: it.id, back4: it.back4 || '', memo: memo, photos: payloadPhotos,
+      status: 'reserved',
+      appt_at: date + 'T' + time,
+      location: loc,
+      price_glass: glass, price_tint: tint, price_trip: trip, price_total: total
+    };
+    var optimistic = {
+      id: it.id, back4: it.back4 || '', memo: memo,
+      created_at: it.created_at || now, updated_at: now,
+      photos: srcPhotos.map(function(p){
+        if(p.data){ photoCache[p.id] = p.data; return {id: p.id, local: true}; }
+        return {id: p.id, url: oldUrl[p.id] || p.url || '', local: p.local};
+      }),
+      status: 'reserved',
+      appt_at: date + 'T' + time,
+      location: loc,
+      price_glass: glass, price_tint: tint, price_trip: trip, price_total: total,
+      reserved_at: it.reserved_at || now,
+      _pending: true
+    };
+    upsertItem(optimistic);
+    pending.push({op: 'save', id: it.id, payload: payload});
+    persistLocal();
+    closeResv();
+    curTab = 'reserved';
+    render();
+    toast(editing ? '예약을 수정했어요' : '예약으로 확정됐어요');
+    flushPending();
+  }
+  function requestHold(id){
+    var it = findItem(id);
+    if(!it) return;
+    if(!window.confirm('이 예약을 보류하고 문의 탭으로 돌려보낼까요?\n사진·메모·뒷번호는 그대로 유지돼요.')) return;
+    var now = kstIso(new Date());
+    var payloadPhotos = buildPhotoPayload(it.photos || []);
+    var optimistic = {};
+    for(var k in it){ optimistic[k] = it[k]; }
+    optimistic.status = 'inquiry';
+    optimistic.reserved_at = '';
+    optimistic.updated_at = now;
+    optimistic._pending = true;
+    upsertItem(optimistic);
+    pending.push({op: 'save', id: it.id, payload: {
+      id: it.id, back4: it.back4 || '', memo: it.memo || '', photos: payloadPhotos, status: 'inquiry'
+    }});
+    persistLocal();
+    render();
+    toast('보류 · 문의 탭으로 옮겼어요');
+    flushPending();
+  }
+
   /* ---------- 삭제 ---------- */
   function requestDelete(id){
     var it = findItem(id);
     if(!it) return;
     var msg = '이 문의를 삭제할까요?' + ((it.photos && it.photos.length) ? '\n첨부 사진 ' + it.photos.length + '장도 함께 지워집니다.' : '');
+    if(itemStatus(it) === 'reserved') msg = '이 예약을 삭제할까요?' + ((it.photos && it.photos.length) ? '\n첨부 사진 ' + it.photos.length + '장도 함께 지워집니다.' : '');
     if(!window.confirm(msg)) return;
     (it.photos || []).forEach(function(p){
       if(p.id){ delete photoCache[p.id]; idbDel('photo:' + p.id); }
@@ -7245,9 +7811,10 @@
     items = items.filter(function(x){ return x.id !== id; });
     pending.push({op: 'delete', id: id});
     if(editingId === id) closeSheet();
+    if(resvMode && resvMode.id === id) closeResv();
     persistLocal();
     render();
-    toast('문의를 삭제했어요');
+    toast(itemStatus(it) === 'reserved' ? '예약을 삭제했어요' : '문의를 삭제했어요');
     flushPending();
   }
 
@@ -7293,9 +7860,18 @@
   }
 
   /* ---------- 열기 / 닫기 ---------- */
+  function setTab(tab){
+    curTab = (tab === 'reserved') ? 'reserved' : 'inquiry';
+    query = '';
+    if(qEl) qEl.value = '';
+    render();
+    try{ if(listEl) listEl.scrollTop = 0; }catch(e){}
+    try{ modal.scrollTop = 0; }catch(e){}
+  }
   function openModal(){
     modal.hidden = false;
     sheet.hidden = true;
+    if(resvSheet) resvSheet.hidden = true;
     loadLocal().then(loadPhotoCache).then(function(){
       render();
       setTimeout(function(){ try{ qEl.focus({preventScroll: true}); }catch(e){} }, 60);
@@ -7306,6 +7882,7 @@
   function closeModal(){
     if(!viewer.hidden) closeViewer();
     if(!sheet.hidden) closeSheet();
+    if(resvSheet && !resvSheet.hidden) closeResv();
     modal.hidden = true;
   }
 
@@ -7316,6 +7893,9 @@
   if(sheetX) sheetX.addEventListener('click', closeSheet);
   if(cancelBtn) cancelBtn.addEventListener('click', closeSheet);
   sheet.addEventListener('click', function(ev){ if(ev.target === sheet) closeSheet(); });
+
+  if(tabInqBtn) tabInqBtn.addEventListener('click', function(){ if(curTab !== 'inquiry') setTab('inquiry'); });
+  if(tabResBtn) tabResBtn.addEventListener('click', function(){ if(curTab !== 'reserved') setTab('reserved'); });
 
   if(backEl) backEl.addEventListener('input', function(){
     var v = backEl.value.replace(/\D/g, '').slice(0, 4);
@@ -7349,6 +7929,52 @@
 
   if(form) form.addEventListener('submit', function(ev){ ev.preventDefault(); saveForm(); });
 
+  /* v39: 예약 확정·수정 시트 이벤트 */
+  if(resvForm) resvForm.addEventListener('submit', function(ev){ ev.preventDefault(); saveResv(); });
+  if(resvX) resvX.addEventListener('click', closeResv);
+  if(resvCancel) resvCancel.addEventListener('click', closeResv);
+  if(resvSheet) resvSheet.addEventListener('click', function(ev){ if(ev.target === resvSheet) closeResv(); });
+  [resvGlass, resvTint, resvTrip].forEach(function(el){
+    if(!el) return;
+    el.addEventListener('input', function(){
+      var d = digits(el.value);
+      el.value = d ? Number(d).toLocaleString('en-US') : '';
+      recalcTotal();
+      if(resvMsg && resvMsg.textContent) setResvMsg('');
+    });
+  });
+  if(resvTotal) resvTotal.addEventListener('input', function(){
+    var d = digits(resvTotal.value);
+    resvTotal.value = d ? Number(d).toLocaleString('en-US') : '';
+    if(!d){ resvTotalManual = false; recalcTotal(); }
+    else { resvTotalManual = (Number(d) !== subSum()); }
+    if(resvMsg && resvMsg.textContent) setResvMsg('');
+  });
+  [resvDate, resvTime].forEach(function(el){
+    if(el) el.addEventListener('input', function(){ if(resvMsg && resvMsg.textContent) setResvMsg(''); });
+  });
+  if(resvFile) resvFile.addEventListener('change', function(){
+    var files = Array.prototype.slice.call(resvFile.files || []);
+    resvFile.value = '';
+    if(!files.length) return;
+    var room = MAX_PHOTOS - resvPhotos.length;
+    if(room <= 0){ setResvMsg('사진은 최대 ' + MAX_PHOTOS + '장까지 추가할 수 있어요.'); return; }
+    var picked = files.slice(0, room);
+    if(files.length > room) setResvMsg('사진은 최대 ' + MAX_PHOTOS + '장까지만 넣을 수 있어 ' + room + '장만 추가했어요.');
+    Promise.all(picked.map(function(f){
+      return compressImage(f).then(function(d){ return d; }, function(err){ setResvMsg(err.message); return null; });
+    })).then(function(res){
+      res.forEach(function(d){ if(d) resvPhotos.push({id: uid('loc_'), data: d}); });
+      renderResvDraft();
+    });
+  });
+  if(resvThumbs) resvThumbs.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('.qs-th-x') : null;
+    if(!b) return;
+    var i = Number(b.getAttribute('data-rm'));
+    if(!isNaN(i) && resvPhotos[i]){ resvPhotos.splice(i, 1); renderResvDraft(); }
+  });
+
   if(qEl) qEl.addEventListener('input', function(){
     query = qEl.value || '';
     render();
@@ -7370,8 +7996,19 @@
     if(b){
       var act = b.getAttribute('data-act');
       var iid = b.getAttribute('data-iid');
-      if(act === 'edit'){ startEdit(iid); return; }
+      if(act === 'edit'){
+        var eit = findItem(iid);
+        if(eit && itemStatus(eit) === 'reserved') openResvEdit(iid); else startEdit(iid);
+        return;
+      }
       if(act === 'del'){ requestDelete(iid); return; }
+      if(act === 'confirm'){ openResvConfirm(iid); return; }
+      if(act === 'hold'){ requestHold(iid); return; }
+      if(act === 'copy-loc'){
+        var cit = findItem(iid);
+        if(cit && cit.location) copyText(cit.location, '주소를 복사했어요');
+        return;
+      }
     }
     var card = t && t.closest ? t.closest('.inq-card') : null;
     if(!card) return;
@@ -7410,11 +8047,15 @@
       return;
     }
     if(!modal.hidden && ev.key === 'Escape'){
-      if(!sheet.hidden) closeSheet();
+      if(resvSheet && !resvSheet.hidden) closeResv();
+      else if(!sheet.hidden) closeSheet();
       else closeModal();
       ev.preventDefault();
     }
   });
+
+  // 첫 화면 헤더 배지용으로 캐시만 미리 읽어 둔다
+  loadLocal().then(function(){ render(); }).catch(function(){});
 
   // 테스트/디버그용 훅
   window.__inq = {
@@ -7422,11 +8063,14 @@
     state: function(){
       return {count: items.length, visible: filterItems().length, query: query, pending: pending.length,
         online: online, editing: editingId, modalOpen: !modal.hidden, sheetOpen: !sheet.hidden,
+        resvOpen: !!(resvSheet && !resvSheet.hidden), tab: curTab, counts: tabCounts(),
         viewerOpen: !viewer.hidden, items: items};
     },
-    setQuery: function(v){ qEl.value = v; query = v; render(); }
+    setQuery: function(v){ qEl.value = v; query = v; render(); },
+    setTab: function(t){ setTab(t); }
   };
 })();
+
 </script>
 </body>
 </html>

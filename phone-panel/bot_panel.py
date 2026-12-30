@@ -1749,6 +1749,11 @@ function msg(t) {
   clearTimeout(msg._t);
   if (t) msg._t = setTimeout(function() { el.textContent = ''; }, 4000);
 }
+/* v39: 표 왼쪽 종목 칸에만 쓰는 짧은 표시명 — cfg.names(원래 이름)·디스코드 알림·백테스팅 팝업 이름은 그대로 둔다 */
+const SHORT_NAME_MAP = {
+  '226490.KS': '코스피',
+  '229200.KS': '코스닥'
+};
 function renderTable(rsi) {
   const T = Number(cfg.threshold);
   const syms = (cfg.symbols && cfg.symbols.length) ? cfg.symbols : [];
@@ -1766,7 +1771,8 @@ function renderTable(rsi) {
     const chg = row ? row.chg_pct : null;
     const dd = (row && row.dd_pct !== null && row.dd_pct !== undefined) ? row.dd_pct : null;
     const nm = names[sym] || (row && row.name && row.name !== sym ? row.name : sym);
-    const label = dd === null ? nm : (nm + ' ' + dd);
+    const shortNm = SHORT_NAME_MAP[sym] || nm;
+    const label = dd === null ? shortNm : (shortNm + ' ' + dd);
     const ts = tickerStyle(chg);
     const bg = ts.bg ? ('background:' + ts.bg + ';') : '';
     const ddNum = (dd === null || dd === undefined) ? null : Math.abs(Number(dd));
@@ -2179,9 +2185,89 @@ button{width:100%;padding:12px;border:0;border-radius:10px;background:#22c55e;co
 # ---------------------------------------------------------------- 📞 문의 메모·사진 저장소 (v34)
 # 문의 내용·사진은 공개 GitHub 저장소에 절대 올리지 않고 기기 로컬에만 둔다:
 #   inquiries.json + inquiry_photos/  (BASE_DIR)
+# v39: 문의(status=inquiry) / 예약(status=reserved) 구분 + 예약 필드
+INQ_STATUSES = ("inquiry", "reserved")
+_INQ_KST = timezone(timedelta(hours=9))
+_INQ_APPT_RE = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$"
+)
+
+
+def _inq_now_dt() -> datetime:
+    return datetime.now(_INQ_KST)
+
+
 def _inq_now_iso() -> str:
     # 밀리초까지 남겨 같은 초에 수정해도 작성/수정 일시가 구분되게 한다
-    return datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="milliseconds")
+    return _inq_now_dt().isoformat(timespec="milliseconds")
+
+
+def _inq_parse_appt(value: object) -> datetime | None:
+    """작업 일시 문자열 → KST 기준 datetime. '2026-12-31T14:00' · '2026-12-31 14:00'
+
+    · ISO(+09:00) 모두 허용한다. 형식이 틀리면 None.
+    """
+    if not isinstance(value, str):
+        return None
+    m = _INQ_APPT_RE.match(value.strip())
+    if not m:
+        return None
+    y, mo, d, hh, mm = (int(m.group(i)) for i in range(1, 6))
+    ss = int(m.group(6) or 0)
+    try:
+        return datetime(y, mo, d, hh, mm, ss, tzinfo=_INQ_KST)
+    except ValueError:
+        return None
+
+
+def _inq_norm_appt(value: object) -> str:
+    """작업 일시를 'YYYY-MM-DDTHH:MM' (KST) 로 정규화. 없거나 잘못됐으면 ''."""
+    dt = _inq_parse_appt(value)
+    return dt.strftime("%Y-%m-%dT%H:%M") if dt else ""
+
+
+def _inq_num(value: object) -> int | None:
+    """금액 값 → 0 이상 정수 또는 None(빈 값). 저장된 값을 읽을 때 쓴다."""
+    if value is None or value == "" or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        if not math.isfinite(value) or value < 0:
+            return None
+        return int(round(value))
+    s = re.sub(r"[^0-9.]", "", str(value))
+    if not s:
+        return None
+    try:
+        f = float(s)
+    except ValueError:
+        return None
+    if not math.isfinite(f) or f < 0:
+        return None
+    return int(round(f))
+
+
+def _inq_parse_price(value: object) -> tuple[bool, int | None]:
+    """POST 로 들어온 금액 값 검증 → (ok, 값). 빈 값·None 은 (True, None), 숫자가 아니면 (False, None)."""
+    if value is None:
+        return True, None
+    if isinstance(value, bool):
+        return False, None
+    if isinstance(value, (int, float)):
+        if math.isfinite(value) and value >= 0:
+            return True, int(round(value))
+        return False, None
+    s = str(value).strip().replace(",", "").replace("원", "").strip()
+    if s == "":
+        return True, None
+    if not re.match(r"^\d+(\.\d+)?$", s):
+        return False, None
+    return True, int(round(float(s)))
+
+
+def _inq_status(it: dict) -> str:
+    """레코드 상태 — status 가 없던 기존 문의(v38 이하)는 'inquiry' 로 취급한다."""
+    st = str(it.get("status") or "").strip()
+    return st if st in INQ_STATUSES else "inquiry"
 
 
 def _inq_load() -> dict:
@@ -2217,6 +2303,14 @@ def _inq_public(it: dict) -> dict:
         "created_at": it.get("created_at") or "",
         "updated_at": it.get("updated_at") or it.get("created_at") or "",
         "photos": photos,
+        "status": _inq_status(it),
+        "appt_at": _inq_norm_appt(it.get("appt_at")),
+        "location": str(it.get("location") or ""),
+        "price_glass": _inq_num(it.get("price_glass")),
+        "price_tint": _inq_num(it.get("price_tint")),
+        "price_trip": _inq_num(it.get("price_trip")),
+        "price_total": _inq_num(it.get("price_total")),
+        "reserved_at": str(it.get("reserved_at") or ""),
     }
 
 
@@ -2224,11 +2318,37 @@ def _inq_sort(items: list) -> None:
     items.sort(key=lambda x: (x.get("updated_at") or "", x.get("created_at") or "", x.get("id") or ""), reverse=True)
 
 
-def _inq_list_payload() -> dict:
+def _inq_reserved_key(it: dict, now: datetime) -> tuple:
+    """예약 정렬 키 — 다가올 예약(가까운 순) → 이미 지난 예약(최근에 지난 순) → 일시 없는 예약."""
+    dt = _inq_parse_appt(it.get("appt_at"))
+    if dt is None:
+        return (2, 0.0, str(it.get("id") or ""))
+    gap = (dt - now).total_seconds()
+    if gap >= 0:
+        return (0, gap, str(it.get("id") or ""))
+    return (1, -gap, str(it.get("id") or ""))
+
+
+def _inq_sort_reserved(items: list, now: datetime | None = None) -> None:
+    """v39: 예약 탭 정렬 — 현재 시각(now) 기준 가장 가까이 남은 예약이 맨 위, 지난 예약은 그 아래."""
+    now = now or _inq_now_dt()
+    items.sort(key=lambda x: _inq_reserved_key(x, now))
+
+
+def _inq_list_payload(now: datetime | None = None) -> dict:
+    """GET /inquiries — 예약(다가올 순 → 지난 순)을 먼저, 그 아래 문의(최근 수정순)를 돌려준다."""
+    now = now or _inq_now_dt()
     with _inq_lock:
         items = [_inq_public(it) for it in _inq_load()["items"]]
-    _inq_sort(items)
-    return {"ok": True, "items": items, "count": len(items)}
+    reserved = [x for x in items if x.get("status") == "reserved"]
+    inquiry = [x for x in items if x.get("status") != "reserved"]
+    _inq_sort_reserved(reserved, now)
+    _inq_sort(inquiry)
+    merged = reserved + inquiry
+    return {
+        "ok": True, "items": merged, "count": len(merged),
+        "reserved_count": len(reserved), "inquiry_count": len(inquiry),
+    }
 
 
 def _inq_decode_photo(data_url: object) -> tuple[bytes, str]:
@@ -2257,6 +2377,11 @@ def _inq_upsert(payload: object) -> tuple[dict, int]:
 
     photos 는 원하는 최종 목록: 기존 사진은 {"id": "p_..."} 로 유지, 새 사진은
     {"data": "data:image/jpeg;base64,..."} 로 보내면 된다. 목록에서 빠진 기존 사진은 지운다.
+    v39: photos 키를 아예 보내지 않으면 기존 사진을 그대로 둔다.
+
+    v39 예약 필드: status("inquiry" 기본 | "reserved"), appt_at, location,
+    price_glass, price_tint, price_trip, price_total(reserved 확정 시 필수), reserved_at.
+    status 없이 수정해도 기존 status·예약 필드는 보존되고, 각 필드를 안 보내면 기존 값을 유지한다.
     """
     if not isinstance(payload, dict):
         return {"ok": False, "message": "잘못된 요청"}, 400
@@ -2266,13 +2391,33 @@ def _inq_upsert(payload: object) -> tuple[dict, int]:
         return {"ok": False, "message": "뒷번호 4자리나 메모 내용 중 하나는 꼭 적어 주세요."}, 400
     if back4 and len(back4) != 4:
         return {"ok": False, "message": "뒷번호는 숫자 4자리로 적어 주세요."}, 400
-    raw_photos = payload.get("photos")
-    if raw_photos is None:
-        raw_photos = []
+    photo_key_given = ("photos" in payload) and (payload.get("photos") is not None)
+    raw_photos = payload.get("photos") if photo_key_given else []
     if not isinstance(raw_photos, list):
         return {"ok": False, "message": "사진 형식이 올바르지 않아요."}, 400
     if len(raw_photos) > INQ_MAX_PHOTOS:
         return {"ok": False, "message": f"사진은 최대 {INQ_MAX_PHOTOS}장까지 저장할 수 있어요."}, 400
+
+    # ---- 예약 상태·금액 입력값 검증 (payload 에 없는 필드는 "건드리지 않음" 표시로 None) ----
+    new_status_req = None
+    if "status" in payload and payload.get("status") not in (None, ""):
+        new_status_req = str(payload.get("status")).strip()
+        if new_status_req not in INQ_STATUSES:
+            return {"ok": False, "message": "상태는 문의(inquiry) 또는 예약(reserved)만 가능해요."}, 400
+    _PRICE_KEYS = ("price_glass", "price_tint", "price_trip", "price_total")
+    price_given: dict[str, bool] = {}
+    price_val: dict[str, int | None] = {}
+    for k in _PRICE_KEYS:
+        if k in payload:
+            ok, val = _inq_parse_price(payload.get(k))
+            if not ok:
+                return {"ok": False, "message": "금액은 0 이상의 숫자로 입력해 주세요."}, 400
+            price_given[k] = True
+            price_val[k] = val
+        else:
+            price_given[k] = False
+            price_val[k] = None
+
     with _inq_lock:
         st = _inq_load()
         items = st["items"]
@@ -2287,46 +2432,89 @@ def _inq_upsert(payload: object) -> tuple[dict, int]:
         if old is None:
             iid = iid if INQ_ID_RE.match(iid) else ("inq_" + uuid.uuid4().hex[:12])
             old = {"id": iid, "created_at": now}
+
+        old_status = _inq_status(old)
+        new_status = new_status_req or old_status
+
+        # 작업 일시 — 보내면 검증·정규화, 안 보내면 기존 값 유지
+        if "appt_at" in payload:
+            appt_raw = payload.get("appt_at")
+            if appt_raw not in (None, "") and _inq_parse_appt(appt_raw) is None:
+                return {"ok": False, "message": "작업 일시는 날짜와 시간(Y-m-d H:M)을 올바르게 입력해 주세요."}, 400
+            appt_norm = _inq_norm_appt(appt_raw)
+        else:
+            appt_norm = _inq_norm_appt(old.get("appt_at"))
+
+        if "location" in payload:
+            location = str(payload.get("location") or "").strip()[:200]
+        else:
+            location = str(old.get("location") or "")[:200]
+
+        prices: dict[str, int | None] = {}
+        for k in _PRICE_KEYS:
+            prices[k] = price_val[k] if price_given[k] else _inq_num(old.get(k))
+
+        if new_status_req == "reserved" or (new_status_req is None and old_status == "reserved"):
+            if not appt_norm:
+                return {"ok": False, "message": "예약할 작업 일자와 시간을 입력해 주세요."}, 400
+            if prices["price_total"] is None:
+                return {"ok": False, "message": "확정 금액(총액)을 입력해 주세요."}, 400
+
+        if new_status == "reserved":
+            # 확정 시각: 새로예약 확정일 때만 새로 찍고, 이미 예약이던 항목은 기존 값을 유지한다
+            if old_status == "reserved" and str(old.get("reserved_at") or ""):
+                reserved_at = str(old.get("reserved_at"))
+            else:
+                reserved_at = str(payload.get("reserved_at") or "") or now
+        else:
+            reserved_at = ""
+
         old_photos = {p.get("id"): p for p in (old.get("photos") or []) if isinstance(p, dict) and p.get("id")}
         new_photos: list[dict] = []
         kept: set[str] = set()
         written: list[Path] = []
-        try:
-            INQ_PHOTO_DIR.mkdir(parents=True, exist_ok=True)
-            for rp in raw_photos:
-                if not isinstance(rp, dict):
-                    continue
-                pid = str(rp.get("id") or "").strip()
-                if pid and pid in old_photos and pid not in kept:
-                    p = old_photos[pid]
-                    if (INQ_PHOTO_DIR / f"{pid}.{p.get('ext', 'jpg')}").exists():
-                        new_photos.append({"id": pid, "ext": p.get("ext", "jpg")})
-                        kept.add(pid)
+        if photo_key_given:
+            try:
+                INQ_PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+                for rp in raw_photos:
+                    if not isinstance(rp, dict):
                         continue
-                data = rp.get("data")
-                if not data:
-                    continue
-                raw, ext = _inq_decode_photo(data)
-                npid = "p_" + uuid.uuid4().hex[:14]
-                fp = INQ_PHOTO_DIR / f"{npid}.{ext}"
-                fp.write_bytes(raw)
-                written.append(fp)
-                new_photos.append({"id": npid, "ext": ext})
-        except (ValueError, OSError) as exc:
-            for fp in written:
-                try:
-                    fp.unlink(missing_ok=True)
-                except OSError:
-                    pass
-            msg = str(exc) if isinstance(exc, ValueError) else "사진을 저장하지 못했어요."
-            return {"ok": False, "message": msg}, 400
-        # 수정하며 목록에서 뺀 기존 사진 파일은 정리
-        for pid, p in old_photos.items():
-            if pid not in kept:
-                try:
-                    (INQ_PHOTO_DIR / f"{pid}.{p.get('ext', 'jpg')}").unlink(missing_ok=True)
-                except OSError:
-                    pass
+                    pid = str(rp.get("id") or "").strip()
+                    if pid and pid in old_photos and pid not in kept:
+                        p = old_photos[pid]
+                        if (INQ_PHOTO_DIR / f"{pid}.{p.get('ext', 'jpg')}").exists():
+                            new_photos.append({"id": pid, "ext": p.get("ext", "jpg")})
+                            kept.add(pid)
+                            continue
+                    data = rp.get("data")
+                    if not data:
+                        continue
+                    raw, ext = _inq_decode_photo(data)
+                    npid = "p_" + uuid.uuid4().hex[:14]
+                    fp = INQ_PHOTO_DIR / f"{npid}.{ext}"
+                    fp.write_bytes(raw)
+                    written.append(fp)
+                    new_photos.append({"id": npid, "ext": ext})
+            except (ValueError, OSError) as exc:
+                for fp in written:
+                    try:
+                        fp.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                msg = str(exc) if isinstance(exc, ValueError) else "사진을 저장하지 못했어요."
+                return {"ok": False, "message": msg}, 400
+            # 수정하며 목록에서 뺀 기존 사진 파일은 정리
+            for pid, p in old_photos.items():
+                if pid not in kept:
+                    try:
+                        (INQ_PHOTO_DIR / f"{pid}.{p.get('ext', 'jpg')}").unlink(missing_ok=True)
+                    except OSError:
+                        pass
+        else:
+            # v39: photos 키 미전달 → 기존 사진 목록·파일을 100% 그대로 유지 (문의↔예약 이동 시 사진 보존)
+            for pid, p in old_photos.items():
+                new_photos.append({"id": pid, "ext": p.get("ext", "jpg")})
+                kept.add(pid)
         new_item = {
             "id": old.get("id") or iid,
             "back4": back4,
@@ -2334,6 +2522,14 @@ def _inq_upsert(payload: object) -> tuple[dict, int]:
             "created_at": old.get("created_at") or now,
             "updated_at": now,
             "photos": new_photos,
+            "status": new_status,
+            "appt_at": appt_norm,
+            "location": location,
+            "price_glass": prices["price_glass"],
+            "price_tint": prices["price_tint"],
+            "price_trip": prices["price_trip"],
+            "price_total": prices["price_total"],
+            "reserved_at": reserved_at,
         }
         replaced = False
         for idx, it in enumerate(items):
