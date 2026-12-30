@@ -2483,10 +2483,12 @@ class Handler(BaseHTTPRequestHandler):
             if _pin_guard["locked_until"] > now:
                 return False, False, True, int(math.ceil(_pin_guard["locked_until"] - now))
             if qpin == pin:
+                # 올바른 PIN 을 직접 입력해 성공 → 연속 오입력 카운트 초기화
                 _pin_guard["fails"] = 0
                 return True, True, False, 0
             if f"panel_pin={pin}" in cookie:
-                _pin_guard["fails"] = 0
+                # 이미 로그인된 세션 쿠키(리모컨 2.5초 /status 폴링 등)는 새 PIN 입력이 아니므로
+                # 카운트를 건드리지 않는다 — 폴링이 오입력 누적을 지워 버리지 않게.
                 return True, False, False, 0
             if qpin:
                 _pin_guard["fails"] += 1

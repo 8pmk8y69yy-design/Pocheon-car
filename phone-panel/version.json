@@ -1,6 +1,6 @@
 {
- "version": 35,
- "notes": "v35 PIN 오입력 보안 — PIN 3·6·9회 연속 오입력 시 #에이전트 웹훅 경고(60초 쿨다운), 10회째 10분 429 잠금+경고, 성공 시 카운터 초기화, 공개 POST /pin_alert(60초 쿨다운), /status.pin_guard + v34 문의 메모·사진 API(/inquiries·/inquiry_photo)",
+ "version": 36,
+ "notes": "v36 PIN 오입력 보안 보강 — 쿠키 세션(/status 2.5초 폴링)은 오입력 카운트를 초기화하지 않음(오입력 직접 ?pin= 성공만 0으로 리셋) + v35 PIN 3·6·9회 #에이전트 경고(60초 쿨다운)·10회 10분 429 잠금·POST /pin_alert + v34 문의 API",
  "files": [
   "check.py",
   "rsi_loop.py",
