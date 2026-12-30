@@ -559,7 +559,7 @@
     font-size:13px;font-weight:800;letter-spacing:-.01em;
     box-shadow:0 8px 24px rgba(16,35,58,.28);
     opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;
-    z-index:100;white-space:nowrap;display:flex;align-items:center;gap:7px;
+    z-index:1200;white-space:nowrap;display:flex;align-items:center;gap:7px;
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .toast svg.i{width:14px;height:14px;stroke-width:2.6;color:var(--yellow)}
@@ -1107,6 +1107,94 @@
   .rv-copy:active{background:#e2eaf4;transform:scale(.98)}
   .rv-copy.done{background:var(--green);color:#fff;border-color:var(--green)}
   .rv-close2{display:block;width:100%;margin-top:6px;border:0;background:none;color:#7a8da5;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;font-family:inherit}
+
+  /* ===== 📞 문의 메모 · 사진 (inq-) ===== */
+  .top-qacts{display:flex;align-items:center;gap:4px}
+  @media (max-width:350px){
+    .top-head-row{gap:6px}
+    .top-qacts{gap:3px}
+    .top-qacts .rv-open-btn{font-size:10px;padding:6px 7px;gap:3px}
+  }
+  .inq-modal{position:fixed;inset:0;z-index:960;background:rgba(10,22,40,.62);display:flex;align-items:flex-start;justify-content:center;padding:calc(14px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .inq-modal[hidden]{display:none}
+  .inq-box{position:relative;width:100%;max-width:420px;margin:auto 0;background:#fff;border-radius:22px;padding:16px 14px 14px;box-shadow:0 18px 44px rgba(8,20,38,.38);animation:rvUp .2s ease both;color:var(--text)}
+  .inq-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:0 2px}
+  .inq-ttl{font-size:16.5px;font-weight:900;color:var(--navy);letter-spacing:-.02em;margin:0;line-height:1.25}
+  .inq-x{flex:0 0 auto;width:30px;height:30px;border:0;border-radius:50%;background:#f2f6fb;color:#5c7592;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .inq-x svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .inq-form{background:#f6f9fd;border:1px solid #e3ebf5;border-radius:16px;padding:11px;display:flex;flex-direction:column;gap:8px}
+  .inq-frow{display:flex;align-items:center;gap:8px}
+  .inq-lbl{flex:0 0 auto;font-size:11.5px;font-weight:800;color:#5c7592;white-space:nowrap;letter-spacing:-.01em}
+  .inq-inp{width:100%;box-sizing:border-box;border:1.5px solid #d5e1ef;border-radius:12px;background:#fff;color:#12233c;font-family:inherit;font-size:16px;font-weight:700;padding:10px 12px;outline:none;letter-spacing:-.01em;line-height:1.25;-webkit-appearance:none;appearance:none}
+  .inq-inp:focus{border-color:#2c6fb8;box-shadow:0 0 0 3px rgba(44,111,184,.13)}
+  .inq-inp-back{flex:1 1 auto;min-width:0;text-align:center;font-size:18px;font-weight:900;letter-spacing:.22em;padding-left:18px}
+  .inq-inp-back::placeholder{font-size:13px;font-weight:600;color:#8da0b8;letter-spacing:-.01em}
+  .inq-memo{width:100%;box-sizing:border-box;min-height:70px;resize:vertical;border:1.5px solid #d5e1ef;border-radius:12px;background:#fff;color:#12233c;font-family:inherit;font-size:16px;font-weight:600;line-height:1.5;padding:10px 12px;outline:none;letter-spacing:-.01em;-webkit-appearance:none;appearance:none}
+  .inq-memo:focus{border-color:#2c6fb8;box-shadow:0 0 0 3px rgba(44,111,184,.13)}
+  .inq-memo::placeholder{color:#8da0b8;font-weight:600;font-size:13px}
+  .inq-fbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .inq-addbtn{display:inline-flex;align-items:center;gap:5px;border:1.5px dashed #b8c9de;background:#fff;color:#2c4a6e;border-radius:11px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;letter-spacing:-.01em;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+  .inq-addbtn:active{background:#eef4fb}
+  .inq-addbtn input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);pointer-events:none}
+  .inq-fcnt{font-size:11px;font-weight:700;color:#7b8ea6;font-variant-numeric:tabular-nums}
+  .inq-thumbs{display:flex;gap:6px;flex-wrap:wrap}
+  .inq-thumbs:empty{display:none}
+  .inq-th{position:relative;flex:0 0 auto;width:58px;height:58px;border-radius:10px;overflow:hidden;background:#e8eef6}
+  .inq-th img{width:100%;height:100%;object-fit:cover;display:block}
+  .inq-th.is-load{background:linear-gradient(90deg,#eef3f9,#dfe9f4,#eef3f9);background-size:200% 100%;animation:inqSh 1.2s linear infinite}
+  @keyframes inqSh{to{background-position:-200% 0}}
+  .inq-th-x{position:absolute;top:2px;right:2px;width:19px;height:19px;border:0;border-radius:50%;background:rgba(12,22,38,.78);color:#fff;font-size:10px;line-height:1;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .inq-fmsg{font-size:11.5px;font-weight:800;color:#c2410c;line-height:1.4}
+  .inq-fmsg:empty{display:none}
+  .inq-fbtns{display:flex;align-items:center;gap:7px}
+  .inq-save{flex:1 1 auto;border:0;border-radius:12px;background:var(--navy);color:#fff;font-family:inherit;font-size:14px;font-weight:900;padding:12px 10px;cursor:pointer;letter-spacing:-.01em}
+  .inq-save:active{transform:scale(.98);opacity:.92}
+  .inq-save[disabled]{opacity:.55;cursor:default}
+  .inq-cancel{flex:0 0 auto;border:1.5px solid #d5e1ef;background:#fff;color:#48607d;border-radius:12px;padding:11px 14px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+  .inq-cancel[hidden]{display:none}
+  .inq-hint{font-size:10.5px;font-weight:600;color:#8da0b8;line-height:1.45}
+  .inq-searchwrap{margin-top:13px}
+  .inq-search{display:flex;align-items:center;gap:6px;background:#f3f7fc;border:1.5px solid #cfdcea;border-radius:12px;padding:3px 5px 3px 10px}
+  .inq-search:focus-within{border-color:#2c6fb8;background:#fff;box-shadow:0 0 0 3px rgba(44,111,184,.13)}
+  .inq-sicon{flex:0 0 auto;font-size:12.5px;line-height:1}
+  .inq-sinp{flex:1 1 auto;min-width:0;border:0;outline:none;background:transparent;font-family:inherit;font-size:16px;font-weight:700;color:#12233c;padding:8px 0;letter-spacing:-.01em;-webkit-appearance:none;appearance:none}
+  .inq-sinp::placeholder{font-size:12.5px;font-weight:600;color:#8ba0b8;letter-spacing:-.02em}
+  .inq-sinp::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+  .inq-sclr{flex:0 0 auto;width:28px;height:28px;border:0;border-radius:50%;background:#dbe6f2;color:#41597a;font-size:12px;font-weight:800;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .inq-sclr[hidden]{display:none}
+  .inq-sclr:active{background:#c9d9ea}
+  .inq-sbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:7px 2px 0;flex-wrap:wrap}
+  .inq-count{display:inline-flex;align-items:center;font-size:11.5px;font-weight:800;color:#31527a;background:#e8f1fb;border:1px solid #cfe0f2;border-radius:9px;padding:3px 8px;line-height:1.3;letter-spacing:-.01em}
+  .inq-count.is-hit{background:#fff6d6;color:#7a5a00;border-color:#f0d98a}
+  .inq-count.is-empty{background:#fdeaea;color:#b42318;border-color:#f5c2c0}
+  .inq-sync{font-size:10.5px;font-weight:700;color:#8ba0b8;white-space:nowrap}
+  .inq-sync.is-off{color:#c0392b}
+  .inq-sync.is-pend{color:#b45309}
+  .inq-list{display:flex;flex-direction:column;gap:9px;margin-top:9px}
+  .inq-card{background:#fff;border:1px solid #dfe8f2;border-radius:15px;padding:11px 12px;box-shadow:0 2px 6px rgba(20,44,74,.05)}
+  .inq-card-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .inq-badge{display:inline-flex;align-items:center;justify-content:center;background:var(--yellow);color:#14294a;font-size:13px;font-weight:900;letter-spacing:.04em;border-radius:8px;padding:4px 8px;line-height:1;font-variant-numeric:tabular-nums}
+  .inq-badge.is-none{background:#e8eef6;color:#6b7f9b;letter-spacing:-.01em;font-size:11.5px}
+  .inq-when{font-size:11px;font-weight:700;color:#7b8ea6;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .inq-pend{font-size:10px;font-weight:800;color:#b45309;background:#fff4dd;border:1px solid #f3d59b;border-radius:7px;padding:2px 6px;line-height:1.2}
+  .inq-act{margin-left:auto;display:flex;gap:5px}
+  .inq-btn{border:1px solid #d5e1ef;background:#f5f9fd;color:#31527a;border-radius:8px;padding:5px 9px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;line-height:1.2;-webkit-tap-highlight-color:transparent}
+  .inq-btn.del{background:#fff1f1;border-color:#f5c9c9;color:#c0392b}
+  .inq-btn:active{transform:scale(.96)}
+  .inq-body-txt{margin-top:7px;font-size:13.5px;font-weight:600;line-height:1.5;color:#1d314c;white-space:pre-wrap;overflow-wrap:anywhere}
+  .inq-photos{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:1px;-webkit-overflow-scrolling:touch}
+  .inq-photos:empty{display:none}
+  .inq-pimg{position:relative;flex:0 0 auto;width:60px;height:60px;border-radius:10px;overflow:hidden;background:#e8eef6;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .inq-pimg img{width:100%;height:100%;object-fit:cover;display:block}
+  .inq-pimg.is-load{background:linear-gradient(90deg,#eef3f9,#dfe9f4,#eef3f9);background-size:200% 100%;animation:inqSh 1.2s linear infinite}
+  .inq-pimg:active{opacity:.85}
+  .inq-empty{padding:24px 10px 18px;text-align:center;color:#7b8ea6;font-size:12.5px;font-weight:700;line-height:1.65}
+  .inq-empty b{color:#23395a}
+  @media (max-width:350px){
+    .inq-box{padding:14px 11px 12px}
+    .inq-th{width:52px;height:52px}
+    .inq-pimg{width:54px;height:54px}
+  }
 </style>
 </head>
 <body>
@@ -1176,7 +1264,10 @@
         <div class="top-queue">
           <span class="tq-item" id="bl-top-cnt" hidden>블로그 <b>0건</b></span>
           <button type="button" class="tq-item" id="ig-open" aria-label="인스타 릴스 대기열 열기" hidden>인스타 <b id="ig-top-cnt">10건</b></button>
-          <button type="button" class="rv-open-btn" id="rv-open" aria-label="영수증 리뷰 QR 열기">📱 리뷰</button>
+          <div class="top-qacts">
+            <button type="button" class="rv-open-btn" id="inq-open" aria-label="문의 메모·사진 열기">📞 문의</button>
+            <button type="button" class="rv-open-btn" id="rv-open" aria-label="영수증 리뷰 QR 열기">📱 리뷰</button>
+          </div>
         </div>
       </div>
       <div class="top-row">
@@ -1741,6 +1832,68 @@
     <div class="cs-v-work" id="cs-v-work"></div>
     <div class="cs-v-opts" id="cs-v-opts"></div>
     <div class="cs-v-amt" id="cs-v-amt"></div>
+  </div>
+</div>
+
+<!-- ===== 📞 문의 메모 · 사진 모달 (inq-) ===== -->
+<div class="inq-modal" id="inq-modal" hidden role="dialog" aria-modal="true" aria-label="문의 메모·사진">
+  <div class="inq-box" id="inq-box">
+    <div class="inq-hd">
+      <h2 class="inq-ttl">📞 문의 메모 · 사진</h2>
+      <button type="button" class="inq-x" id="inq-close" aria-label="문의 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form class="inq-form" id="inq-form" autocomplete="off">
+      <div class="inq-frow">
+        <span class="inq-lbl">뒷번호 4자리</span>
+        <input class="inq-inp inq-inp-back" id="inq-back" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="예: 4821" autocomplete="off" aria-label="뒷번호 4자리">
+      </div>
+      <textarea class="inq-memo" id="inq-memo" rows="3" maxlength="2000" placeholder="메모 내용 · 문의·옵션·예약일 등" aria-label="메모 내용"></textarea>
+      <div class="inq-fbar">
+        <label class="inq-addbtn" for="inq-file">📷 사진 추가<input type="file" id="inq-file" accept="image/*" multiple></label>
+        <span class="inq-fcnt" id="inq-fcnt">0 / 8장</span>
+      </div>
+      <div class="inq-thumbs" id="inq-thumbs"></div>
+      <div class="inq-fmsg" id="inq-fmsg" role="alert"></div>
+      <div class="inq-fbtns">
+        <button type="submit" class="inq-save" id="inq-save">저장</button>
+        <button type="button" class="inq-cancel" id="inq-cancel" hidden>취소</button>
+      </div>
+      <div class="inq-hint">사진은 최대 8장 · 고르면 자동으로 줄여 저장 · 공기계 서버에만 비공개 보관</div>
+    </form>
+
+    <div class="inq-searchwrap">
+      <div class="inq-search">
+        <span class="inq-sicon" aria-hidden="true">🔍</span>
+        <input class="inq-sinp" id="inq-q" type="search" placeholder="뒷번호 4자리 또는 메모 내용 검색..." autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="문의 검색">
+        <button type="button" class="inq-sclr" id="inq-sclr" hidden aria-label="검색어 지우기">✕</button>
+      </div>
+      <div class="inq-sbar">
+        <span class="inq-count" id="inq-count">저장된 문의 0건</span>
+        <span class="inq-sync" id="inq-sync"></span>
+      </div>
+    </div>
+    <div class="inq-list" id="inq-list"></div>
+  </div>
+</div>
+
+<!-- ===== 📞 문의 사진 크게 보기 ===== -->
+<div class="cs-viewer" id="inq-viewer" hidden role="dialog" aria-modal="true" aria-label="문의 사진 크게 보기">
+  <div class="cs-v-head">
+    <div class="cs-v-title" id="inq-v-title"></div>
+    <div class="cs-v-head-r">
+      <span class="cs-v-count" id="inq-v-count"></span>
+      <button type="button" class="cs-x" id="inq-v-close">닫기</button>
+    </div>
+  </div>
+  <div class="cs-v-stage" id="inq-v-stage">
+    <img class="cs-v-img" id="inq-v-img" alt="">
+    <button type="button" class="cs-v-nav cs-v-prev" id="inq-v-prev" aria-label="이전 사진">‹</button>
+    <button type="button" class="cs-v-nav cs-v-next" id="inq-v-next" aria-label="다음 사진">›</button>
+  </div>
+  <div class="cs-v-body">
+    <div class="cs-v-dots" id="inq-v-dots"></div>
+    <div class="cs-v-date" id="inq-v-date"></div>
+    <div class="cs-v-work" id="inq-v-memo"></div>
   </div>
 </div>
 
@@ -6354,6 +6507,741 @@
     displayWork: displayWork, analyzeToken: analyzeToken,
     results: function(){ return results; }, entries: function(){ return entries; },
     state: function(){ return { query: lastQuery, corrected: lastCorrected.slice(), count: results.length, hideAmt: hideAmt, viewerOpen: !viewer.hidden }; }
+  };
+})();
+</script>
+<script>
+/* ===== 📞 문의 메모 · 사진 관리 모달 (inq-) ===== */
+(function(){
+  var modal = document.getElementById('inq-modal');
+  var viewer = document.getElementById('inq-viewer');
+  var openBtn = document.getElementById('inq-open');
+  if(!modal || !viewer || !openBtn) return;
+
+  var PIN = '0925';
+  var MAX_PHOTOS = 8;
+  var LS_KEY = 'pocheon_inq_cache_v1';
+
+  var form = document.getElementById('inq-form');
+  var backEl = document.getElementById('inq-back');
+  var memoEl = document.getElementById('inq-memo');
+  var fileEl = document.getElementById('inq-file');
+  var thumbsEl = document.getElementById('inq-thumbs');
+  var fcntEl = document.getElementById('inq-fcnt');
+  var fmsgEl = document.getElementById('inq-fmsg');
+  var saveBtn = document.getElementById('inq-save');
+  var cancelBtn = document.getElementById('inq-cancel');
+  var closeBtn = document.getElementById('inq-close');
+  var qEl = document.getElementById('inq-q');
+  var clrBtn = document.getElementById('inq-sclr');
+  var cntEl = document.getElementById('inq-count');
+  var syncEl = document.getElementById('inq-sync');
+  var listEl = document.getElementById('inq-list');
+  var vTitle = document.getElementById('inq-v-title');
+  var vCount = document.getElementById('inq-v-count');
+  var vStage = document.getElementById('inq-v-stage');
+  var vImg = document.getElementById('inq-v-img');
+  var vPrev = document.getElementById('inq-v-prev');
+  var vNext = document.getElementById('inq-v-next');
+  var vDots = document.getElementById('inq-v-dots');
+  var vDate = document.getElementById('inq-v-date');
+  var vMemo = document.getElementById('inq-v-memo');
+
+  /* ---------- 공기계 서버 주소 (상단 ‘서버’ 타일 링크를 그대로 사용) ---------- */
+  function serverBase(){
+    try{
+      var links = document.querySelectorAll('.shortcuts a.sc');
+      for(var i = 0; i < links.length; i++){
+        var a = links[i];
+        var txt = a.textContent || '';
+        if(txt.indexOf('공기계') >= 0 || txt.indexOf('서버') >= 0){
+          var u = new URL(a.getAttribute('href'), location.href);
+          if(u && u.origin && u.origin !== 'null') return u.origin;
+        }
+      }
+    }catch(e){}
+    return 'https://ray-enrolled-rely-knitting.trycloudflare.com';
+  }
+  var SERVER = serverBase();
+  function apiUrl(path){
+    return SERVER + path + (path.indexOf('?') >= 0 ? '&' : '?') + 'pin=' + encodeURIComponent(PIN);
+  }
+  function fetchJson(url, opts, ms){
+    opts = opts || {};
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    if(ctl) opts.signal = ctl.signal;
+    var timer = setTimeout(function(){ try{ if(ctl) ctl.abort(); }catch(e){} }, ms || 12000);
+    return fetch(url, opts).then(function(r){
+      return r.text().then(function(t){
+        clearTimeout(timer);
+        var j = null; try{ j = JSON.parse(t); }catch(e){}
+        if(!r.ok || !j || j.ok === false){
+          var err = new Error((j && j.message) || ('서버 응답 오류 (' + r.status + ')'));
+          err.status = r.status; err.serverMsg = j && j.message;
+          throw err;
+        }
+        return j;
+      });
+    }, function(){ clearTimeout(timer); throw new Error('서버에 연결하지 못했어요'); });
+  }
+
+  /* ---------- 작은 도우미 ---------- */
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function p2(n){ return (n < 10 ? '0' : '') + n; }
+  function kstIso(d){
+    var k = new Date(d.getTime() + 9 * 3600 * 1000);
+    return k.getUTCFullYear() + '-' + p2(k.getUTCMonth() + 1) + '-' + p2(k.getUTCDate()) + 'T' + p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes()) + ':' + p2(k.getUTCSeconds()) + '+09:00';
+  }
+  function fmtWhen(iso, edited){
+    var d = new Date(iso);
+    if(!iso || isNaN(d.getTime())) return iso || '';
+    var now = new Date();
+    var s = (d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '.' : '') + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    return (edited ? '수정 ' : '작성 ') + s;
+  }
+  function norm(s){ return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function squash(s){ return String(s == null ? '' : s).toLowerCase().replace(/[^0-9a-z가-힣]/g, ''); }
+  var toastTimer = null;
+  function toast(msg){
+    var t = document.getElementById('toast'), tt = document.getElementById('toast-txt');
+    if(!t || !tt) return;
+    tt.textContent = msg || '';
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1900);
+  }
+  function uid(prefix){
+    return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  /* ---------- IndexedDB 캐시 (문의 목록·대기 작업·사진 dataURL) ---------- */
+  var DB_NAME = 'pocheon_inq_v1', STORE = 'kv', dbp = null;
+  function idbOpen(){
+    if(dbp) return dbp;
+    dbp = new Promise(function(resolve){
+      try{
+        if(!window.indexedDB){ resolve(null); return; }
+        var req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = function(){ try{ req.result.createObjectStore(STORE); }catch(e){} };
+        req.onsuccess = function(){ resolve(req.result); };
+        req.onerror = function(){ resolve(null); };
+        req.onblocked = function(){ resolve(null); };
+      }catch(e){ resolve(null); }
+    });
+    return dbp;
+  }
+  function idbGet(k){
+    return idbOpen().then(function(db){
+      if(!db) return null;
+      return new Promise(function(res){
+        try{
+          var r = db.transaction(STORE, 'readonly').objectStore(STORE).get(k);
+          r.onsuccess = function(){ res(r.result == null ? null : r.result); };
+          r.onerror = function(){ res(null); };
+        }catch(e){ res(null); }
+      });
+    });
+  }
+  function idbSet(k, v){
+    return idbOpen().then(function(db){
+      if(!db) return false;
+      return new Promise(function(res){
+        try{
+          var tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).put(v, k);
+          tx.oncomplete = function(){ res(true); };
+          tx.onerror = function(){ res(false); };
+          tx.onabort = function(){ res(false); };
+        }catch(e){ res(false); }
+      });
+    });
+  }
+  function idbDel(k){
+    return idbOpen().then(function(db){
+      if(!db) return false;
+      return new Promise(function(res){
+        try{
+          var tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).delete(k);
+          tx.oncomplete = function(){ res(true); };
+          tx.onerror = function(){ res(false); };
+        }catch(e){ res(false); }
+      });
+    });
+  }
+
+  /* ---------- 상태 ---------- */
+  var items = [];        // 최신순: {id, back4, memo, created_at, updated_at, photos:[{id,url}], _pending}
+  var pending = [];      // [{op:'save', id, payload} | {op:'delete', id}]
+  var photoCache = {};   // photoId -> dataURL
+  var query = '';
+  var online = true;
+  var editingId = null;
+  var draftPhotos = [];  // [{id, data?} | {id, url?}]
+  var flushPromise = null;
+  var vIt = null, vIdx = 0;
+
+  function sortItems(){
+    items.sort(function(a, b){
+      var ka = (a.updated_at || a.created_at || '') + '|' + (a.id || '');
+      var kb = (b.updated_at || b.created_at || '') + '|' + (b.id || '');
+      return kb.localeCompare(ka);
+    });
+  }
+  function findItem(id){
+    for(var i = 0; i < items.length; i++){ if(items[i].id === id) return items[i]; }
+    return null;
+  }
+  function upsertItem(it){
+    for(var i = 0; i < items.length; i++){
+      if(items[i].id === it.id){ items[i] = it; sortItems(); return; }
+    }
+    items.push(it); sortItems();
+  }
+  function findPhotoAnywhere(id){
+    for(var i = 0; i < items.length; i++){
+      var ph = items[i].photos || [];
+      for(var j = 0; j < ph.length; j++){ if(ph[j].id === id) return ph[j]; }
+    }
+    return null;
+  }
+  function photoUrl(p){
+    if(!p || !p.url) return '';
+    return /^https?:/.test(p.url) ? p.url : (SERVER + p.url);
+  }
+  function loadPhoto(p){
+    if(!p) return Promise.resolve('');
+    if(photoCache[p.id]) return Promise.resolve(photoCache[p.id]);
+    var u = photoUrl(p);
+    if(!u) return Promise.resolve('');
+    return fetch(u, {cache: 'force-cache'}).then(function(r){
+      if(!r.ok) throw new Error('photo');
+      return r.blob();
+    }).then(function(b){
+      return new Promise(function(res, rej){
+        var fr = new FileReader();
+        fr.onload = function(){ res(String(fr.result || '')); };
+        fr.onerror = function(){ rej(new Error('photo')); };
+        fr.readAsDataURL(b);
+      });
+    }).then(function(data){
+      photoCache[p.id] = data;
+      idbSet('photo:' + p.id, data);
+      return data;
+    });
+  }
+
+  /* ---------- 로컬 캐시 불러오기 / 저장 ---------- */
+  function persistLocal(){
+    idbSet('items', items);
+    idbSet('pending', pending);
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(items)); }catch(e){}
+  }
+  function loadLocal(){
+    return Promise.all([idbGet('items'), idbGet('pending')]).then(function(arr){
+      var savedItems = arr[0], savedPend = arr[1];
+      if(!Array.isArray(savedItems)){
+        try{ savedItems = JSON.parse(localStorage.getItem(LS_KEY) || '[]'); }catch(e){ savedItems = []; }
+      }
+      items = (Array.isArray(savedItems) ? savedItems : []).filter(function(x){ return x && x.id; });
+      pending = (Array.isArray(savedPend) ? savedPend : []).filter(function(x){ return x && x.op; });
+      // 대기 중인 저장 복원 — 낙관적 항목과 사진 dataURL 되살리기
+      pending.forEach(function(op){
+        if(op.op !== 'save' || !op.payload) return;
+        var pl = op.payload;
+        if(!pl.photos) pl.photos = [];
+        if(!findItem(pl.id)){
+          var now = kstIso(new Date());
+          items.push({
+            id: pl.id, back4: pl.back4 || '', memo: pl.memo || '',
+            created_at: now, updated_at: now,
+            photos: pl.photos.map(function(pp){
+              return (pp && pp.id && pp.id.indexOf('loc_') === 0) ? {id: pp.id, local: true} : {id: pp.id};
+            }),
+            _pending: true
+          });
+        }
+        pl.photos.forEach(function(pp){ if(pp && pp.id && pp.data) photoCache[pp.id] = pp.data; });
+      });
+      var pendSave = {};
+      pending.forEach(function(op){ if(op.op === 'save') pendSave[op.id] = true; });
+      items.forEach(function(x){ x._pending = !!pendSave[x.id]; });
+      sortItems();
+    });
+  }
+  function loadPhotoCache(){
+    var jobs = [];
+    items.forEach(function(it){
+      (it.photos || []).forEach(function(p){
+        if(!p || !p.id || p.local || photoCache[p.id]) return;
+        jobs.push(idbGet('photo:' + p.id).then(function(u){ if(u) photoCache[p.id] = u; }));
+      });
+    });
+    return Promise.all(jobs);
+  }
+
+  /* ---------- 서버 동기화 ---------- */
+  function removePending(op){
+    var i = pending.indexOf(op);
+    if(i >= 0) pending.splice(i, 1);
+  }
+  function applyServerItem(si){
+    si._pending = false;
+    var old = findItem(si.id);
+    if(old && old.photos && old.photos.length === (si.photos || []).length){
+      for(var i = 0; i < si.photos.length; i++){
+        var op = old.photos[i], np = si.photos[i];
+        if(op && np && op.local && photoCache[op.id] && !photoCache[np.id]){
+          photoCache[np.id] = photoCache[op.id];
+          idbSet('photo:' + np.id, photoCache[op.id]);
+        }
+      }
+    }
+    upsertItem(si);
+  }
+  function doOp(op){
+    if(op.op === 'save'){
+      return fetchJson(apiUrl('/inquiries'), {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(op.payload)
+      }, 25000).then(function(res){ if(res.item) applyServerItem(res.item); return true; });
+    }
+    if(op.op === 'delete'){
+      return fetchJson(apiUrl('/inquiries/delete'), {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: op.id})
+      }, 12000).then(function(){ return true; }, function(err){
+        if(err && err.status === 404) return true;
+        throw err;
+      });
+    }
+    return Promise.resolve(true);
+  }
+  function flushPending(){
+    if(flushPromise) return flushPromise;
+    if(!pending.length) return Promise.resolve();
+    var op = pending[0];
+    flushPromise = doOp(op).then(function(){
+      online = true;
+      removePending(op);
+      persistLocal();
+      render();
+      flushPromise = null;
+      return flushPending();
+    }, function(err){
+      flushPromise = null;
+      if(err && err.status){
+        // 서버가 거절한 요청 → 대기열에서 버린다
+        removePending(op);
+        if(op.op === 'save'){
+          (op.payload.photos || []).forEach(function(pp){
+            if(pp && pp.id && pp.id.indexOf('loc_') === 0){ delete photoCache[pp.id]; idbDel('photo:' + pp.id); }
+          });
+          items = items.filter(function(x){ return x.id !== op.id; });
+          if(editingId === op.id) editingId = null;
+          toast('저장 실패: ' + (err.serverMsg || err.message || '오류'));
+        } else {
+          toast('삭제 실패: ' + (err.serverMsg || err.message || '오류'));
+        }
+        persistLocal(); render();
+        return flushPending();
+      }
+      online = false;
+      render();
+    });
+    return flushPromise;
+  }
+  function syncFromServer(){
+    return flushPending().then(function(){
+      return fetchJson(apiUrl('/inquiries'), {method: 'GET', cache: 'no-store'}, 15000);
+    }).then(function(res){
+      online = true;
+      var srv = Array.isArray(res.items) ? res.items : [];
+      var pendIds = {};
+      pending.forEach(function(op){ if(op.op === 'save') pendIds[op.id] = true; });
+      var merged = [];
+      srv.forEach(function(x){ if(x && x.id && !pendIds[x.id]) merged.push(x); });
+      items.forEach(function(x){ if(pendIds[x.id]) merged.push(x); });
+      items = merged;
+      sortItems();
+      persistLocal();
+      render();
+    }).catch(function(){
+      online = false;
+      render();
+    });
+  }
+
+  /* ---------- 검색 ---------- */
+  function filterItems(){
+    var q = norm(query);
+    if(!q) return items.slice();
+    var toks = q.split(' ').filter(Boolean);
+    return items.filter(function(it){
+      var hayN = norm((it.back4 || '') + ' ' + (it.memo || ''));
+      var hayS = squash(hayN);
+      for(var i = 0; i < toks.length; i++){
+        var t = toks[i];
+        var ts = squash(t);
+        if(hayN.indexOf(t) >= 0) continue;
+        if(ts && hayS.indexOf(ts) >= 0) continue;
+        return false;
+      }
+      return true;
+    });
+  }
+
+  /* ---------- 목록 그리기 ---------- */
+  function hydrate(scope){
+    var imgs = scope.querySelectorAll('img[data-pid]');
+    for(var i = 0; i < imgs.length; i++){
+      (function(img){
+        var pid = img.getAttribute('data-pid');
+        if(photoCache[pid]){ img.src = photoCache[pid]; return; }
+        var p = findPhotoAnywhere(pid);
+        if(!p || p.local) return;
+        loadPhoto(p).then(function(u){
+          if(u){ img.src = u; var wrap = img.parentNode; if(wrap) wrap.classList.remove('is-load'); }
+        }).catch(function(){});
+      })(imgs[i]);
+    }
+  }
+  function cardHtml(it){
+    var edited = !!(it.updated_at && it.created_at && it.updated_at !== it.created_at);
+    var back = it.back4
+      ? '<span class="inq-badge">' + esc(it.back4) + '</span>'
+      : '<span class="inq-badge is-none">번호 없음</span>';
+    var ph = (it.photos || []).map(function(p, i){
+      return '<button type="button" class="inq-pimg' + (photoCache[p.id] ? '' : ' is-load') + '" data-act="view" data-iid="' + esc(it.id) + '" data-pi="' + i + '" aria-label="사진 ' + (i + 1) + ' 크게 보기"><img data-pid="' + esc(p.id) + '" alt=""></button>';
+    }).join('');
+    return '<div class="inq-card" data-iid="' + esc(it.id) + '">'
+      + '<div class="inq-card-top">' + back
+      + '<span class="inq-when">' + esc(fmtWhen(it.updated_at || it.created_at, edited)) + '</span>'
+      + (it._pending ? '<span class="inq-pend">전송 대기</span>' : '')
+      + '<span class="inq-act">'
+      +   '<button type="button" class="inq-btn" data-act="edit" data-iid="' + esc(it.id) + '">수정</button>'
+      +   '<button type="button" class="inq-btn del" data-act="del" data-iid="' + esc(it.id) + '">삭제</button>'
+      + '</span></div>'
+      + (it.memo ? '<div class="inq-body-txt">' + esc(it.memo) + '</div>' : '')
+      + (ph ? '<div class="inq-photos">' + ph + '</div>' : '')
+      + '</div>';
+  }
+  function render(){
+    if(!listEl) return;
+    var list = filterItems();
+    var q = (query || '').trim();
+    if(q){
+      if(list.length){ cntEl.className = 'inq-count is-hit'; cntEl.textContent = '검색 결과 ' + list.length + '건'; }
+      else { cntEl.className = 'inq-count is-empty'; cntEl.textContent = '검색 결과 없음'; }
+    } else {
+      cntEl.className = 'inq-count';
+      cntEl.textContent = '저장된 문의 ' + items.length + '건';
+    }
+    if(clrBtn) clrBtn.hidden = !q;
+    if(syncEl){
+      if(!online){ syncEl.className = 'inq-sync is-off'; syncEl.textContent = '오프라인 · 저장된 목록 표시 중'; }
+      else if(pending.length){ syncEl.className = 'inq-sync is-pend'; syncEl.textContent = '전송 대기 ' + pending.length + '건'; }
+      else { syncEl.className = 'inq-sync'; syncEl.textContent = items.length ? '공기계 서버 동기화됨' : ''; }
+    }
+    if(!list.length){
+      listEl.innerHTML = q
+        ? '<div class="inq-empty"><b>\'' + esc(q) + '\'</b>와 일치하는 문의가 없어요.<br>뒷번호 4자리나 메모의 다른 단어로 검색해 보세요.</div>'
+        : '<div class="inq-empty">아직 저장된 문의가 없어요.<br>위에서 뒷번호·메모·사진을 적고 <b>저장</b>해 보세요.</div>';
+      return;
+    }
+    listEl.innerHTML = list.map(cardHtml).join('');
+    hydrate(listEl);
+  }
+
+  /* ---------- 사진 첨부 (리사이즈·압축) ---------- */
+  function compressImage(file){
+    return new Promise(function(resolve, reject){
+      if(!file || !/^image\//.test(file.type || '')){ reject(new Error('사진 파일만 추가할 수 있어요.')); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function(){
+        try{
+          var MAX = 1280;
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          var sc = Math.min(1, MAX / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+          var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          var out = cv.toDataURL('image/jpeg', 0.82);
+          try{ URL.revokeObjectURL(url); }catch(e){}
+          resolve(out);
+        }catch(e){
+          try{ URL.revokeObjectURL(url); }catch(e2){}
+          reject(new Error('사진을 변환하지 못했어요.'));
+        }
+      };
+      img.onerror = function(){
+        try{ URL.revokeObjectURL(url); }catch(e){}
+        reject(new Error('사진을 읽지 못했어요. (HEIC 등은 안 될 수 있어요)'));
+      };
+      img.src = url;
+    });
+  }
+  function setMsg(msg){ if(fmsgEl) fmsgEl.textContent = msg || ''; }
+  function renderDraft(){
+    if(!fcntEl || !thumbsEl) return;
+    fcntEl.textContent = draftPhotos.length + ' / ' + MAX_PHOTOS + '장';
+    thumbsEl.innerHTML = draftPhotos.map(function(p, i){
+      var src = p.data || photoCache[p.id] || '';
+      var inner = src ? '<img src="' + esc(src) + '" alt="첨부 사진 ' + (i + 1) + '">' : '';
+      return '<span class="inq-th' + (src ? '' : ' is-load') + '">' + inner + '<button type="button" class="inq-th-x" data-rm="' + i + '" aria-label="사진 빼기">✕</button></span>';
+    }).join('');
+    draftPhotos.forEach(function(p){
+      if(p.data || photoCache[p.id]) return;
+      var pp = p.url ? p : findPhotoAnywhere(p.id);
+      if(pp){ loadPhoto(pp).then(function(){ renderDraft(); }).catch(function(){}); }
+    });
+  }
+
+  /* ---------- 입력 폼 ---------- */
+  function resetForm(){
+    editingId = null;
+    if(backEl) backEl.value = '';
+    if(memoEl) memoEl.value = '';
+    if(fileEl) fileEl.value = '';
+    draftPhotos = [];
+    renderDraft();
+    if(saveBtn) saveBtn.textContent = '저장';
+    if(cancelBtn) cancelBtn.hidden = true;
+    setMsg('');
+  }
+  function startEdit(id){
+    var it = findItem(id);
+    if(!it) return;
+    editingId = id;
+    backEl.value = it.back4 || '';
+    memoEl.value = it.memo || '';
+    draftPhotos = (it.photos || []).map(function(p){ return {id: p.id, url: p.url || ''}; });
+    renderDraft();
+    saveBtn.textContent = '수정 완료';
+    cancelBtn.hidden = false;
+    setMsg('');
+    try{ modal.scrollTop = 0; }catch(e){}
+    render();
+    try{ memoEl.focus({preventScroll: true}); }catch(e){ try{ memoEl.focus(); }catch(e2){} }
+  }
+  function saveForm(){
+    var back4 = (backEl.value || '').replace(/\D/g, '').slice(0, 4);
+    var memo = (memoEl.value || '').trim();
+    if(!back4 && !memo){
+      setMsg('뒷번호 4자리나 메모 내용 중 하나는 꼭 적어 주세요.');
+      try{ backEl.focus(); }catch(e){}
+      return;
+    }
+    if(back4 && back4.length !== 4){
+      setMsg('뒷번호는 숫자 4자리로 적어 주세요.');
+      try{ backEl.focus(); }catch(e){}
+      return;
+    }
+    setMsg('');
+    var editing = editingId ? findItem(editingId) : null;
+    var id = editing ? editing.id : uid('inq_');
+    var payloadPhotos = draftPhotos.map(function(p){
+      if(p.data) return {id: p.id, data: p.data};
+      return {id: p.id};
+    });
+    var now = kstIso(new Date());
+    var oldPhotoUrl = {};
+    if(editing) (editing.photos || []).forEach(function(p){ oldPhotoUrl[p.id] = p.url || ''; });
+    var optimistic = {
+      id: id, back4: back4, memo: memo,
+      created_at: editing ? (editing.created_at || now) : now,
+      updated_at: now,
+      photos: draftPhotos.map(function(p){
+        if(p.data){ photoCache[p.id] = p.data; return {id: p.id, local: true}; }
+        return {id: p.id, url: oldPhotoUrl[p.id] || p.url || ''};
+      }),
+      _pending: true
+    };
+    upsertItem(optimistic);
+    pending.push({op: 'save', id: id, payload: {id: id, back4: back4, memo: memo, photos: payloadPhotos}});
+    persistLocal();
+    resetForm();
+    render();
+    toast('문의를 저장했어요');
+    flushPending();
+  }
+
+  /* ---------- 삭제 ---------- */
+  function requestDelete(id){
+    var it = findItem(id);
+    if(!it) return;
+    var msg = '이 문의를 삭제할까요?' + ((it.photos && it.photos.length) ? '\n첨부 사진 ' + it.photos.length + '장도 함께 지워집니다.' : '');
+    if(!window.confirm(msg)) return;
+    (it.photos || []).forEach(function(p){
+      if(p.id){ delete photoCache[p.id]; idbDel('photo:' + p.id); }
+    });
+    pending = pending.filter(function(op){ return !(op.op === 'save' && op.id === id); });
+    items = items.filter(function(x){ return x.id !== id; });
+    pending.push({op: 'delete', id: id});
+    if(editingId === id) resetForm();
+    persistLocal();
+    render();
+    toast('문의를 삭제했어요');
+    flushPending();
+  }
+
+  /* ---------- 사진 크게 보기 ---------- */
+  function openViewer(iid, pi){
+    var it = findItem(iid);
+    if(!it) return;
+    var ph = it.photos || [];
+    if(!ph[pi]) return;
+    vIt = it; vIdx = pi;
+    vTitle.textContent = it.back4 ? '뒷번호 ' + it.back4 : '문의 사진';
+    viewer.hidden = false;
+    renderViewer();
+  }
+  function closeViewer(){ viewer.hidden = true; vIt = null; }
+  function stepViewer(d){
+    if(!vIt) return;
+    var ph = vIt.photos || [];
+    if(ph.length < 2) return;
+    vIdx = (vIdx + d + ph.length) % ph.length;
+    renderViewer();
+  }
+  function renderViewer(){
+    if(!vIt) return;
+    var ph = vIt.photos || [];
+    var p = ph[vIdx];
+    if(!p) return;
+    var edited = !!(vIt.updated_at && vIt.created_at && vIt.updated_at !== vIt.created_at);
+    vCount.textContent = (vIdx + 1) + ' / ' + ph.length;
+    vPrev.hidden = vNext.hidden = ph.length < 2;
+    vDots.innerHTML = ph.map(function(_, k){
+      return '<button type="button" class="cs-v-dot' + (k === vIdx ? ' is-on' : '') + '" data-k="' + k + '" aria-label="' + (k + 1) + '번째 사진"></button>';
+    }).join('');
+    vDate.textContent = fmtWhen(vIt.updated_at || vIt.created_at, edited);
+    vMemo.textContent = vIt.memo || '';
+    if(photoCache[p.id]){ vImg.src = photoCache[p.id]; }
+    else if(p.local){ vImg.removeAttribute('src'); }
+    else {
+      var pp = photoUrl(p) ? p : (findPhotoAnywhere(p.id) || p);
+      loadPhoto(pp).then(function(u){ if(u && vIt && vIt.photos && vIt.photos[vIdx] && vIt.photos[vIdx].id === p.id) vImg.src = u; }).catch(function(){});
+    }
+    vImg.alt = (vIt.back4 ? '뒷번호 ' + vIt.back4 + ' ' : '') + '문의 사진 ' + (vIdx + 1);
+  }
+
+  /* ---------- 열기 / 닫기 ---------- */
+  function openModal(){
+    modal.hidden = false;
+    loadLocal().then(loadPhotoCache).then(function(){
+      render();
+    }).then(function(){
+      return syncFromServer();
+    });
+  }
+  function closeModal(){
+    if(!viewer.hidden) closeViewer();
+    modal.hidden = true;
+  }
+
+  /* ---------- 이벤트 ---------- */
+  openBtn.addEventListener('click', openModal);
+  closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(ev){ if(ev.target === modal) closeModal(); });
+
+  if(backEl) backEl.addEventListener('input', function(){
+    var v = backEl.value.replace(/\D/g, '').slice(0, 4);
+    if(v !== backEl.value) backEl.value = v;
+    if(fmsgEl && fmsgEl.textContent) setMsg('');
+  });
+  if(memoEl) memoEl.addEventListener('input', function(){ if(fmsgEl && fmsgEl.textContent) setMsg(''); });
+
+  if(fileEl) fileEl.addEventListener('change', function(){
+    var files = Array.prototype.slice.call(fileEl.files || []);
+    fileEl.value = '';
+    if(!files.length) return;
+    var room = MAX_PHOTOS - draftPhotos.length;
+    if(room <= 0){ setMsg('사진은 최대 ' + MAX_PHOTOS + '장까지 추가할 수 있어요.'); return; }
+    var picked = files.slice(0, room);
+    if(files.length > room) setMsg('사진은 최대 ' + MAX_PHOTOS + '장까지만 넣을 수 있어 ' + room + '장만 추가했어요.');
+    Promise.all(picked.map(function(f){
+      return compressImage(f).then(function(d){ return d; }, function(err){ setMsg(err.message); return null; });
+    })).then(function(res){
+      res.forEach(function(d){ if(d) draftPhotos.push({id: uid('loc_'), data: d}); });
+      renderDraft();
+    });
+  });
+
+  if(thumbsEl) thumbsEl.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('.inq-th-x') : null;
+    if(!b) return;
+    var i = Number(b.getAttribute('data-rm'));
+    if(!isNaN(i) && draftPhotos[i]){ draftPhotos.splice(i, 1); renderDraft(); }
+  });
+
+  if(form) form.addEventListener('submit', function(ev){ ev.preventDefault(); saveForm(); });
+  if(cancelBtn) cancelBtn.addEventListener('click', function(){ resetForm(); render(); });
+
+  if(qEl) qEl.addEventListener('input', function(){
+    query = qEl.value || '';
+    render();
+  });
+  if(clrBtn) clrBtn.addEventListener('click', function(){
+    qEl.value = ''; query = ''; render();
+    try{ qEl.focus(); }catch(e){}
+  });
+
+  if(listEl) listEl.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if(!b) return;
+    var act = b.getAttribute('data-act');
+    var iid = b.getAttribute('data-iid');
+    if(act === 'edit') startEdit(iid);
+    else if(act === 'del') requestDelete(iid);
+    else if(act === 'view') openViewer(iid, Number(b.getAttribute('data-pi')) || 0);
+  });
+
+  var vClose = document.getElementById('inq-v-close');
+  if(vClose) vClose.addEventListener('click', closeViewer);
+  if(vPrev) vPrev.addEventListener('click', function(){ stepViewer(-1); });
+  if(vNext) vNext.addEventListener('click', function(){ stepViewer(1); });
+  if(vDots) vDots.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('.cs-v-dot') : null;
+    if(!b) return;
+    vIdx = Number(b.getAttribute('data-k')) || 0;
+    renderViewer();
+  });
+  var sx = 0, sy = 0;
+  if(vStage){
+    vStage.addEventListener('touchstart', function(ev){
+      if(ev.touches && ev.touches.length === 1){ sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; }
+    }, {passive: true});
+    vStage.addEventListener('touchend', function(ev){
+      if(!ev.changedTouches || ev.changedTouches.length !== 1) return;
+      var dx = ev.changedTouches[0].clientX - sx;
+      var dy = ev.changedTouches[0].clientY - sy;
+      if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) stepViewer(dx < 0 ? 1 : -1);
+    }, {passive: true});
+  }
+  document.addEventListener('keydown', function(ev){
+    if(!viewer.hidden){
+      if(ev.key === 'Escape'){ closeViewer(); ev.preventDefault(); }
+      else if(ev.key === 'ArrowLeft'){ stepViewer(-1); ev.preventDefault(); }
+      else if(ev.key === 'ArrowRight'){ stepViewer(1); ev.preventDefault(); }
+      return;
+    }
+    if(!modal.hidden && ev.key === 'Escape'){ closeModal(); ev.preventDefault(); }
+  });
+
+  // 테스트/디버그용 훅
+  window.__inq = {
+    open: openModal, close: closeModal, server: SERVER,
+    state: function(){
+      return {count: items.length, visible: filterItems().length, query: query, pending: pending.length,
+        online: online, editing: editingId, modalOpen: !modal.hidden, viewerOpen: !viewer.hidden, items: items};
+    },
+    setQuery: function(v){ qEl.value = v; query = v; render(); }
   };
 })();
 </script>
