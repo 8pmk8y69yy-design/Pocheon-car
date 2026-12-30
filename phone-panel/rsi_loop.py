@@ -35,11 +35,19 @@
      - rsi_state.json 의 drop3_alert_date({'SOXX': 'YYYY-MM-DD'}, KST 오늘 날짜) 에 기록해
        종목당 하루 1회만 발송한다. 날짜가 바뀌면 자동으로 다시 알림, 종목 삭제 시 정리.
      - stale 행과 chg_pct 가 None 인 종목은 제외한다.
+  5) 호출 간격 (v24)
+     - 한국시간(Asia/Seoul) 기준 get_poll_interval_sec(now_kst) 로 정한다.
+       · 60초  : 평일·장외 모두 — 월요일 08:50 KST ~ 토요일 07:00 KST
+                 (한국장·미국장·평일 장외 쉬는 시간 전부 기존처럼 1분마다)
+       · 1800초: 주말만 — 토요일 07:00 ~ 월요일 08:50 KST (30분마다)
+     - 기다리는 동안 5초 단위로 깨어 rsi_reload.flag(리모컨 설정 변경)와
+       rsi_config.json 변경(mtime·size)을 확인해, 주말에도 즉시 1회 갱신한다.
+     - 간격 구간 경계(토 07:00 · 월 08:50)를 넘겨 잠들지 않도록 기다림을 경계에서 자른다.
 """
 import json
 import os
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import check
@@ -49,7 +57,13 @@ WEBHOOK_FILE = BASE_DIR / "rsi_webhook.txt"
 LATEST_FILE = BASE_DIR / "rsi_latest.json"
 STATE_FILE = BASE_DIR / "rsi_state.json"
 RELOAD_FILE = BASE_DIR / "rsi_reload.flag"
-CYCLE_SECONDS = 60
+# v24: 평일(장중·장외 모두) 60초 · 주말(토 07:00 ~ 월 08:50 KST)만 1800초
+POLL_WEEKDAY_SEC = 60
+POLL_WEEKEND_SEC = 1800
+WEEKEND_START_SEC = 7 * 3600          # 토요일 07:00 KST 부터 주말
+WEEKEND_END_SEC = 8 * 3600 + 50 * 60  # 월요일 08:50 KST 까지 주말
+CYCLE_SECONDS = POLL_WEEKDAY_SEC  # 호환용 (기본 간격)
+RELOAD_POLL_SECONDS = 5.0  # 기다리는 중 config 변경·종료 신호를 확인하는 주기(초)
 RECOVER_GAP = 5.0  # 알린 단계보다 이만큼(%p) 이상 반등하면 단계를 낮춰 다시 알림받게 한다
 RSI_ALERT_TRIGGER = 30.0  # 이 값 이하로 처음 터치하면 RSI 터치 알림 1회
 RSI_ALERT_RECOVER = 35.0  # 이 값 이상으로 회복하면 알림 상태를 꺼서 다음 터치에 재알림
@@ -401,9 +415,86 @@ def run_once() -> None:
         print(f"[{payload['updated_at']}] 수치 갱신 완료 (새 알림 없음)")
 
 
-def _wait_next_cycle(max_seconds: int = CYCLE_SECONDS) -> bool:
-    """CYCLE_SECONDS 만큼 기다리되, rsi_reload.flag 가 생기면 즉시 깨어난다."""
-    deadline = time.time() + max_seconds
+def _as_kst(dt: datetime | None = None) -> datetime:
+    """datetime 을 한국시간 aware 로 맞춘다. naive 값은 KST 라고 본다."""
+    if dt is None:
+        return datetime.now(check.KST)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=check.KST)
+    return dt.astimezone(check.KST)
+
+
+def get_poll_interval_sec(now_kst: datetime) -> int:
+    """한국시간 기준 1분 RSI 조회 간격(초) — v24.
+
+    · 60초  : 월요일 08:50 KST ~ 토요일 07:00 KST (평일 장중·장외 모두)
+              한국장·미국 프리/정규장·평일 장외 쉬는 시간을 가리지 않고 1분마다.
+    · 1800초: 토요일 07:00 ~ 월요일 08:50 KST (주말만 30분마다)
+
+    경계는 [시작, 끝) 반열린 구간이다. 토요일 07:00:00·일요일 종일·월요일 08:50:00 전까지 1800초,
+    월요일 08:50:00 부터 60초.
+    """
+    now = _as_kst(now_kst)
+    wd = now.weekday()  # 월=0 ... 일=6
+    t = now.hour * 3600 + now.minute * 60 + now.second + now.microsecond / 1_000_000
+    if wd == 5 and t >= WEEKEND_START_SEC:  # 토요일 07:00 이후
+        return POLL_WEEKEND_SEC
+    if wd == 6:  # 일요일 종일
+        return POLL_WEEKEND_SEC
+    if wd == 0 and t < WEEKEND_END_SEC:  # 월요일 08:50 전
+        return POLL_WEEKEND_SEC
+    return POLL_WEEKDAY_SEC
+
+
+def _next_interval_change_sec(now_kst: datetime, interval: int | None = None) -> float | None:
+    """지금 간격 구간이 끝나 간격이 바뀌는 다음 경계까지 남은 초.
+
+    간격은 분 단위 경계에서만 바뀌므로 1분씩 건너뛰며 찾는다. interval 안에 바뀌는 경계가 없으면 None.
+    (예: 토 06:59:30 의 60초 구간 → 07:00 경계까지 30초에서 기다림을 자른다)
+    """
+    now = _as_kst(now_kst)
+    cur = get_poll_interval_sec(now) if interval is None else int(interval)
+    nxt = now.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    limit = now + timedelta(seconds=cur)
+    while nxt <= limit:
+        if get_poll_interval_sec(nxt) != cur:
+            return max(0.5, (nxt - now).total_seconds())
+        nxt += timedelta(minutes=1)
+    return None
+
+
+def _loop_wait_seconds(now_kst: datetime | None = None) -> float:
+    """이번 주기에 기다릴 시간(초) = 현재 상태의 간격, 단 간격 경계가 먼저 오면 그 경계까지."""
+    now = _as_kst(now_kst)
+    interval = get_poll_interval_sec(now)
+    change = _next_interval_change_sec(now, interval)
+    return float(interval if change is None else min(interval, change))
+
+
+def _config_stamp():
+    """rsi_config.json 변경 감지용 (mtime_ns, size). 파일이 없으면 None."""
+    try:
+        st = check.CONFIG_FILE.stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+_UNSET = object()
+
+
+def _wait_next_cycle(max_seconds: float | None = None, config_stamp=_UNSET,
+                     chunk_seconds: float = RELOAD_POLL_SECONDS) -> bool:
+    """다음 호출까지 기다린다 (v24: 60초·1800초를 통째로 자지 않고 chunk_seconds 단위로 깨운다).
+
+    · rsi_reload.flag 가 생기면(리모컨 종목 추가/삭제·기준 변경) 즉시 깨워 True
+    · config_stamp 와 rsi_config.json 이 달라져도 즉시 깨워 True
+    · 목표 시각(max_seconds)이 되면 False
+    종료 신호(SIGTERM)는 bot_panel 이 프로세스 그룹에 보내면 sleep 중에도 바로 끝난다.
+    """
+    if max_seconds is None:
+        max_seconds = _loop_wait_seconds()
+    deadline = time.monotonic() + max(0.0, float(max_seconds))
     while True:
         if RELOAD_FILE.exists():
             try:
@@ -411,16 +502,26 @@ def _wait_next_cycle(max_seconds: int = CYCLE_SECONDS) -> bool:
             except OSError:
                 pass
             return True
-        if time.time() >= deadline:
+        if config_stamp is not _UNSET and _config_stamp() != config_stamp:
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             return False
-        time.sleep(0.5)
+        time.sleep(min(max(0.01, float(chunk_seconds)), remaining))
 
 
 if __name__ == "__main__":
-    print("[RSI] 1분 단위 감시 시작!")
+    print("[RSI] v24 감시 시작! (평일·장외 60초 · 주말 토 07:00~월 08:50 1800초)")
     while True:
+        cfg_stamp = _config_stamp()
         try:
             run_once()
         except Exception as exc:
             print(f"[RSI 오류] {exc}")
-        _wait_next_cycle(CYCLE_SECONDS)
+        try:
+            wait_sec = _loop_wait_seconds()
+        except Exception as exc:
+            print(f"[RSI 간격 계산 오류] {exc}")
+            wait_sec = float(CYCLE_SECONDS)
+        if _wait_next_cycle(wait_sec, config_stamp=cfg_stamp):
+            print("[RSI] 설정 변경 감지 → 즉시 다시 갱신")

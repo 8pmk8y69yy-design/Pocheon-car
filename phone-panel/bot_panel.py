@@ -55,12 +55,44 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 23
+DEFAULT_LOCAL_VERSION = 24
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
 _tunnel_url: str = ""
 _tunnel_lock = threading.Lock()
+
+# ---- v24: 프로세스 자동 재시작 감시(Watchdog) + 끊김/복구 알림
+#  사용자가 리모컨으로 켜 둔(want_*) 프로세스가 비정상 종료하면 최대 1분 안에 다시 켠다.
+#  리모컨으로 직접 끈(want_* False) 프로세스는 절대 건드리지 않는다.
+try:
+    WATCHDOG_INTERVAL_SECONDS = min(60, max(1, int(os.environ.get("SEONSIM_WATCHDOG_SECONDS", "15") or 15)))
+except ValueError:
+    WATCHDOG_INTERVAL_SECONDS = 15
+try:
+    WATCHDOG_NOTIFY_COOLDOWN = max(60, int(os.environ.get("SEONSIM_WATCHDOG_COOLDOWN", "300") or 300))
+except ValueError:
+    WATCHDOG_NOTIFY_COOLDOWN = 300  # 같은 대상 재알림 최소 간격(초) — 기본 5분
+WATCHDOG_FAST_FAILURE_UPTIME = 60   # 켠 지 이만큼(초) 안에 또 죽으면 연속 실패로 센다
+WATCHDOG_MAX_FAST_FAILURES = 5      # 연속 실패가 이만큼 쌓이면
+WATCHDOG_PAUSE_SECONDS = 600        # 10분 동안 자동 재시작을 멈춘다
+WATCHDOG_LABELS = {"bot": "선심봇", "rsi": "1분 RSI"}
+WATCHDOG_PARTICLES = {"bot": "이", "rsi": "가"}
+
+_state_lock = threading.Lock()
+_watchdog_lock = threading.Lock()
+_watchdog_state = {
+    "started_at": {"bot": None, "rsi": None},      # monotonic — 이번에 켠 시각
+    "restarts": {"bot": 0, "rsi": 0},               # 자동 재시작 횟수 (이번 세션)
+    "last_restart_kst": {"bot": None, "rsi": None},
+    "last_exit_code": {"bot": None, "rsi": None},
+    "last_exit_kst": {"bot": None, "rsi": None},
+    "notify_at": {"bot": None, "rsi": None},        # monotonic — 마지막 알림 전송 시각
+    "notified": {"bot": 0, "rsi": 0},
+    "fast_failures": {"bot": 0, "rsi": 0},
+    "paused_until": {"bot": 0.0, "rsi": 0.0},       # monotonic
+    "last_check_kst": None,
+}
 
 
 def _pid_alive(pid: int, needle: str | None = None) -> bool:
@@ -132,18 +164,161 @@ def _cf_pid_running() -> bool:
     return False
 
 
+def _note_proc_exit(key: str, code) -> None:
+    """프로세스가 스스로(비정상) 끝난 것을 기록한다. 리모컨 OFF(stop_proc)는 여기로 오지 않는다."""
+    _watchdog_state["last_exit_code"][key] = code
+    _watchdog_state["last_exit_kst"][key] = _now_kst_iso()
+
+
 def is_running(key: str) -> bool:
     p = _procs.get(key)
     if p is None:
         if key == "cf":
             return _cf_pid_running()
         return False
-    if p.poll() is not None:
+    rc = p.poll()
+    if rc is not None:
         _procs[key] = None
+        if key in WATCHDOG_LABELS:
+            _note_proc_exit(key, rc)
         if key == "cf":
             return _cf_pid_running()
         return False
     return True
+
+
+# ---------------------------------------------------------------- 프로세스 watchdog (v24)
+
+def _bot_token_ready() -> bool:
+    try:
+        return TOKEN_FILE.exists() and bool(TOKEN_FILE.read_text(encoding="utf-8", errors="replace").strip())
+    except OSError:
+        return False
+
+
+def _watchdog_webhook() -> str:
+    """끊김/자동 재시작 알림을 보낼 디스코드 웹훅 (저장된 rsi_webhook.txt)."""
+    try:
+        if WEBHOOK_FILE.exists():
+            return WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        pass
+    return ""
+
+
+def _watchdog_notify(key: str, text: str, now_mono: float) -> bool:
+    """watchdog 알림 1건. 같은 대상은 쿨다운(기본 300초) 안에 다시 보내지 않는다.
+
+    웹훅 미설정·전송 실패·예외로 bot_panel 이 죽지 않도록 전부 삼킨다.
+    """
+    last = _watchdog_state["notify_at"].get(key)
+    if last is not None and (now_mono - float(last)) < WATCHDOG_NOTIFY_COOLDOWN:
+        return False
+    webhook = _watchdog_webhook()
+    if not webhook:
+        return False
+    _watchdog_state["notify_at"][key] = now_mono
+    payload = {"allowed_mentions": {"parse": []}, "content": text}
+    try:
+        check.post_discord(webhook, payload)
+        _watchdog_state["notified"][key] = int(_watchdog_state["notified"].get(key) or 0) + 1
+        return True
+    except Exception as exc:  # noqa: BLE001 - 알림 실패가 watchdog/패널을 막지 않게
+        print(f"[watchdog] 알림 전송 실패: {exc}")
+        return False
+
+
+def watchdog_check(now: float | None = None) -> list[str]:
+    """유지 희망(ON)인데 죽어 있는 선심봇·1분 RSI 를 다시 켠다 (최대 1분 안에).
+
+    · 사용자가 리모컨으로 끈 프로세스(want_* False)는 절대 건드리지 않는다.
+    · 다시 켜면 같은 대상 쿨다운(기본 5분) 안에서 디스코드로 짧게 알린다.
+    · 켠 지 60초 안에 5번 연속 죽으면 10분 동안 자동 재시작을 멈추고 한 번 알린다.
+    now 는 테스트용 monotonic 시각 주입. 반환: 이번에 다시 켠 key 목록.
+    """
+    now = time.monotonic() if now is None else float(now)
+    restarted: list[str] = []
+    with _watchdog_lock:
+        _watchdog_state["last_check_kst"] = _now_kst_iso()
+    for key in ("bot", "rsi"):
+        if not get_want(key):
+            continue  # 사용자가 직접 OFF → 자동 재시작 안 함
+        if is_running(key):
+            continue  # 살아 있음 (죽었으면 is_running 이 종료 코드를 기록)
+        if now < float(_watchdog_state["paused_until"].get(key) or 0.0):
+            continue  # 연속 실패로 잠시 멈춘 상태
+        if key == "bot" and not _bot_token_ready():
+            continue  # 토큰이 없어 시작 불가
+        label = WATCHDOG_LABELS[key]
+        particle = WATCHDOG_PARTICLES[key]
+        started = _watchdog_state["started_at"].get(key)
+        if started is not None and (now - float(started)) < WATCHDOG_FAST_FAILURE_UPTIME:
+            _watchdog_state["fast_failures"][key] = int(_watchdog_state["fast_failures"].get(key) or 0) + 1
+        else:
+            _watchdog_state["fast_failures"][key] = 0
+        if _watchdog_state["fast_failures"][key] >= WATCHDOG_MAX_FAST_FAILURES:
+            _watchdog_state["paused_until"][key] = now + WATCHDOG_PAUSE_SECONDS
+            _watchdog_state["fast_failures"][key] = 0
+            _watchdog_state["started_at"][key] = None
+            mins = max(1, round(WATCHDOG_PAUSE_SECONDS / 60))
+            _watchdog_notify(
+                key,
+                f"⚠️ [공기계] {label}{particle} 연속으로 멈춰서 자동 재시작을 {mins}분 동안 멈췄어요",
+                now,
+            )
+            continue
+        ok, msg = start_proc(key)
+        if not ok:
+            continue
+        _watchdog_state["restarts"][key] = int(_watchdog_state["restarts"].get(key) or 0) + 1
+        _watchdog_state["last_restart_kst"][key] = _now_kst_iso()
+        _watchdog_state["started_at"][key] = now
+        restarted.append(key)
+        _watchdog_notify(
+            key,
+            f"⚠️ [공기계] {label}{particle} 멈춰서 자동으로 다시 켰어요",
+            now,
+        )
+    return restarted
+
+
+def watchdog_status() -> dict:
+    """GET /status 용 watchdog 요약 (가볍게)."""
+    now = time.monotonic()
+    return {
+        "interval_sec": WATCHDOG_INTERVAL_SECONDS,
+        "notify_cooldown_sec": WATCHDOG_NOTIFY_COOLDOWN,
+        "want": {"bot": get_want("bot"), "rsi": get_want("rsi")},
+        "restarts": dict(_watchdog_state["restarts"]),
+        "notified": dict(_watchdog_state["notified"]),
+        "last_restart_at": dict(_watchdog_state["last_restart_kst"]),
+        "last_exit_code": dict(_watchdog_state["last_exit_code"]),
+        "last_exit_at": dict(_watchdog_state["last_exit_kst"]),
+        "paused": {
+            "bot": now < float(_watchdog_state["paused_until"].get("bot") or 0.0),
+            "rsi": now < float(_watchdog_state["paused_until"].get("rsi") or 0.0),
+        },
+        "last_check_at": _watchdog_state["last_check_kst"],
+    }
+
+
+def watchdog_watcher() -> None:
+    """WATCHDOG_INTERVAL_SECONDS(기본 15초)마다 watchdog_check — 최대 1분 안에 다시 켠다."""
+    while True:
+        try:
+            watchdog_check()
+        except Exception as exc:  # noqa: BLE001 - watchdog 오류가 패널을 막지 않게
+            print(f"[watchdog] 점검 오류: {exc}")
+        time.sleep(WATCHDOG_INTERVAL_SECONDS)
+
+
+def start_watchdog() -> None:
+    if os.environ.get("SEONSIM_WATCHDOG", "1") == "0":
+        print("[watchdog] 자동 재시작 감시 꺼짐 (SEONSIM_WATCHDOG=0)")
+        return
+    print(f"[watchdog] 자동 재시작 감시 시작 · {WATCHDOG_INTERVAL_SECONDS}초마다 · "
+          f"알림 쿨다운 {WATCHDOG_NOTIFY_COOLDOWN}초")
+    threading.Thread(target=watchdog_watcher, daemon=True, name="seonsim-watchdog").start()
 
 
 def get_lan_ip() -> str:
@@ -198,22 +373,53 @@ def _load_panel_state() -> dict:
     return {}
 
 
+def _now_kst_iso() -> str:
+    return datetime.now(check.KST).isoformat(timespec="seconds")
+
+
 def _save_panel_state() -> None:
     try:
         # blog 같은 다른 필드는 보존하고 켜짐/꺼짐 상태만 새로 쓴다
-        data = _load_panel_state()
-        data.update({
-            "bot": is_running("bot"),
-            "rsi": is_running("rsi"),
-            "cf": is_running("cf"),
-        })
-        STATE_FILE.write_text(json.dumps(data), encoding="utf-8")
+        with _state_lock:
+            data = _load_panel_state()
+            data.update({
+                "bot": is_running("bot"),
+                "rsi": is_running("rsi"),
+                "cf": is_running("cf"),
+            })
+            STATE_FILE.write_text(json.dumps(data), encoding="utf-8")
     except OSError:
         pass
 
 
+def _set_want(key: str, value: bool) -> None:
+    """리모컨 유지 희망 상태(want_bot / want_rsi)를 panel_state.json 에 저장한다.
+
+    켜짐 상태(bot/rsi)와 따로 둔다 — 프로세스가 비정상 종료해 bot=false 가 되어도
+    사용자가 리모컨으로 켜 둔 의도(ON)가 남아 watchdog 가 다시 켤 수 있게 한다.
+    """
+    try:
+        with _state_lock:
+            data = _load_panel_state()
+            data[f"want_{key}"] = bool(value)
+            STATE_FILE.write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def get_want(key: str) -> bool:
+    """리모컨으로 켜 둔(유지 희망) 상태. want_* 가 없으면 예전 파일의 bot/rsi 값으로 본다."""
+    state = _load_panel_state()
+    wk = f"want_{key}"
+    if wk in state:
+        return bool(state[wk])
+    return bool(state.get(key))
+
+
 def start_proc(key: str) -> tuple[bool, str]:
     if is_running(key):
+        if key in WATCHDOG_LABELS:
+            _set_want(key, True)
         return True, "이미 실행 중"
     if key == "bot":
         if not TOKEN_FILE.exists() or not TOKEN_FILE.read_text(encoding="utf-8", errors="replace").strip():
@@ -234,13 +440,24 @@ def start_proc(key: str) -> tuple[bool, str]:
         env=env,
         start_new_session=True,
     )
+    if key in WATCHDOG_LABELS:
+        _set_want(key, True)
+        _watchdog_state["started_at"][key] = time.monotonic()
     _save_panel_state()
     return True, "켰어요!"
 
 
 def stop_proc(key: str) -> tuple[bool, str]:
+    if key in WATCHDOG_LABELS:
+        # 사용자가 리모컨으로 직접 끈 것 → watchdog 는 절대 다시 켜지 않는다
+        _set_want(key, False)
+        _watchdog_state["paused_until"][key] = 0.0
+        _watchdog_state["fast_failures"][key] = 0
+        _watchdog_state["started_at"][key] = None
     p = _procs.get(key)
     if not is_running(key):
+        if key in WATCHDOG_LABELS:
+            _save_panel_state()
         return True, "이미 꺼져 있음"
     if p is not None and p.poll() is None:
         try:
@@ -1891,6 +2108,7 @@ class Handler(BaseHTTPRequestHandler):
                 "lan_ip": get_lan_ip(),
                 "port": PORT,
                 "version": get_local_version(),
+                "watchdog": watchdog_status(),
                 "tunnel_url": turl,
                 "pin_suffix": f"/?pin={pin}" if pin else "",
                 "rsi_config": cfg,
@@ -2222,12 +2440,20 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def _restore_state() -> None:
-    """패널이 재시작되면 직전에 켜져 있던 1분 RSI · 선심봇 · 외부 터널을 다시 켠다."""
+    """패널이 재시작되면 직전에 켜져 있던 1분 RSI · 선심봇 · 외부 터널을 다시 켠다.
+
+    v24: 유지 희망(want_rsi/want_bot, 없으면 예전 파일의 rsi/bot)을 기준으로 켜고,
+    꺼 둔 프로세스는 want_* False 로 남겨 watchdog 가 다시 켜지 않게 한다.
+    """
     state = _load_panel_state()
-    if state.get("rsi"):
+    want_rsi = bool(state.get("want_rsi", state.get("rsi")))
+    want_bot = bool(state.get("want_bot", state.get("bot")))
+    _set_want("rsi", want_rsi)
+    _set_want("bot", want_bot)
+    if want_rsi:
         ok, m = start_proc("rsi")
         print(f"[자동시작] 1분 RSI: {m}")
-    if state.get("bot"):
+    if want_bot:
         ok, m = start_proc("bot")
         print(f"[자동시작] 선심봇: {m}")
     if state.get("cf") or get_cf_token():
@@ -2247,4 +2473,5 @@ if __name__ == "__main__":
     print(f"[리모컨] http://localhost:{PORT} 에서 실행 중! (와이파이: http://{get_lan_ip()}:{PORT})")
     start_update_watcher()
     start_blog_watcher()
+    start_watchdog()
     PanelServer(("0.0.0.0", PORT), Handler).serve_forever()
