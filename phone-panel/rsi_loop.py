@@ -407,6 +407,11 @@ def run_once() -> None:
 
 def _run_once_after_write(payload, now_kst, symbols, threshold, dd_start, dd_step, fresh) -> None:
     """run_once 의 나머지(알림 계산·전송·상태 저장). v31에서 타이밍 기록을 위해 분리."""
+    # v37: 캐시 오염 시절 잘못 기록된 ma_support_state 를 최초 1회 비우고 현재 정상 MA 기준으로 다시 판정한다.
+    if check.ensure_ma_support_schema(STATE_FILE):
+        print(f"[{payload['updated_at']}] ma_support_state 1회 초기화 "
+              f"(ma_support_schema={check.MA_SUPPORT_SCHEMA_VERSION}) → 현재 MA 기준 재판정")
+
     webhook_url = ""
     if WEBHOOK_FILE.exists():
         webhook_url = WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()

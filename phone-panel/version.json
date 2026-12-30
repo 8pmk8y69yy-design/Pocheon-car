@@ -1,6 +1,6 @@
 {
- "version": 36,
- "notes": "v36 PIN 오입력 보안 보강 — 쿠키 세션(/status 2.5초 폴링)은 오입력 카운트를 초기화하지 않음(오입력 직접 ?pin= 성공만 0으로 리셋) + v35 PIN 3·6·9회 #에이전트 경고(60초 쿨다운)·10회 10분 429 잠금·POST /pin_alert + v34 문의 API",
+ "version": 37,
+ "notes": "v37 1분 RSI 주봉·월봉 캐시 오염 수정 — 차트 캐시 schema_version(2)으로 기존 캐시 무효화·전 종목 Full 1회 재조회 + 야후 응답 dataGranularity 검증(1wk 요청에 60m 응답 차단) + 주봉/월봉 간격 오염 감지(1wk 2일·1mo 10일 미만 쌍) + 잘못된 ma_support_state 1회 초기화(ma_support_schema=2)",
  "files": [
   "check.py",
   "rsi_loop.py",

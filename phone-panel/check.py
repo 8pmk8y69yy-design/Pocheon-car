@@ -98,6 +98,16 @@ TF_CACHE_SPECS = {
     tf_code: {"api_iv": api_iv, "full_range": rng, "delta_range": DELTA_RANGES.get(tf_code)}
     for tf_code, _tf_label, api_iv, rng, _group_n in TFS
 }
+# v37: 차트 캐시 스키마 버전 — 스키마가 다르거나 값이 없는 이전(오염 가능) 캐시는 무효로 보고
+#      v37 첫 기동에 전 종목 Full 로 다시 받는다.
+CACHE_SCHEMA_VERSION = 2
+# v37: 주봉·월봉 캐시에 다른 봉 간격(60분봉 등)이 섞였는지 감지하는 기준
+#   · 최근 봉(window)들 사이 인접 간격이 min_gap_days 보다 짧은 쌍이 CACHE_GAP_BAD_PAIRS 개 이상이면 오염
+CACHE_MIN_GAP_DAYS = {"1wk": 2.0, "1mo": 10.0}
+CACHE_GAP_WINDOW = {"1wk": 30, "1mo": 12}
+CACHE_GAP_BAD_PAIRS = 2
+# v37: 캐시 오염 시절 잘못 기록된 ma_support_state 를 한 번 비우고 다시 판정하기 위한 스키마 버전
+MA_SUPPORT_SCHEMA_VERSION = 2
 
 MA_SUPPORT_PERIODS = (60, 120, 200)  # 지지선으로 쓰는 단순이동평균 기간
 MA_SUPPORT_RECOVER_RATIO = 1.003     # 0.3% 이상 위로 회복하면 broken 해제(미세 틱 노이즈 방지)
@@ -454,6 +464,25 @@ def save_ma_support_state(ma_state, state_path=None, extra=None):
     return state
 
 
+def ensure_ma_support_schema(state_path=None):
+    """v37: 캐시 오염 시절 잘못 기록된 ma_support_state 를 한 번 깨끗이 비운다.
+
+    rsi_state.json 에 ma_support_schema(MA_SUPPORT_SCHEMA_VERSION=2)가 없으면
+    ma_support_state 를 {} 로 비우고 ma_support_schema = 2 를 저장한다.
+    다음 update_ma_support_alerts 가 키 없는 '최초 관측'으로 현재 정상 MA 기준의 상태만 조용히 저장한다.
+    drop3_alert_date · rsi_hit_state · rsi_high_state · dd_last_step 등 다른 상태는 그대로 보존한다.
+    반환: 이번에 비웠으면 True.
+    """
+    path = Path(state_path) if state_path else PHONE_STATE_FILE
+    state = load_state(path)
+    if state.get("ma_support_schema") == MA_SUPPORT_SCHEMA_VERSION:
+        return False
+    state["ma_support_state"] = {}
+    state["ma_support_schema"] = MA_SUPPORT_SCHEMA_VERSION
+    save_state(path, state)
+    return True
+
+
 def clear_symbol_ma_support(symbol, state_path=None):
     """종목을 표에서 삭제할 때 ma_support_state 에서 그 종목('SYM:봉:기간') 기록을 지운다."""
     ma_state = load_ma_support_state(state_path)
@@ -589,12 +618,42 @@ def _yahoo_chart_get(path, timeout=15):
         raise
 
 
+# v37: 야후가 돌려주는 meta.dataGranularity 표기 정규화 (60m 요청 → "1h" 응답 등)
+_GRANULARITY_ALIASES = {
+    "1h": "60m", "60min": "60m", "60minute": "60m", "60minutes": "60m", "1hour": "60m",
+    "1day": "1d", "1d": "1d",
+    "1w": "1wk", "1wk": "1wk", "1week": "1wk",
+    "1month": "1mo", "1mo": "1mo",
+}
+
+
+def _normalize_granularity(value):
+    """봉 간격 문자열을 비교 가능한 꼴로 바꾼다 (1h ↔ 60m, 1week ↔ 1wk 등)."""
+    s = str(value or "").strip().lower()
+    return _GRANULARITY_ALIASES.get(s, s)
+
+
+def _granularity_matches(meta, interval):
+    """meta.dataGranularity 가 요청한 봉 간격과 같은지 본다.
+
+    dataGranularity 가 없는 테스트/목 객체는 허용한다. 값이 있으면 정규화해 비교한다.
+    """
+    if not isinstance(meta, dict):
+        return False
+    raw = meta.get("dataGranularity")
+    if raw is None or str(raw).strip() == "":
+        return True
+    return _normalize_granularity(raw) == _normalize_granularity(interval)
+
+
 def fetch_chart(symbol, interval, rng, retries=2):
     """Yahoo Finance 차트 API에서 봉 데이터와 meta 를 가져온다.
 
     반환: {"bars": [(timestamp, close), ...], "highs": [high, ...], "high_bars": [(ts, high), ...], "meta": {...}}
     includePrePost=true 를 붙여 60분봉에 프리·애프터마켓 봉까지 받는다
     (240분봉은 이 60분봉을 4개씩 묶어 계산하므로 함께 반영된다. 일·주·월봉은 영향 없음).
+    v37: 응답 meta.dataGranularity 가 요청한 interval 과 다르면(예: 1wk 요청에 60m 응답)
+         ValueError 로 재시도한다.
     """
     qsym = urllib.parse.quote(symbol, safe="")
     path = (f"/v8/finance/chart/{qsym}"
@@ -613,6 +672,11 @@ def fetch_chart(symbol, interval, rng, retries=2):
                 raise ValueError(f"empty chart result for {symbol} {interval}")
             r0 = res[0]
             meta = r0.get("meta") or {}
+            # v37: 요청한 봉 간격과 응답의 dataGranularity 가 다르면 다른 봉 데이터가 섞일 수 있으니 거부한다.
+            if not _granularity_matches(meta, interval):
+                raise ValueError(
+                    f"granularity mismatch for {symbol}: requested {interval}, "
+                    f"got {meta.get('dataGranularity')!r}")
             ts = r0.get("timestamp") or []
             q = ((r0.get("indicators") or {}).get("quote") or [{}])[0]
             cs = q.get("close") or []
@@ -704,9 +768,40 @@ def _valid_ts_series(series, allow_empty=False):
     return True
 
 
+def _interval_contaminated(bars, tf_code):
+    """v37: 주봉/월봉 캐시의 최근 봉들 사이에 다른 봉(60분봉 등)이 섞였는지 본다.
+
+    · 1wk: 인접 봉 간격이 2일 미만인 쌍이 2개 이상이면 오염
+    · 1mo: 인접 봉 간격이 10일 미만인 쌍이 2개 이상이면 오염
+    (정상 주봉은 ~7일, 월봉은 ~28~31일 간격이라 휴장이 껴도 이 기준에 걸리지 않는다)
+    """
+    min_days = CACHE_MIN_GAP_DAYS.get(tf_code)
+    if not min_days:
+        return False
+    if not isinstance(bars, list) or len(bars) < 2:
+        return False
+    window = int(CACHE_GAP_WINDOW.get(tf_code, 30))
+    recent = bars[-window:]
+    min_sec = float(min_days) * 86400.0
+    bad_pairs = 0
+    for i in range(1, len(recent)):
+        try:
+            gap = float(recent[i][0]) - float(recent[i - 1][0])
+        except (TypeError, ValueError, IndexError, KeyError):
+            continue
+        if gap < min_sec:
+            bad_pairs += 1
+            if bad_pairs >= CACHE_GAP_BAD_PAIRS:
+                return True
+    return False
+
+
 def _cache_valid(cache, symbol, tf_code):
-    """불러온 캐시 dict 가 그대로 쓸 수 있는지 (필수 키·형식·종목·봉 확인)."""
+    """불러온 캐시 dict 가 그대로 쓸 수 있는지 (스키마·필수 키·형식·종목·봉·봉 간격 확인)."""
     if not isinstance(cache, dict):
+        return False
+    # v37: 스키마 버전이 다르면(이전에 오염됐을 수 있는 캐시) 무효 → Full
+    if cache.get("schema_version") != CACHE_SCHEMA_VERSION:
         return False
     for key in ("symbol", "tf", "full_date_kst", "fetched_ts", "bars", "high_bars", "meta"):
         if key not in cache:
@@ -719,6 +814,15 @@ def _cache_valid(cache, symbol, tf_code):
         return False
     if not isinstance(cache.get("meta"), dict):
         return False
+    spec = TF_CACHE_SPECS.get(tf_code) or {}
+    api_iv = spec.get("api_iv")
+    if api_iv:
+        # v37: 저장된 api_interval·응답 dataGranularity 가 이 봉의 야후 간격과 다르면 무효
+        if "api_interval" in cache and _normalize_granularity(cache.get("api_interval")) \
+                != _normalize_granularity(api_iv):
+            return False
+        if not _granularity_matches(cache.get("meta"), api_iv):
+            return False
     try:
         float(cache.get("fetched_ts"))
     except (TypeError, ValueError):
@@ -726,6 +830,9 @@ def _cache_valid(cache, symbol, tf_code):
     if not _valid_ts_series(cache.get("bars")):
         return False
     if not _valid_ts_series(cache.get("high_bars"), allow_empty=True):
+        return False
+    # v37: 주봉·월봉에 60분봉 등 촘촘한 봉이 섞여 있으면 무효
+    if _interval_contaminated(cache.get("bars"), tf_code):
         return False
     return True
 
@@ -743,9 +850,15 @@ def load_chart_cache(symbol, tf_code):
 
 
 def save_chart_cache(symbol, tf_code, cache):
-    """차트 캐시를 원자적으로 저장한다 (.tmp 파일에 쓴 뒤 os.replace)."""
+    """차트 캐시를 원자적으로 저장한다 (.tmp 파일에 쓴 뒤 os.replace).
+
+    v37: 항상 현재 schema_version(CACHE_SCHEMA_VERSION)을 함께 기록한다.
+    """
     path = chart_cache_path(symbol, tf_code)
     try:
+        if isinstance(cache, dict):
+            cache = dict(cache)
+            cache["schema_version"] = CACHE_SCHEMA_VERSION
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
@@ -864,10 +977,15 @@ def fetch_chart_cached(symbol, tf_code, now_kst=None):
             new_bars = [[int(t), float(c)] for t, c in delta.get("bars") or [] if c is not None]
             new_highs = _raw_high_bars(delta, new_bars)
             merged_bars = _merge_ts_values(cache.get("bars"), new_bars)
+            # v37: 델타를 합친 결과에 다른 봉 간격이 섞였으면 저장하지 않고 Full 로 다시 받는다.
+            if merged_bars and _interval_contaminated(merged_bars, tf_code):
+                print(f"[{symbol} {tf_code}] 델타 병합 결과 봉 간격 오염 감지 → Full 재조회", file=sys.stderr)
+                merged_bars = []
             if merged_bars:
                 merged_highs = _merge_ts_values(cache.get("high_bars"), new_highs)
                 meta = delta.get("meta") if isinstance(delta.get("meta"), dict) and delta.get("meta") else (cache.get("meta") or {})
                 new_cache = {
+                    "schema_version": CACHE_SCHEMA_VERSION,
                     "symbol": symbol,
                     "tf": tf_code,
                     "api_interval": spec["api_iv"],
@@ -888,9 +1006,13 @@ def fetch_chart_cached(symbol, tf_code, now_kst=None):
     bars = [[int(t), float(c)] for t, c in (raw.get("bars") or [])]
     if not bars:
         raise ValueError(f"no bars for {symbol} {tf_code}")
+    # v37: Full 응답 자체에 다른 봉 간격이 섞여 있으면 잘못된 캐시를 저장하지 않는다.
+    if _interval_contaminated(bars, tf_code):
+        raise ValueError(f"contaminated bars for {symbol} {tf_code}")
     high_bars = _raw_high_bars(raw, bars)
     meta = raw.get("meta") if isinstance(raw.get("meta"), dict) else {}
     new_cache = {
+        "schema_version": CACHE_SCHEMA_VERSION,
         "symbol": symbol,
         "tf": tf_code,
         "api_interval": spec["api_iv"],
