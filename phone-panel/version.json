@@ -1,6 +1,6 @@
 {
- "version": 34,
- "notes": "v34 문의 메모·사진 관리 API — GET/POST/DELETE /inquiries · GET /inquiry_photo (기기 로컬 inquiries.json·inquiry_photos/ 에만 비공개 저장, CORS·OPTIONS 허용)",
+ "version": 35,
+ "notes": "v35 PIN 오입력 보안 — PIN 3·6·9회 연속 오입력 시 #에이전트 웹훅 경고(60초 쿨다운), 10회째 10분 429 잠금+경고, 성공 시 카운터 초기화, 공개 POST /pin_alert(60초 쿨다운), /status.pin_guard + v34 문의 메모·사진 API(/inquiries·/inquiry_photo)",
  "files": [
   "check.py",
   "rsi_loop.py",

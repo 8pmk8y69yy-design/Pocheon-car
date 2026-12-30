@@ -2397,33 +2397,177 @@ def _inq_photo_lookup(pid: str) -> tuple[Path, str] | None:
     return None
 
 
+# ---------------------------------------------------------------- PIN 오입력 감시 (v34 보안)
+# PIN 을 연속으로 틀리면 #에이전트 웹훅(get_agent_webhook)으로 경고를 보내고, 10회째에 10분 잠근다.
+PIN_WARN_AT = 3            # 3회마다 경고 알림
+PIN_LOCK_AT = 10           # 10회 연속 오입력 → 잠금
+PIN_LOCK_SECONDS = 600     # 10분
+PIN_ALERT_COOLDOWN = 60    # 같은 경고 최소 간격(초) — 스팸 방지
+_pin_guard_lock = threading.Lock()
+_pin_guard = {
+    "fails": 0,              # 연속 오입력 횟수 (올바른 PIN 성공 시 0으로 초기화)
+    "locked_until": 0.0,     # time.time() 기준 잠금 해제 시각
+    "last_warn_alert": 0.0,
+    "last_lock_alert": 0.0,
+    "last_page_alert": 0.0,  # POST /pin_alert 쿨다운
+    "warn_sent": 0,
+    "lock_sent": 0,
+    "page_alert_sent": 0,
+}
+
+
+def reset_pin_guard() -> None:
+    """테스트·수동 복구용: PIN 오입력 카운터와 잠금을 깨끗이 0으로 초기화."""
+    with _pin_guard_lock:
+        _pin_guard.update({"fails": 0, "locked_until": 0.0})
+
+
+def pin_guard_status() -> dict:
+    now = time.time()
+    with _pin_guard_lock:
+        rem = int(math.ceil(_pin_guard["locked_until"] - now)) if _pin_guard["locked_until"] > now else 0
+        return {
+            "fails": int(_pin_guard["fails"]),
+            "locked": rem > 0,
+            "locked_remaining": rem,
+            "warn_sent": int(_pin_guard["warn_sent"]),
+            "lock_sent": int(_pin_guard["lock_sent"]),
+            "page_alert_sent": int(_pin_guard["page_alert_sent"]),
+        }
+
+
+def _kst_short() -> str:
+    return datetime.now(timezone(timedelta(hours=9))).strftime("%m/%d %H:%M:%S")
+
+
+def _send_agent_alert(text: str) -> bool:
+    """#에이전트 웹훅(get_agent_webhook)으로 보안 경고 1건을 보낸다. 실패해도 조용히 False.
+
+    웹훅 주소는 기기 파일 agent_webhook.txt 에만 있고 공개 저장소·HTML 에는 절대 넣지 않는다.
+    """
+    webhook = get_agent_webhook()
+    if not webhook:
+        print("[보안경고] #에이전트 웹훅 미설정 — 알림 건너뜀")
+        return False
+    payload = {"allowed_mentions": {"parse": []}, "content": text}
+    try:
+        check.post_discord(webhook, payload)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        print(f"[보안경고] 디코 알림 실패: {exc}")
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         return
 
-    def _is_authed(self) -> tuple[bool, bool]:
+    def _is_authed(self) -> tuple[bool, bool, bool, int]:
+        """(인증됨, 쿠키 설정 필요, 잠김, 남은 잠금 초) — v34: PIN 연속 오입력 감시 포함.
+
+        · pin 쿼리 값을 실제로 보낸 요청이 틀리면 연속 오입력으로 센다 (잠금 화면을 여는 맨 요청은 제외).
+        · 3회마다(3·6·9) #에이전트 웹훅으로 경고 (쿨다운 60초).
+        · 10회째에 10분간 잠그고(429) #에이전트 로 잠금 알림.
+        · 올바른 PIN(쿼리·쿠키)으로 성공하면 카운트를 0으로 초기화.
+        """
         pin = get_pin()
         if not pin:
-            return True, False
+            return True, False, False, 0
         parsed = urlparse(self.path)
         qpin = (parse_qs(parsed.query).get("pin") or [""])[0].strip()
-        if qpin == pin:
-            return True, True
         cookie = self.headers.get("Cookie", "")
-        if f"panel_pin={pin}" in cookie:
-            return True, False
-        return False, False
+        now = time.time()
+        alert = ""
+        lock_left = 0
+        with _pin_guard_lock:
+            if _pin_guard["locked_until"] > now:
+                return False, False, True, int(math.ceil(_pin_guard["locked_until"] - now))
+            if qpin == pin:
+                _pin_guard["fails"] = 0
+                return True, True, False, 0
+            if f"panel_pin={pin}" in cookie:
+                _pin_guard["fails"] = 0
+                return True, False, False, 0
+            if qpin:
+                _pin_guard["fails"] += 1
+                n = _pin_guard["fails"]
+                if n >= PIN_LOCK_AT:
+                    _pin_guard["locked_until"] = now + PIN_LOCK_SECONDS
+                    _pin_guard["fails"] = 0
+                    lock_left = PIN_LOCK_SECONDS
+                    if now - _pin_guard["last_lock_alert"] >= PIN_ALERT_COOLDOWN:
+                        _pin_guard["last_lock_alert"] = now
+                        _pin_guard["lock_sent"] += 1
+                        alert = (f"🚨 [보안 경고] 공기계 서버 PIN {PIN_LOCK_AT}회 연속 오입력 감지! "
+                                 f"{PIN_LOCK_SECONDS // 60}분간 접속을 차단했어요. ({_kst_short()})")
+                elif n >= PIN_WARN_AT and n % PIN_WARN_AT == 0:
+                    if now - _pin_guard["last_warn_alert"] >= PIN_ALERT_COOLDOWN:
+                        _pin_guard["last_warn_alert"] = now
+                        _pin_guard["warn_sent"] += 1
+                        alert = (f"🚨 [보안 경고] 공기계 서버 PIN {n}회 연속 오입력 감지! "
+                                 f"({_kst_short()})")
+        if alert:
+            _send_agent_alert(alert)
+        if lock_left > 0:
+            return False, False, True, lock_left
+        return False, False, False, 0
 
-    def _send_json(self, obj: dict, code: int = 200) -> None:
+    def _send_json(self, obj: dict, code: int = 200, extra_headers: dict | None = None) -> None:
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         # v34: 관리자 페이지(github.io)에서 문의 API 를 직접 부를 수 있게 CORS 허용
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for hk, hv in extra_headers.items():
+                self.send_header(str(hk), str(hv))
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def _send_locked(self, retry: int, want_json: bool) -> None:
+        """v34: PIN 10회 연속 오입력으로 잠긴 동안의 429 응답."""
+        mins = max(1, int(math.ceil(retry / 60.0)))
+        if want_json:
+            self._send_json({"ok": False, "locked": True, "retry_after": retry,
+                             "message": f"PIN을 {PIN_LOCK_AT}회 연속 틀려 {mins}분 동안 잠겼어요."}, 429,
+                            extra_headers={"Retry-After": str(retry)})
+            return
+        body = ("<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                "<title>잠금</title></head><body style=\"margin:0;background:#111318;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh\">"
+                f"<div style=\"background:#1b1f27;padding:24px;border-radius:16px;width:280px;text-align:center\">🔒 PIN을 {PIN_LOCK_AT}회 연속 틀려<br>{mins}분 동안 잠겼어요.</div></body></html>").encode("utf-8")
+        self.send_response(429)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Retry-After", str(retry))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except OSError:
+            pass
+
+    def _handle_pin_alert(self) -> None:
+        """POST /pin_alert — 관리자 페이지 PIN 3회 이상 오입력 알림 (공개 호출, 60초 쿨다운)."""
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+            if 0 < length <= 8192:
+                self.rfile.read(length)
+        except (ValueError, OSError):
+            pass
+        now = time.time()
+        with _pin_guard_lock:
+            wait = int(math.ceil(PIN_ALERT_COOLDOWN - (now - _pin_guard["last_page_alert"])))
+            if wait <= 0:
+                _pin_guard["last_page_alert"] = now
+                _pin_guard["page_alert_sent"] += 1
+        if wait > 0:
+            self._send_json({"ok": True, "throttled": True, "sent": False, "retry_after": wait,
+                             "message": "방금 경고를 보내 잠시 쉬는 중이에요."})
+            return
+        ok = _send_agent_alert("🚨 [보안 경고] 관리자 페이지 비밀번호 3회 이상 오입력 감지!")
+        self._send_json({"ok": True, "throttled": False, "sent": bool(ok),
+                         "message": "경고 알림을 보냈어요." if ok else "웹훅이 설정되지 않아 알림을 보내지 못했어요."})
 
     def do_OPTIONS(self) -> None:
         """v34: 문의 API CORS 프리플라이트(JSON POST·DELETE)."""
@@ -2436,7 +2580,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_DELETE(self) -> None:
-        authed, _ = self._is_authed()
+        authed, _, locked, retry = self._is_authed()
+        if locked:
+            self._send_locked(retry, True)
+            return
         if not authed:
             self._send_json({"ok": False, "message": "unauthorized"}, 401)
             return
@@ -2460,9 +2607,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:
-        authed, set_cookie = self._is_authed()
+        authed, set_cookie, locked, retry = self._is_authed()
         parsed = urlparse(self.path)
         path = parsed.path
+        if locked:
+            self._send_locked(retry, path in ("/status", "/inquiries", "/inquiry_photo", "/backtest"))
+            return
         if not authed:
             if path in ("/status", "/inquiries", "/inquiry_photo"):
                 self._send_json({"ok": False, "message": "unauthorized"}, 401)
@@ -2504,6 +2654,7 @@ class Handler(BaseHTTPRequestHandler):
                 "lan_ip": get_lan_ip(),
                 "port": PORT,
                 "version": get_local_version(),
+                "pin_guard": pin_guard_status(),
                 "watchdog": watchdog_status(),
                 "tunnel_url": turl,
                 "pin_suffix": f"/?pin={pin}" if pin else "",
@@ -2613,11 +2764,18 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(payload)
 
     def do_POST(self) -> None:
-        authed, _ = self._is_authed()
+        path = urlparse(self.path).path
+        # v34: 관리자 페이지 PIN 3회 이상 오입력 알림 — 로그인 없이(공개) 호출 가능, 60초 쿨다운
+        if path == "/pin_alert":
+            self._handle_pin_alert()
+            return
+        authed, _, locked, retry = self._is_authed()
+        if locked:
+            self._send_locked(retry, True)
+            return
         if not authed:
             self._send_json({"ok": False, "message": "unauthorized"}, 401)
             return
-        path = urlparse(self.path).path
         try:
             length = int(self.headers.get("Content-Length", "0") or "0")
         except (ValueError, OSError):
