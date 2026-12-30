@@ -129,7 +129,7 @@ DISCORD_HOSTS = {"discord.com", "discordapp.com", "canary.discord.com", "ptb.dis
 # v12부터 주식 알림에는 username/avatar_url 을 넣지 않는다 (디스코드 웹훅 자체에 설정된 이름·프로필 사진 사용).
 # 예전 코드 호환용으로 값만 남겨 둔다.
 WEBHOOK_USERNAME = "🇺🇸"
-WEBHOOK_AVATAR_URL = "https://8pmk8y69yy-design.github.io/Pocheon-car/assets/avatar-us.png"
+WEBHOOK_AVATAR_URL = "https://djarudtlr111-code.github.io/Pocheon-car/assets/avatar-us.png"
 
 
 # ---------------------------------------------------------------- 설정 (rsi_config.json)

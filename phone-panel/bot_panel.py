@@ -61,7 +61,7 @@ _inq_lock = threading.Lock()
 # ---- GitHub 자동 업데이트 (phone-panel/ 폴더의 version.json 을 60초마다 확인)
 UPDATE_BASE_URL = os.environ.get(
     "SEONSIM_UPDATE_URL",
-    "https://raw.githubusercontent.com/8pmk8y69yy-design/Pocheon-car/main/phone-panel",
+    "https://raw.githubusercontent.com/djarudtlr111-code/Pocheon-car/main/phone-panel",
 ).rstrip("/")
 try:
     UPDATE_CHECK_SECONDS = max(5, int(os.environ.get("SEONSIM_UPDATE_SECONDS", "60") or 60))
@@ -842,7 +842,7 @@ _blog_wake = threading.Event()
 
 # 블로그 전용 디스코드 웹훅 (비어 있거나 없으면 rsi_webhook.txt 로 폴백)
 BLOG_WEBHOOK_USERNAME = "네이버 블로그"
-BLOG_WEBHOOK_AVATAR_URL = "https://8pmk8y69yy-design.github.io/Pocheon-car/assets/avatar-naver-blog.png"
+BLOG_WEBHOOK_AVATAR_URL = "https://djarudtlr111-code.github.io/Pocheon-car/assets/avatar-naver-blog.png"
 _DISCORD_WEBHOOK_PATH_RE = re.compile(r"/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_\-]+/?")
 
 
@@ -1033,7 +1033,7 @@ def clear_reels_request() -> dict:
 
 IG_QUEUE_URL = os.environ.get(
     "SEONSIM_IG_QUEUE_URL",
-    "https://raw.githubusercontent.com/8pmk8y69yy-design/Pocheon-car/main/admin/index.html",
+    "https://raw.githubusercontent.com/djarudtlr111-code/Pocheon-car/main/admin/index.html",
 )
 REELS_QUEUE_TTL_SECONDS = 120
 REELS_QUEUE_TIMEOUT_SEC = 5.0
