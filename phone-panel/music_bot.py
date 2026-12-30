@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import importlib
 import inspect
 import json
 import logging
@@ -35,7 +36,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Deque, Dict, List, Optional, Tuple
 
 # --------------------------------------------------------------------------
@@ -232,6 +233,36 @@ AUDIO_DOWNLOAD_FORMAT = (
     "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best"
 )
 
+# v41: 유튜브 403 우회 설정 ---------------------------------------------------
+# 플레이어 클라이언트를 '하나씩' 차례로 시도한다(한 묶음으로 넘기면 그중 하나만 403 이어도 묶음 전체가 실패).
+# 마지막으로 성공한 클라이언트가 있으면 그 클라이언트를 맨 앞에 둔다.
+YOUTUBE_CLIENT_PROFILES = (
+    "default",      # yt-dlp 기본 클라이언트
+    "android_vr",   # PO 토큰 없이도 자주 통하는 안드로이드 VR
+    "tv",           # TV 클라이언트
+    "mweb",         # 모바일 웹
+    "ios",          # iOS 앱
+    "web_safari",   # Safari 웹
+    "android",      # 안드로이드 앱
+)
+# 형식 우회 순서: 기존 HTTP 직접 파일 → 일반 bestaudio → HLS(m3u8) 조각 스트림
+AUDIO_FORMAT_CHAIN = (
+    AUDIO_DOWNLOAD_FORMAT,
+    "bestaudio/best",
+    "bestaudio[protocol^=m3u8]/bestaudio/best",
+)
+DOWNLOAD_HTTP_CHUNK_SIZE = 10 * 1024 * 1024   # 10MB 씩 나눠 받기 (긴 영상 단일 GET 403 방지)
+DOWNLOAD_RETRIES = 3
+DOWNLOAD_FRAGMENT_RETRIES = 3
+DOWNLOAD_FILE_ACCESS_RETRIES = 2
+DOWNLOAD_SOCKET_TIMEOUT = 20
+BOT_CHECK_MAX_CLIENTS = 3          # 로봇 확인이 떠도 클라이언트 3개까지는 바꿔 본다
+LONG_VIDEO_HINT_SEC = 90 * 60      # 90분 이상 긴 영상이 완전히 실패하면 짧은 영상 안내
+SEARCH_FALLBACK_CANDIDATES = 3     # 검색어 재생: 1순위가 403 이면 2·3순위까지 시도
+YTDLP_UPDATE_COOLDOWN_SEC = 6 * 60 * 60   # yt-dlp 자동 업데이트 최소 간격 6시간
+YTDLP_UPDATE_TIMEOUT_SEC = 90
+AGENT_NOTICE_COOLDOWN_SEC = 6 * 60 * 60   # #에이전트 알림 최소 간격 6시간
+
 DEFAULT_VOLUME = 70           # 0 ~ 100
 MAX_VOLUME = 100
 IDLE_TIMEOUT_SEC = 300        # 재생이 없으면 자동 퇴장까지 기다리는 시간 (5분)
@@ -333,6 +364,10 @@ COMMAND_ALIASES: Dict[str, str] = {
     "전적": "lookup",
     "전적조회": "lookup",
     "lookup": "lookup",
+    # v41: 유튜브 다운로드 복구 (yt-dlp 강제 업데이트 확인)
+    "유튜브복구": "ytdlpfix",
+    "유튜브업데이트": "ytdlpfix",
+    "ytdlpfix": "ytdlpfix",
 }
 
 
@@ -589,6 +624,363 @@ def _is_bot_check_error(exc: object) -> bool:
     return "sign in to confirm" in low or "not a bot" in low or "confirm you’re not a bot" in low
 
 
+# --------------------------------------------------------------------------
+# 6-0. 유튜브 403 자동 우회 · 자동 복구 (v41)
+# --------------------------------------------------------------------------
+# 유튜브는 같은 곡이라도 어떤 '플레이어 클라이언트'(앱·웹·TV)로 요청하느냐에 따라
+# 403 을 주기도 하고 정상 음원 주소를 주기도 한다. 그래서 클라이언트를 한 묶음으로 넘기지 않고
+# 하나씩 차례로 시도하며, 성공한 클라이언트를 기억해 다음 곡부터 먼저 쓴다.
+# 모든 시도가 실패하면 yt-dlp 자체를 최신 버전으로 자동 업데이트(6시간 쿨다운)하고
+# 새 버전으로 한 번 더 시도한다. (사람이 옆에 없어도 스스로 복구)
+
+def _update_state_path() -> str:
+    return os.path.join(BASE_DIR, "ytdlp_update_state.json")
+
+
+def _client_state_path() -> str:
+    return os.path.join(BASE_DIR, "ytdlp_last_client.json")
+
+
+def _agent_webhook_path() -> str:
+    return os.path.join(BASE_DIR, "agent_webhook.txt")
+
+
+def _read_json_file(path: str) -> dict:
+    try:
+        with open(path, "r", encoding="utf-8") as fp:
+            data = json.load(fp)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _write_json_file(path: str, data: dict) -> None:
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fp:
+            json.dump(data, fp, ensure_ascii=False)
+        os.replace(tmp, path)
+    except Exception as exc:  # noqa: BLE001 - 상태 저장 실패가 재생을 막지 않게
+        logger.debug("상태 파일 저장 실패(%s): %s", path, exc)
+
+
+def _ytdlp_version() -> str:
+    try:
+        return str(getattr(getattr(yt_dlp, "version", None), "__version__", "") or "")
+    except Exception:
+        return ""
+
+
+def _load_last_good_client() -> Optional[str]:
+    """마지막으로 다운로드에 성공한 클라이언트 이름 (메모리 → 로컬 json)."""
+    global _LAST_GOOD_CLIENT, _LAST_GOOD_CLIENT_LOADED
+    if _LAST_GOOD_CLIENT_LOADED:
+        return _LAST_GOOD_CLIENT
+    _LAST_GOOD_CLIENT_LOADED = True
+    data = _read_json_file(_client_state_path())
+    client = data.get("client")
+    if isinstance(client, str) and client in YOUTUBE_CLIENT_PROFILES:
+        _LAST_GOOD_CLIENT = client
+    return _LAST_GOOD_CLIENT
+
+
+def get_last_good_client() -> Optional[str]:
+    return _load_last_good_client()
+
+
+def _remember_good_client(client: str) -> None:
+    """성공한 클라이언트를 기억한다 (다음 곡부터 맨 앞에서 시도)."""
+    global _LAST_GOOD_CLIENT, _LAST_GOOD_CLIENT_LOADED
+    if not isinstance(client, str) or client not in YOUTUBE_CLIENT_PROFILES:
+        return
+    _LAST_GOOD_CLIENT_LOADED = True
+    if client == _LAST_GOOD_CLIENT:
+        return
+    _LAST_GOOD_CLIENT = client
+    _write_json_file(_client_state_path(), {"client": client, "saved_at": int(time.time())})
+
+
+def ordered_client_profiles(preferred_client: Optional[str] = None) -> List[str]:
+    """마지막으로 성공한 클라이언트를 맨 앞에 둔 클라이언트 시도 순서."""
+    if preferred_client is None:
+        preferred_client = _load_last_good_client()
+    order = list(YOUTUBE_CLIENT_PROFILES)
+    if preferred_client and preferred_client in order:
+        order.remove(preferred_client)
+        order.insert(0, preferred_client)
+    return order
+
+
+def _client_extractor_args(client: str) -> Optional[dict]:
+    """클라이언트 1개만 지정하는 extractor_args. 'default' 는 yt-dlp 기본값 그대로."""
+    if not client or client == "default":
+        return None
+    return {"youtube": {"player_client": [client]}}
+
+
+def build_download_attempts(clients: Optional[List[str]] = None) -> List[Tuple[str, str]]:
+    """(클라이언트, 형식) 시도 목록.
+
+    기본 형식으로 모든 클라이언트를 한 바퀴 돈 다음, 형식을 풀어서(bestaudio/m3u8) 한 바퀴 더 돈다.
+    """
+    if clients is None:
+        clients = ordered_client_profiles()
+    return [(client, fmt) for fmt in AUDIO_FORMAT_CHAIN for client in clients]
+
+
+def _build_download_options(client: str, fmt: str, outtmpl: str) -> dict:
+    """클라이언트 1개·형식 1개용 다운로드 옵션."""
+    opts = _ydl_base_options()
+    opts.pop("skip_download", None)
+    opts["format"] = fmt
+    opts["noplaylist"] = True
+    opts["outtmpl"] = outtmpl
+    opts["overwrites"] = True
+    opts["logger"] = _YdlLogger()
+    # v41: 긴 영상이 한 번의 GET 으로 받다가 403·끊김으로 죽지 않게 10MB 씩 나눠 받는다
+    opts["http_chunk_size"] = DOWNLOAD_HTTP_CHUNK_SIZE
+    opts["retries"] = DOWNLOAD_RETRIES
+    opts["fragment_retries"] = DOWNLOAD_FRAGMENT_RETRIES
+    opts["file_access_retries"] = DOWNLOAD_FILE_ACCESS_RETRIES
+    opts["socket_timeout"] = DOWNLOAD_SOCKET_TIMEOUT
+    args = _client_extractor_args(client)
+    if args:
+        opts["extractor_args"] = args
+    return opts
+
+
+def _is_403_error(exc: object) -> bool:
+    low = str(exc or "").lower()
+    return "403" in low or "forbidden" in low
+
+
+_UNRECOVERABLE_ERROR_PATTERNS = (
+    "private video",
+    "video unavailable",
+    "this video is not available",
+    "members-only",
+    "join this channel",
+    "is not a valid url",
+    "unsupported url",
+)
+
+
+def _is_unrecoverable_error(exc: object) -> bool:
+    """클라이언트를 바꿔도 소용없는 오류(비공개·삭제·멤버십·연령·잘못된 링크)."""
+    low = str(exc or "").lower()
+    if "age" in low and ("confirm" in low or "restricted" in low or "sign in" in low):
+        return True
+    return any(p in low for p in _UNRECOVERABLE_ERROR_PATTERNS)
+
+
+_YTDLP_UPDATE_TRIGGER_PATTERNS = (
+    "403",
+    "forbidden",
+    "nsig",
+    "signature",
+    "requested format is not available",
+    "no video formats found",
+    "no playable audio",
+    "failed to extract",
+    "unable to extract",
+    "player response",
+    "not a bot",
+    "sign in to confirm",
+    "unable to download video data",
+    "unable to download webpage",
+    "unable to download api page",
+    "failed to download",
+)
+
+
+def _should_try_ytdlp_update(exc: object) -> bool:
+    """yt-dlp 를 최신 버전으로 올려 볼 가치가 있는 실패인지."""
+    low = str(exc or "").lower()
+    if _is_unrecoverable_error(exc):
+        return False
+    return any(p in low for p in _YTDLP_UPDATE_TRIGGER_PATTERNS)
+
+
+def _extract_flat_info_with_clients(target: str, preferred_client: Optional[str] = None) -> dict:
+    """검색·링크 메타데이터 추출도 클라이언트를 하나씩 바꿔 가며 시도한다."""
+    last_exc: Optional[Exception] = None
+    bot_blocked = set()
+    for client in ordered_client_profiles(preferred_client):
+        opts = _ydl_base_options()
+        opts["extract_flat"] = True
+        opts["logger"] = _YdlLogger()
+        args = _client_extractor_args(client)
+        if args:
+            opts["extractor_args"] = args
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(target, download=False)
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            if _is_unrecoverable_error(exc):
+                break
+            if _is_bot_check_error(exc):
+                bot_blocked.add(client)
+                if len(bot_blocked) >= BOT_CHECK_MAX_CLIENTS:
+                    break
+            continue
+        if isinstance(info, dict):
+            return info
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("No info extracted")
+
+
+def _run_subprocess(cmd: List[str], timeout: float) -> Tuple[int, str, str]:
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return proc.returncode, (proc.stdout or "")[-2000:], (proc.stderr or "")[-2000:]
+    except subprocess.TimeoutExpired:
+        return 124, "", "timeout"
+    except Exception as exc:  # noqa: BLE001
+        return 1, "", str(exc)
+
+
+def _is_pep668_error(out: str, err: str) -> bool:
+    low = f"{out}\n{err}".lower()
+    return "externally-managed-environment" in low or "pep 668" in low or "break-system-packages" in low
+
+
+def _pip_install_ytdlp(runner=None) -> Tuple[bool, str]:
+    """pip 로 yt-dlp 를 최신 버전으로 올린다. PEP 668(외부 관리 환경)면 --break-system-packages 로 한 번 더."""
+    run = runner or _run_subprocess
+    base_cmd = [sys.executable, "-m", "pip", "install", "-U", "--quiet"]
+    rc, out, err = run(base_cmd + ["yt-dlp"], YTDLP_UPDATE_TIMEOUT_SEC)
+    if rc != 0 and _is_pep668_error(out, err):
+        rc, out, err = run(base_cmd + ["--break-system-packages", "yt-dlp"], YTDLP_UPDATE_TIMEOUT_SEC)
+    if rc == 0:
+        return True, (out or err or "ok")[-300:]
+    detail = (err or out or "").strip().splitlines()
+    return False, (detail[-1] if detail else f"pip exit {rc}")[:300]
+
+
+def _reload_ytdlp_modules() -> bool:
+    """새로 설치된 yt-dlp 가 바로 쓰이게 yt_dlp 모듈들을 비우고 다시 불러온다."""
+    global yt_dlp
+    names = [n for n in list(sys.modules) if n == "yt_dlp" or n.startswith("yt_dlp.")]
+    saved = {n: sys.modules[n] for n in names}
+    try:
+        for n in names:
+            sys.modules.pop(n, None)
+        fresh = importlib.import_module("yt_dlp")
+    except Exception as exc:  # noqa: BLE001
+        for n, mod in saved.items():
+            sys.modules[n] = mod
+        logger.warning("[자동복구] yt-dlp 새 버전 불러오기 실패: %s", exc)
+        return False
+    yt_dlp = fresh
+    return True
+
+
+def _read_update_state() -> dict:
+    return _read_json_file(_update_state_path())
+
+
+def _write_update_state(state: dict) -> None:
+    _write_json_file(_update_state_path(), state)
+
+
+def _maybe_auto_update_ytdlp(
+    reason: str,
+    *,
+    force: bool = False,
+    runner=None,
+    now: Optional[float] = None,
+) -> Tuple[bool, str]:
+    """모든 클라이언트·형식 우회가 실패했을 때 yt-dlp 를 자동 업데이트한다 (기본 6시간 쿨다운).
+
+    반환: (실제로 새 버전으로 바뀌었는지, 사용자에게 보여 줄 짧은 설명)
+    force=True 면 쿨다운을 무시한다 (!!유튜브복구).
+    """
+    now_ts = time.time() if now is None else float(now)
+    state = _read_update_state()
+    last_attempt = float(state.get("last_attempt_ts") or 0.0)
+    if not force and last_attempt and (now_ts - last_attempt) < YTDLP_UPDATE_COOLDOWN_SEC:
+        remain = int(YTDLP_UPDATE_COOLDOWN_SEC - (now_ts - last_attempt))
+        return False, f"업데이트 쿨다운 중({remain // 3600}시간 {(remain % 3600) // 60}분 남음)"
+    old_ver = _ytdlp_version()
+    logger.info("[자동복구] yt-dlp 업데이트 시도... (현재 %s / 이유: %s)", old_ver, shorten(reason, 120))
+    ok, detail = _pip_install_ytdlp(runner=runner)
+    state["last_attempt_ts"] = now_ts
+    state["old_version"] = old_ver
+    if not ok:
+        state["last_result"] = f"실패: {shorten(detail, 160)}"
+        _write_update_state(state)
+        logger.warning("[자동복구] yt-dlp 업데이트 실패: %s", shorten(detail, 200))
+        return False, "yt-dlp 업데이트 실패"
+    reloaded = _reload_ytdlp_modules()
+    new_ver = _ytdlp_version()
+    state["new_version"] = new_ver
+    if new_ver and new_ver != old_ver and reloaded:
+        state["last_success_ts"] = now_ts
+        state["last_result"] = f"{old_ver} → {new_ver}"
+        _write_update_state(state)
+        logger.info("[자동복구] yt-dlp 업데이트 완료: %s → %s", old_ver, new_ver)
+        _notify_agent_webhook(
+            "update",
+            f"🛠️ [선심봇 자동복구] 유튜브 다운로드 실패로 yt-dlp 자동 업데이트: {old_ver} → {new_ver} ({shorten(reason, 100)})",
+        )
+        return True, f"yt-dlp {old_ver} → {new_ver} 자동 업데이트함"
+    state["last_result"] = f"변경 없음 ({old_ver})"
+    _write_update_state(state)
+    logger.info("[자동복구] yt-dlp 업데이트 후 버전 변화 없음 (%s)", old_ver)
+    return False, f"이미 최신 yt-dlp ({old_ver})"
+
+
+def _read_agent_webhook() -> str:
+    """로컬 agent_webhook.txt 에서 #에이전트 웹훅 주소를 읽는다 (주소는 코드에 절대 박지 않음)."""
+    try:
+        path = _agent_webhook_path()
+        if os.path.isfile(path):
+            with open(path, "r", encoding="utf-8", errors="replace") as fp:
+                url = fp.read().strip()
+            if url.startswith("https://discord.com/api/webhooks/") or url.startswith(
+                "https://discordapp.com/api/webhooks/"
+            ):
+                return url
+    except OSError:
+        pass
+    return ""
+
+
+def _notify_agent_webhook(kind: str, text: str, cooldown_sec: float = AGENT_NOTICE_COOLDOWN_SEC) -> bool:
+    """#에이전트 방으로 복구 상황을 한 줄 알린다 (같은 종류는 쿨다운 안에 한 번만)."""
+    now_ts = time.time()
+    state = _read_update_state()
+    notices = state.get("notices") if isinstance(state.get("notices"), dict) else {}
+    try:
+        last = float(notices.get(kind) or 0.0)
+    except (TypeError, ValueError):
+        last = 0.0
+    if last and (now_ts - last) < cooldown_sec:
+        return False
+    url = _read_agent_webhook()
+    if not url:
+        return False
+    payload = {"allowed_mentions": {"parse": []}, "content": text}
+    try:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            method="POST",
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            resp.read()
+    except Exception as exc:  # noqa: BLE001 - 알림 실패가 재생을 막지 않게
+        logger.debug("에이전트 알림 전송 실패: %s", exc)
+        return False
+    notices[kind] = now_ts
+    state["notices"] = notices
+    _write_update_state(state)
+    return True
+
+
 def fetch_oembed_track(video_id: str, requester: str = "") -> Optional[Track]:
     """유튜브 oEmbed 로 제목·채널·썸네일만 가져온다 (yt-dlp 가 막혔을 때 보완용)."""
     watch_url = f"https://www.youtube.com/watch?v={video_id}"
@@ -621,7 +1013,12 @@ def humanize_ytdlp_error(exc: object) -> str:
     if _is_bot_check_error(exc):
         return (
             "유튜브가 '로봇이 아닌지 확인(로그인 확인)'을 요구했어요. 잠시 후 다시 시도해 보시고, "
-            "계속되면 사용방법.txt 의 '노래가 안 나올 때'를 확인해 주세요."
+            "계속되면 `!!유튜브복구` 를 입력해 주세요."
+        )
+    if _is_403_error(exc):
+        return (
+            "유튜브가 이 요청을 거부했어요(HTTP 403 Forbidden). "
+            "잠시 뒤 다시 시도해 보시고, 계속되면 `!!유튜브복구` 를 입력해 주세요."
         )
     if "age" in low and ("confirm" in low or "restricted" in low or "sign in" in low):
         return "연령 확인이 필요한 영상이라 재생할 수 없어요."
@@ -630,7 +1027,7 @@ def humanize_ytdlp_error(exc: object) -> str:
     if "members-only" in low or "join this channel" in low:
         return "멤버십 전용 영상이라 재생할 수 없어요."
     if "requested format is not available" in low or "no video formats found" in low or "no playable audio stream" in low:
-        return "재생할 수 있는 음원을 찾지 못했어요. '업데이트.bat'을 한 번 실행해 보세요."
+        return "재생할 수 있는 음원을 찾지 못했어요. 잠시 뒤 다시 시도하거나 `!!유튜브복구` 를 입력해 주세요."
     if "timed out" in low or "timeout" in low:
         return "유튜브 응답이 너무 늦어요. 인터넷 연결을 확인하고 다시 시도해 주세요."
     if "getaddrinfo" in low or "unable to download webpage" in low or "connection" in low:
@@ -667,6 +1064,9 @@ class Track:
     skip_seconds: Optional[float] = None   # 인트로 스킵으로 건너뜄 시작 시각(초)
     uid: str = ""
     local_path: Optional[str] = None       # 임시 폴더에 내려받은 음원 파일 경로 (재생 후 삭제)
+    # v41: 검색어 재생에서 1순위가 403 등으로 실패하면 자동으로 넘어갈 다음 순위 후보들
+    alternates: List["Track"] = field(default_factory=list)
+    from_direct_link: bool = False         # 유튜브 링크로 직접 지정한 곡 (자동 대체 안 함)
 
     def __post_init__(self) -> None:
         if not self.uid:
@@ -793,15 +1193,12 @@ def rank_search_tracks(query: str, tracks: List[Track]) -> List[Track]:
 
 def search_youtube(query: str, requester: str = "", limit: int = SEARCH_LIMIT) -> List[Track]:
     """유튜브에서 검색해 제목 키워드·한국노래 우선순위로 고른 Track 목록을 돌려준다."""
-    opts = _ydl_base_options()
-    opts["extract_flat"] = True
-    opts["logger"] = _YdlLogger()
     wanted = max(1, int(limit))
     fetch_count = max(wanted, SEARCH_CANDIDATES)
     search_query = f"ytsearch{fetch_count}:{query}"
     try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(search_query, download=False)
+        # v41: 검색 메타데이터도 플레이어 클라이언트를 하나씩 바꿔 가며 시도한다
+        info = _extract_flat_info_with_clients(search_query)
     except Exception as exc:
         raise TrackError(humanize_ytdlp_error(exc), str(exc)) from exc
 
@@ -818,14 +1215,18 @@ def search_youtube(query: str, requester: str = "", limit: int = SEARCH_LIMIT) -
     return rank_search_tracks(query, tracks)[:wanted]
 
 
+def search_youtube_candidates(
+    query: str, requester: str = "", limit: int = SEARCH_FALLBACK_CANDIDATES
+) -> List[Track]:
+    """검색어 재생용: 점수 순 후보를 limit 개까지 돌려준다 (1순위가 막히면 2·3순위로 넘어가기 위함)."""
+    return search_youtube(query, requester, limit=max(1, int(limit)))
+
+
 def extract_url_tracks(url: str, requester: str = "", max_tracks: int = MAX_PLAYLIST_TRACKS) -> List[Track]:
     """유튜브 링크(영상 또는 재생목록)에서 곡 정보를 가져온다."""
-    opts = _ydl_base_options()
-    opts["extract_flat"] = True
-    opts["logger"] = _YdlLogger()
     try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
+        # v41: 링크 메타데이터 추출도 플레이어 클라이언트를 하나씩 바꿔 가며 시도한다
+        info = _extract_flat_info_with_clients(url)
     except Exception as exc:
         # yt-dlp 가 막혀도(로봇 확인 등) oEmbed 로 제목·썸네일만이라도 가져와 본다
         vid = extract_youtube_video_id(url)
@@ -854,6 +1255,29 @@ def resolve_tracks(query: str, requester: str = "", max_tracks: int = MAX_PLAYLI
     if is_url(text):
         return extract_url_tracks(text, requester, max_tracks)
     return search_youtube(text, requester, limit=SEARCH_LIMIT)
+
+
+def resolve_play_tracks(query: str, requester: str = "", max_tracks: int = MAX_PLAYLIST_TRACKS) -> List[Track]:
+    """!!재생 입력을 재생 목록으로 바꾼다 (v41).
+
+    - 유튜브 링크: 그 링크의 곡(재생목록 포함) 그대로. 다른 곡으로 자동 대체하지 않는다.
+    - 검색어: 점수 1순위 곡을 맨 앞에 두고, 1순위가 403 등으로 막히면 넘어갈 2·3순위 후보를 alternates 에 붙인다.
+    """
+    text = (query or "").strip().strip("<>").strip()
+    if not text:
+        raise TrackError("검색어나 링크를 입력해 주세요.")
+    if is_url(text):
+        tracks = extract_url_tracks(text, requester, max_tracks)
+        for tr in tracks:
+            tr.from_direct_link = True
+            tr.alternates = []
+        return tracks
+    candidates = search_youtube_candidates(text, requester, SEARCH_FALLBACK_CANDIDATES)
+    if not candidates:
+        return []
+    primary = candidates[0]
+    primary.alternates = list(candidates[1:])
+    return [primary]
 
 
 def resolve_stream_url(url: str) -> Tuple[str, dict]:
@@ -1006,6 +1430,102 @@ def _find_downloaded_audio(info: object, uid: str) -> Optional[str]:
     return None
 
 
+def _cleanup_partial_audio(uid: str) -> None:
+    """실패한 시도가 남긴 조각 파일(.part 등)을 치운다."""
+    try:
+        for name in os.listdir(MUSIC_CACHE_DIR):
+            if f"_{uid}." in name:
+                remove_cached_file(os.path.join(MUSIC_CACHE_DIR, name))
+    except OSError:
+        pass
+
+
+def _download_audio_with_clients(
+    track: Track, uid: str, outtmpl: str, preferred_client: Optional[str] = None
+) -> Tuple[Optional[str], Optional[dict], Optional[Exception], List[str], Optional[str]]:
+    """플레이어 클라이언트·형식을 하나씩 바꿔 가며 음원을 내려받는다.
+
+    반환: (로컬 파일 경로|None, 정보|None, 마지막 오류|None, 시도한 클라이언트 목록, 성공한 클라이언트|None)
+    - 403 은 다음 클라이언트로 넘기고, 모든 클라이언트가 기본 형식에서 실패하면 형식을 풀어(m3u8 등) 다시 돈다.
+    - 로봇 확인(bot check)은 클라이언트를 바꾸면 통하는 경우가 있어 최대 BOT_CHECK_MAX_CLIENTS 개까지는 시도한다.
+    - 비공개·삭제·멤버십·잘못된 링크는 클라이언트를 바꿔도 소용없으니 바로 멈춘다.
+    """
+    clients = ordered_client_profiles(preferred_client)
+    attempts = build_download_attempts(clients)
+    tried: List[str] = []
+    bot_blocked = set()
+    last_exc: Optional[Exception] = None
+
+    for client, fmt in attempts:
+        if client in bot_blocked:
+            continue
+        if client not in tried:
+            tried.append(client)
+        opts = _build_download_options(client, fmt, outtmpl)
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(track.url, download=True)
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            logger.info(
+                "[다운로드] 클라이언트=%s 형식=%s 실패: %s",
+                client,
+                shorten(fmt, 40),
+                shorten(str(exc).replace("\n", " "), 160),
+            )
+            if _is_unrecoverable_error(exc):
+                break
+            if _is_bot_check_error(exc):
+                bot_blocked.add(client)
+                if len(bot_blocked) >= BOT_CHECK_MAX_CLIENTS:
+                    break
+            continue
+
+        if not isinstance(info, dict):
+            last_exc = last_exc or RuntimeError("No downloaded audio file")
+            continue
+        if info.get("_type") in ("playlist", "multi_video"):
+            entries = [e for e in (info.get("entries") or []) if e]
+            info = entries[0] if entries else None
+            if not isinstance(info, dict):
+                last_exc = last_exc or RuntimeError("No downloaded audio file")
+                continue
+
+        local_path = _find_downloaded_audio(info, uid)
+        if local_path:
+            _remember_good_client(client)
+            logger.info("[다운로드] 성공: 클라이언트=%s 형식=%s → %s", client, shorten(fmt, 40), local_path)
+            return local_path, info, None, tried, client
+        last_exc = last_exc or RuntimeError("No downloaded audio file")
+
+    return None, None, last_exc, tried, None
+
+
+def _build_download_error_message(track: Track, exc: object, tried: List[str], ytdlp_note: str) -> str:
+    """다운로드가 완전히 실패했을 때 사용자에게 보여 줄 한국어 안내 (자동 복구 시도 내역 포함)."""
+    if _is_bot_check_error(exc):
+        head = "유튜브가 '로봇이 아닌지 확인'을 요구했어요. 여러 재생 클라이언트로 우회해 봤지만 모두 막혔어요."
+    elif _is_403_error(exc):
+        head = "유튜브가 음원 다운로드를 거부했어요(HTTP 403). 재생 클라이언트와 형식을 하나씩 바꿔 자동으로 우회해 봤지만 모두 막혔어요."
+    else:
+        head = humanize_ytdlp_error(exc)
+    parts: List[str] = [head]
+    if tried:
+        shown = ", ".join(tried[:5]) + (" 외" if len(tried) > 5 else "")
+        parts.append(f"🔁 자동 우회: 클라이언트 {len(tried)}개({shown}) · 형식 {len(AUDIO_FORMAT_CHAIN)}단계 시도")
+    if ytdlp_note:
+        parts.append(f"⚙️ 유튜브 복구: {ytdlp_note}")
+    if isinstance(track.duration, int) and track.duration >= LONG_VIDEO_HINT_SEC:
+        parts.append(
+            "⏱️ 90분이 넘는 긴 영상이라 유튜브가 막기 쉬워요. 곡별 영상이나 짧은 영상으로 나눠 틀어 보세요."
+        )
+    if track.from_direct_link:
+        parts.append("🔗 링크로 지정하신 영상이라 다른 곡으로 자동 대체하지 않았어요.")
+    if _is_bot_check_error(exc) or _is_403_error(exc):
+        parts.append("계속 막히면 잠시 뒤 다시 시도하거나 `!!유튜브복구` 를 입력해 주세요.")
+    return "\n".join(parts)
+
+
 def download_audio_track(track: Track) -> Tuple[str, dict]:
     """유튜브 음원을 임시 폴더에 내려받아 (로컬 파일 경로, 정보) 를 돌려준다. 실패하면 TrackError."""
     ensure_music_cache_dir()
@@ -1013,64 +1533,39 @@ def download_audio_track(track: Track) -> Tuple[str, dict]:
     uid = re.sub(r"[^0-9A-Za-z_-]", "", track.uid or "") or uuid.uuid4().hex
     outtmpl = os.path.join(MUSIC_CACHE_DIR, "%(id)s_" + uid + ".%(ext)s")
 
-    attempts: List[dict] = []
-    first = _ydl_base_options()
-    first.pop("skip_download", None)
-    first["format"] = AUDIO_DOWNLOAD_FORMAT
-    first["noplaylist"] = True
-    first["outtmpl"] = outtmpl
-    first["overwrites"] = True
-    first["logger"] = _YdlLogger()
-    attempts.append(first)
+    # 1차: 마지막 성공 클라이언트부터, 클라이언트별로 하나씩 돌면서 형식까지 단계별로 시도
+    local_path, info, last_exc, tried, _used = _download_audio_with_clients(track, uid, outtmpl)
+    if local_path:
+        return local_path, info or {}
 
-    # 2차 시도: 다른 유튜브 플레이어 클라이언트로 한 번 더
-    second = _ydl_base_options()
-    second.pop("skip_download", None)
-    second["format"] = AUDIO_DOWNLOAD_FORMAT
-    second["noplaylist"] = True
-    second["outtmpl"] = outtmpl
-    second["overwrites"] = True
-    second["logger"] = _YdlLogger()
-    second["extractor_args"] = {
-        "youtube": {"player_client": ["tv", "android_vr", "ios", "web_safari"]}
-    }
-    attempts.append(second)
-
-    last_exc: Optional[Exception] = None
-    for opts in attempts:
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(track.url, download=True)
-        except Exception as exc:  # noqa: BLE001
-            last_exc = exc
-            # 로봇 확인 오류는 클라이언트를 바꿔도 같은 결과라 바로 알려 준다
-            if _is_bot_check_error(exc):
-                break
-            continue
-
-        if not isinstance(info, dict):
-            continue
-        if info.get("_type") in ("playlist", "multi_video"):
-            entries = [e for e in (info.get("entries") or []) if e]
-            info = entries[0] if entries else None
-            if not isinstance(info, dict):
-                continue
-
-        local_path = _find_downloaded_audio(info, uid)
-        if local_path:
-            return local_path, info
-        last_exc = last_exc or RuntimeError("No downloaded audio file")
+    # 2차: 모든 우회가 실패 → yt-dlp 자동 업데이트(6시간 쿨다운) 후 새 버전으로 한 번 더 시도
+    ytdlp_note = ""
+    if last_exc is not None and _should_try_ytdlp_update(last_exc):
+        updated, detail = _maybe_auto_update_ytdlp(
+            reason=f"{type(last_exc).__name__}: {shorten(str(last_exc), 120)}"
+        )
+        ytdlp_note = detail
+        if updated:
+            local_path, info, last_exc2, tried2, _used = _download_audio_with_clients(track, uid, outtmpl)
+            if local_path:
+                return local_path, info or {}
+            last_exc = last_exc2 or last_exc
+            for client in tried2:
+                if client not in tried:
+                    tried.append(client)
+            ytdlp_note = f"{detail} → 새 버전으로도 실패"
 
     if last_exc is None:
         last_exc = RuntimeError("No downloaded audio file")
     # 실패하면 중간에 남은 조각 파일도 치운다
-    try:
-        for name in os.listdir(MUSIC_CACHE_DIR):
-            if f"_{uid}." in name:
-                remove_cached_file(os.path.join(MUSIC_CACHE_DIR, name))
-    except OSError:
-        pass
-    raise TrackError(humanize_ytdlp_error(last_exc), str(last_exc))
+    _cleanup_partial_audio(uid)
+    if _is_bot_check_error(last_exc) or _is_403_error(last_exc):
+        _notify_agent_webhook(
+            "blocked",
+            f"⚠️ [선심봇] 유튜브 다운로드 완전 실패({'봇 확인' if _is_bot_check_error(last_exc) else 'HTTP 403'}) "
+            f"— 클라이언트 {len(tried)}개 자동 우회 후 막힘 ({shorten(track.title, 40)})",
+        )
+    raise TrackError(_build_download_error_message(track, last_exc, tried, ytdlp_note), str(last_exc))
 
 
 class _FFmpegLogSink:
@@ -2105,6 +2600,15 @@ def build_help_embed() -> discord.Embed:
         inline=False,
     )
     embed.add_field(
+        name=f"🛠️ `{p}유튜브복구`",
+        value=(
+            "유튜브가 403 등으로 막혔을 때 yt-dlp 를 최신 버전으로 강제 업데이트해 복구를 시도해요.\n"
+            "(재생이 막히면 자동으로도 6시간에 한 번 업데이트를 시도해요)\n"
+            f"예) `{p}유튜브복구` · 별칭: `{p}유튜브업데이트`, `{p}ytdlpfix`"
+        ),
+        inline=False,
+    )
+    embed.add_field(
         name=f"❓ `{p}명령어` · `{p}도움말` · `{p}help`",
         value="이 명령어 도움말을 보여줘요.",
         inline=False,
@@ -2787,6 +3291,23 @@ class MusicBot(discord.Client):
             except TrackError as exc:
                 logger.warning("재생 실패: %s / %s (%s)", track.title, track.url, exc.raw)
                 _cleanup_track_file(track)
+                # v41: 검색어 재생에서 1순위가 403 등으로 막히면 2·3순위 후보로 자동 교체
+                # (유튜브 링크로 직접 지정한 곡은 다른 곡으로 바꾸지 않는다)
+                alternate = track.alternates[0] if (track.alternates and not track.from_direct_link) else None
+                if alternate is not None:
+                    track.alternates = track.alternates[1:]
+                    alternate.alternates = list(track.alternates)
+                    alternate.from_direct_link = False
+                    await self._send(
+                        player,
+                        f"🔄 **{shorten(track.title, 40)}** 재생이 막혀 다음 검색 후보 "
+                        f"**{shorten(alternate.title, 40)}** 로 자동 전환할게요.",
+                    )
+                    player.current = alternate
+                    track = alternate
+                    continue
+                for rest in track.alternates:
+                    _cleanup_track_file(rest)
                 await self._send(
                     player,
                     f"⚠️ **{shorten(track.title, 50)}** 곡을 재생하지 못했어요.\n{exc.message}",
@@ -3062,8 +3583,9 @@ class MusicBot(discord.Client):
 
         loop = asyncio.get_running_loop()
         try:
+            # v41: 검색어면 1순위 + 자동 대체 후보(2·3순위)를 함께, 링크면 그 곡만
             tracks = await loop.run_in_executor(
-                None, resolve_tracks, arg, requester, MAX_PLAYLIST_TRACKS
+                None, resolve_play_tracks, arg, requester, MAX_PLAYLIST_TRACKS
             )
         except TrackError as exc:
             await message.channel.send(f"⚠️ {exc.message}")
@@ -3394,6 +3916,43 @@ class MusicBot(discord.Client):
         await self._edit_status(
             status_message, message.channel, content=format_lookup_summary(result)
         )
+
+    # ---------- 명령어: 유튜브 복구 (v41) ----------
+
+    async def cmd_ytdlpfix(self, message: discord.Message, arg: str) -> None:
+        """!!유튜브복구 : yt-dlp 를 강제로 최신 버전으로 올려 보고 결과를 알려 준다."""
+        status_message = None
+        try:
+            status_message = await message.channel.send(
+                "🛠️ 유튜브 다운로드 복구(yt-dlp 업데이트 확인) 중..."
+            )
+        except Exception:  # noqa: BLE001
+            status_message = None
+        loop = asyncio.get_running_loop()
+        old_ver = _ytdlp_version()
+        try:
+            updated, detail = await loop.run_in_executor(
+                None, lambda: _maybe_auto_update_ytdlp("수동 !!유튜브복구", force=True)
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("수동 yt-dlp 업데이트 오류")
+            await self._edit_status(
+                status_message, message.channel, content=f"⚠️ 업데이트 중 오류: {shorten(str(exc), 150)}"
+            )
+            return
+        new_ver = _ytdlp_version() or old_ver
+        last_client = get_last_good_client() or "아직 없음"
+        if updated:
+            text = (
+                f"✅ 유튜브 복구 완료 — yt-dlp {old_ver} → {new_ver} 로 자동 업데이트했어요. "
+                "이제 다시 `!!재생` 해 보세요."
+            )
+        else:
+            text = (
+                f"ℹ️ {detail} — 현재 yt-dlp {new_ver}. 마지막 성공 클라이언트: {last_client}\n"
+                "유튜브가 계속 막으면 잠시 뒤 다시 시도해 주세요."
+            )
+        await self._edit_status(status_message, message.channel, content=text)
 
 
 # --------------------------------------------------------------------------

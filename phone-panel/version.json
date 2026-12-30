@@ -1,7 +1,7 @@
 {
- "version": 40,
- "notes": "v40 블로그 상위노출 숫자 자동 체크 — 공기계가 '포천 차유리' 네이버 통합검색 첫 페이지(블로그 목록 + 이미지 블록)에서 우리 블로그(dja980 = blog.naver.com/pocheon_car) 글 고유 건수를 세어 blog_rank.json 에 저장(기동 60초 후 1회 + 매일 KST 09:20·18:20, 중복 실행 방지, 실패 시 직전 값 유지). 공개 GET /blog_rank(숫자·시각·키워드만), PIN 필요 POST /blog_rank/check 즉시 재확인, /status.blog_rank 요약, 리모컨 하단에 상위노출 숫자·확인시각 표시. (기존 문의·블로그 감시·RSI·선심봇·v39 기능은 그대로)",
+ "version": 41,
+ "notes": "v41 선심봇 유튜브 403 우회·자동 복구 — 다운로드 실패 시 유튜브 플레이어 클라이언트를 하나씩 순환(default→android_vr→tv→mweb→ios→web_safari→android, 마지막 성공 클라이언트를 기억해 다음 곡부터 맨 먼저 시도)하고 형식도 HTTP 직접→bestaudio→HLS(m3u8)로 단계적 우회, 10MB 청크 다운로드·재시도 3회·소켓 타임아웃 20초. 로봇 확인(bot check)도 클라이언트 3개까지 바꿔 시도하고 비공개·삭제 영상은 즉시 중단. 모든 우회가 실패하면 yt-dlp 를 pip 로 자동 업데이트(6시간 쿨다운, 상태는 기기 로컬 파일)한 뒤 새 버전으로 한 번 더 시도. 검색어 재생은 1순위가 막히면 2·3순위 검색 후보로 자동 전환(유튜브 링크는 다른 곡으로 대체하지 않음). 90분 넘는 긴 영상이 완전히 실패하면 짧은 영상 안내, 자동 업데이트·완전 차단 시 #에이전트 웹훅으로 한 줄 알림(6시간 쿨다운, 주소는 로컬 agent_webhook.txt 에서만 읽음). 수동 `!!유튜브복구` 명령 추가. (기존 !!조회·v23 검색 순위·dynaudnorm·PacedPCMVolumeTransformer 그대로)",
  "files": [
-  "bot_panel.py"
+  "music_bot.py"
  ]
 }
