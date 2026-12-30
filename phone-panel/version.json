@@ -1,10 +1,7 @@
 {
- "version": 39,
- "notes": "v39 관리자 페이지 문의/예약 개편 — /inquiries 에 status(inquiry|reserved)·appt_at·location·price_glass/tint/trip/total·reserved_at 필드 추가(기존 status 없는 문의는 inquiry 로 자동 취급, status 없이 수정해도 예약 필드·사진 보존, photos 키 미전달 시 기존 사진 유지, reserved 확정 시 일시·총액 필수 검증, 예약 목록은 현재 시각 기준 가장 가까운 예약이 먼저·지난 예약은 그 아래). 봇서버 표 종목명 축약(226490.KS 코스피 · 229200.KS 코스닥, cfg.names·알림·백테스팅 이름은 유지)",
+ "version": 40,
+ "notes": "v40 블로그 상위노출 숫자 자동 체크 — 공기계가 '포천 차유리' 네이버 통합검색 첫 페이지(블로그 목록 + 이미지 블록)에서 우리 블로그(dja980 = blog.naver.com/pocheon_car) 글 고유 건수를 세어 blog_rank.json 에 저장(기동 60초 후 1회 + 매일 KST 09:20·18:20, 중복 실행 방지, 실패 시 직전 값 유지). 공개 GET /blog_rank(숫자·시각·키워드만), PIN 필요 POST /blog_rank/check 즉시 재확인, /status.blog_rank 요약, 리모컨 하단에 상위노출 숫자·확인시각 표시. (기존 문의·블로그 감시·RSI·선심봇·v39 기능은 그대로)",
  "files": [
-  "check.py",
-  "rsi_loop.py",
-  "bot_panel.py",
-  "music_bot.py"
+  "bot_panel.py"
  ]
 }

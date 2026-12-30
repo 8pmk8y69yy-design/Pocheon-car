@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import base64
+import gzip
 import json
 import html
 import math
@@ -1390,6 +1391,279 @@ def start_blog_watcher() -> None:
     threading.Thread(target=blog_watch_loop, daemon=True, name="seonsim-blog").start()
 
 
+# ---------------------------------------------------------------- v40: 네이버 블로그 상위노출 숫자 (포천 차유리 · 통합검색 첫 페이지)
+#  · 공기계가 하루 1~2회(기동 60초 후 1회 + 매일 KST 09:20 · 18:20) 로그인 없이 PC 통합검색
+#    첫 페이지를 읽어, '블로그' 결과 목록 + '이미지' 블록에 걸린 우리 블로그 글(dja980 =
+#    blog.naver.com/pocheon_car)을 고유 글번호로 합산해 blog_rank.json 에 저장한다.
+#    (관리자 타일 `블로그 N` 과 같은 기준 — 블로그 홈 프로필 카드는 글번호가 없어 세지 않는다)
+#  · 공개 저장소에 토큰·웹훅·PIN 은 넣지 않는다. blog_rank.json 은 기기 로컬 파일에만 둔다.
+BLOG_RANK_FILE = BASE_DIR / "blog_rank.json"
+BLOG_RANK_KEYWORD = os.environ.get("SEONSIM_BLOG_RANK_KEYWORD", "포천 차유리")
+BLOG_RANK_BLOG_IDS = ("pocheon_car", "dja980")     # 블로그 주소(pocheon_car) · 네이버 아이디(dja980)
+BLOG_RANK_SLOT_TIMES = ((9, 20), (18, 20))         # KST 09:20 · 18:20 하루 2회
+BLOG_RANK_STARTUP_DELAY = 60                        # 기동 60초 후 1회
+BLOG_RANK_TIMEOUT = 20.0
+BLOG_RANK_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+_BLOG_RANK_AREA_RE = re.compile(r'data-meta-area="([^"]+)"')
+_BLOG_RANK_IMG_RE = re.compile(r'data-image-viewer-list="([^"]*)"')
+_BLOG_RANK_LINK_RE = re.compile(r'blog\.naver\.com/([A-Za-z0-9_]+)/(\d+)')
+_BLOG_RANK_POSTVIEW_RE = re.compile(r'blogId=([A-Za-z0-9_]+)[^"\']*?logNo=(\d+)')
+_blog_rank_lock = threading.Lock()
+_blog_rank_wake = threading.Event()
+_blog_rank_last_slot = ""   # 중복 실행 방지 — 마지막으로 실행한 슬롯 키 (YYYY-MM-DDTHH:MM)
+
+
+def load_blog_rank() -> dict:
+    """blog_rank.json → {count, checked_at, keyword, ok, error}. 없거나 깨졌으면 기본값."""
+    base = {"count": None, "checked_at": "", "keyword": BLOG_RANK_KEYWORD, "ok": False, "error": ""}
+    try:
+        if BLOG_RANK_FILE.exists():
+            data = json.loads(BLOG_RANK_FILE.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(data, dict):
+                out = dict(base)
+                c = data.get("count")
+                if isinstance(c, bool):
+                    c = None
+                if isinstance(c, (int, float)) and math.isfinite(c):
+                    out["count"] = int(c)
+                out["checked_at"] = str(data.get("checked_at") or "")
+                out["keyword"] = str(data.get("keyword") or BLOG_RANK_KEYWORD)
+                out["ok"] = bool(data.get("ok"))
+                out["error"] = str(data.get("error") or "")
+                return out
+    except (OSError, ValueError):
+        pass
+    return base
+
+
+def save_blog_rank(record: dict) -> None:
+    tmp = BLOG_RANK_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, BLOG_RANK_FILE)
+
+
+def blog_rank_public(record: dict | None = None) -> dict:
+    """GET /blog_rank 공개 응답 — 숫자·시각·키워드만 (개인정보·문의·메모 등 없음)."""
+    rec = record if record is not None else load_blog_rank()
+    return {
+        "ok": bool(rec.get("ok")),
+        "count": rec.get("count"),
+        "checked_at": str(rec.get("checked_at") or ""),
+        "keyword": str(rec.get("keyword") or BLOG_RANK_KEYWORD),
+    }
+
+
+def blog_rank_status() -> dict:
+    """GET /status 에 넣는 요약 (PIN 인증 필요 — error 포함)."""
+    rec = load_blog_rank()
+    return {
+        "ok": bool(rec.get("ok")),
+        "count": rec.get("count"),
+        "checked_at": str(rec.get("checked_at") or ""),
+        "keyword": str(rec.get("keyword") or BLOG_RANK_KEYWORD),
+        "error": str(rec.get("error") or ""),
+    }
+
+
+def fetch_blog_rank_html(keyword: str | None = None, timeout: float = BLOG_RANK_TIMEOUT) -> str:
+    """네이버 PC 통합검색 첫 페이지 HTML (로그인 없이 공개). 모바일 m.search 는 403 이라 PC 주소를 쓴다."""
+    kw = (keyword or BLOG_RANK_KEYWORD).strip()
+    url = "https://search.naver.com/search.naver?query=" + quote(kw)
+    req = urllib.request.Request(url, headers={
+        "User-Agent": BLOG_RANK_UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
+        "Referer": "https://search.naver.com/",
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        status = getattr(resp, "status", 200)
+        if status != 200:
+            raise ValueError(f"네이버 검색 응답 오류 ({status})")
+        raw = resp.read(4_000_000)
+        if "gzip" in (resp.headers.get("Content-Encoding") or "").lower():
+            raw = gzip.decompress(raw)
+    text = raw.decode("utf-8", "replace")
+    if len(text) < 20000 or "<html" not in text.lower():
+        raise ValueError("네이버 검색 페이지가 비어 있음")
+    return text
+
+
+def _blog_rank_id_from_link(link: str, ids: set[str]) -> str:
+    """링크에서 우리 블로그면 글번호를, 아니면 빈 문자열을 돌려준다."""
+    m = _BLOG_RANK_LINK_RE.search(link or "")
+    if m and m.group(1).lower() in ids:
+        return m.group(2)
+    m = _BLOG_RANK_POSTVIEW_RE.search(link or "")
+    if m and m.group(1).lower() in ids:
+        return m.group(2)
+    return ""
+
+
+def parse_blog_rank(html_text: str, blog_ids: tuple | list = BLOG_RANK_BLOG_IDS) -> list[str]:
+    """네이버 통합검색 첫 페이지 HTML 에서 우리 블로그 글 노출 목록(고유 글번호)을 뽑는다.
+
+    기준(관리자 타일 `블로그 N` 과 동일):
+      · 첫 페이지 '블로그' 결과 목록(data-meta-area="urB_b1R") 의 글 링크
+      · 같은 페이지 '이미지' 블록(data-image-viewer-list, data-meta-area="urB_imM") 에 걸린 우리 글
+    고유 글번호로 합산한다. 블로그 홈 프로필 카드(글번호 없음)는 세지 않는다.
+    """
+    ids = {str(x).lower() for x in (blog_ids or BLOG_RANK_BLOG_IDS)}
+    text = html_text or ""
+    posts: list[str] = []
+
+    def add(pid: str) -> None:
+        pid = str(pid or "").strip()
+        if pid and pid not in posts:
+            posts.append(pid)
+
+    areas = [(m.start(), m.group(1)) for m in _BLOG_RANK_AREA_RE.finditer(text)]
+
+    def area_at(pos: int) -> str:
+        last = ""
+        for p, a in areas:
+            if p > pos:
+                break
+            last = a
+        return last
+
+    # 1) '블로그' 결과 목록 앵커 (글 링크만 — 프로필 카드 링크는 글번호가 없어 걸리지 않는다)
+    for m in re.finditer(r'<a\b[^>]*?href=["\']https?://(?:www\.)?blog\.naver\.com/([A-Za-z0-9_]+)/(\d+)["\']', text):
+        if m.group(1).lower() not in ids:
+            continue
+        if areas and area_at(m.start()) != "urB_b1R":
+            continue
+        add(m.group(2))
+
+    # 2) '이미지' 블록(data-image-viewer-list) — HTML 엔티티로 인코딩된 JSON 배열
+    for m in _BLOG_RANK_IMG_RE.finditer(text):
+        if areas and area_at(m.start()) != "urB_imM":
+            continue
+        raw = html.unescape(m.group(1))
+        try:
+            arr = json.loads(raw)
+        except ValueError:
+            arr = None
+        if isinstance(arr, list):
+            for it in arr:
+                if isinstance(it, dict):
+                    add(_blog_rank_id_from_link(str(it.get("link") or ""), ids))
+        else:
+            for lm in _BLOG_RANK_LINK_RE.finditer(raw):
+                if lm.group(1).lower() in ids:
+                    add(lm.group(2))
+            for lm in _BLOG_RANK_POSTVIEW_RE.finditer(raw):
+                if lm.group(1).lower() in ids:
+                    add(lm.group(2))
+    return posts
+
+
+def blog_rank_slots(day: date) -> list[datetime]:
+    """그 KST 날짜의 상위노출 확인 슬롯 시각들 — 기본 09:20 · 18:20 하루 2회."""
+    return [datetime(day.year, day.month, day.day, h, m, tzinfo=check.KST) for h, m in BLOG_RANK_SLOT_TIMES]
+
+
+def blog_rank_slot_key(dt: datetime) -> str:
+    return _as_kst(dt).strftime("%Y-%m-%dT%H:%M")
+
+
+def blog_rank_next_slot(now: datetime | None = None) -> datetime:
+    """now(KST) 보다 엄격히 뒤에 오는 다음 09:20 · 18:20 슬롯."""
+    t = _as_kst(now)
+    for offset in (0, 1):
+        for slot in blog_rank_slots(t.date() + timedelta(days=offset)):
+            if slot > t:
+                return slot
+    d = t.date() + timedelta(days=1)
+    h, m = BLOG_RANK_SLOT_TIMES[0]
+    return datetime(d.year, d.month, d.day, h, m, tzinfo=check.KST)
+
+
+def blog_rank_slot_due(next_slot: datetime, now: datetime | None, last_slot_key: str) -> str | None:
+    """예약한 슬롯 시각이 됐고 아직 그 슬롯을 실행하지 않았으면 슬롯 키, 아니면 None (중복 실행 방지)."""
+    if _as_kst(now) < _as_kst(next_slot):
+        return None
+    key = blog_rank_slot_key(next_slot)
+    return None if key == (last_slot_key or "") else key
+
+
+def blog_rank_check_once(fetcher=None, now: datetime | None = None) -> dict:
+    """상위노출 1회 확인 → blog_rank.json 저장. 실패하면 직전 성공 값(count·checked_at)을 유지한다."""
+    with _blog_rank_lock:
+        prev = load_blog_rank()
+        t = _as_kst(now)
+        keyword = BLOG_RANK_KEYWORD
+        try:
+            page = (fetcher or fetch_blog_rank_html)(keyword)
+            posts = parse_blog_rank(page, BLOG_RANK_BLOG_IDS)
+            record = {
+                "count": len(posts),
+                "checked_at": t.strftime("%m-%d %H:%M"),
+                "keyword": keyword,
+                "ok": True,
+                "error": "",
+            }
+            print(f"[블로그순위] '{keyword}' 상위노출 {len(posts)}건 ({t.strftime('%m-%d %H:%M')})")
+        except Exception as exc:  # noqa: BLE001 — 실패해도 패널을 막지 않는다
+            record = {
+                "count": prev.get("count"),
+                "checked_at": prev.get("checked_at") or "",
+                "keyword": keyword,
+                "ok": False,
+                "error": str(exc)[:200],
+            }
+            print(f"[블로그순위] 확인 실패 (직전 값 유지): {record['error']}")
+        try:
+            save_blog_rank(record)
+        except OSError as exc:
+            record["error"] = (record.get("error") or f"저장 실패: {exc}")[:200]
+        return record
+
+
+def blog_rank_watch_loop() -> None:
+    """v40: 기동 60초 후 1회 + 매일 KST 09:20 · 18:20 상위노출 확인 스레드 본체.
+
+    · 슬롯 시각을 넘겨 깨어나면(기기 잠자기 등) 한 번 보정 확인하고 다음 슬롯으로 넘어간다.
+    · 같은 슬롯 키로는 두 번 실행하지 않는다(중복 실행 방지).
+    """
+    global _blog_rank_last_slot
+    if BLOG_RANK_STARTUP_DELAY > 0:
+        if _blog_rank_wake.wait(BLOG_RANK_STARTUP_DELAY):
+            _blog_rank_wake.clear()
+    try:
+        blog_rank_check_once()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[블로그순위] 기동 확인 오류: {exc}")
+    next_slot = blog_rank_next_slot(datetime.now(check.KST))
+    while True:
+        now = _as_kst()
+        wait = (next_slot - now).total_seconds()
+        if wait > 0:
+            woken = _blog_rank_wake.wait(min(wait, 3600.0))
+            if woken:
+                _blog_rank_wake.clear()
+            continue
+        key = blog_rank_slot_due(next_slot, now, _blog_rank_last_slot)
+        if key:
+            try:
+                blog_rank_check_once()
+            except Exception as exc:  # noqa: BLE001
+                print(f"[블로그순위] 예약 확인 오류: {exc}")
+            _blog_rank_last_slot = key
+        next_slot = blog_rank_next_slot(max(now, next_slot) + timedelta(seconds=1))
+
+
+def start_blog_rank_watcher() -> None:
+    if os.environ.get("SEONSIM_BLOG_RANK_WATCH", "1") == "0":
+        print("[블로그순위] 감시 꺼짐 (SEONSIM_BLOG_RANK_WATCH=0)")
+        return
+    print(f"[블로그순위] 스레드 시작 · '{BLOG_RANK_KEYWORD}' · 기동 {BLOG_RANK_STARTUP_DELAY}초 후 1회 + 매일 KST "
+          + " · ".join(f"{h:02d}:{m:02d}" for h, m in BLOG_RANK_SLOT_TIMES))
+    threading.Thread(target=blog_rank_watch_loop, daemon=True, name="seonsim-blog-rank").start()
+
+
 # ---------------------------------------------------------------- v17 백테스팅 데이터 캐시 (ticker, tf) 별 15분
 
 BT_CACHE_TTL = 900  # 15분
@@ -1601,7 +1875,7 @@ HTML_PAGE = """<!doctype html>
         <div class="mtx"><div class="m-row"><div class="m-name">릴스</div><div id="reelsCnt" class="m-cnt"></div></div><div id="reelsSt" class="m-st">● 대기</div></div>
       </button>
     </div>
-    <div class="autohint">블로그 09~19시 2시간마다 확인</div>
+    <div class="autohint">블로그 09~19시 2시간마다 확인<span id="blogRankHint"></span></div>
     <div id="tokenBox" style="margin-top:8px;display:none">
       <input id="tokenInput" type="password" placeholder="디스코드 봇 토큰 붙여넣기 (1회)">
       <button class="btn-sub" onclick="saveSecret('token')">토큰 저장</button>
@@ -1825,6 +2099,16 @@ async function refresh() {
     setMini('bot', st.bot);
     setMini('rsi', st.rsi);
     setMini('blog', st.blog);
+    const br = d.blog_rank || {};
+    const brEl = document.getElementById('blogRankHint');
+    if (brEl) {
+      if (typeof br.count === 'number' && isFinite(br.count)) {
+        brEl.textContent = ' · 상위노출 ' + br.count + (br.checked_at ? ' (' + br.checked_at + ')' : '');
+        brEl.title = '포천 차유리 통합검색 첫 페이지 기준' + (br.checked_at ? ' · ' + br.checked_at + ' 확인' : '');
+      } else {
+        brEl.textContent = '';
+      }
+    }
     reelsReq = d.reels_request || {requested:false};
     setReelsMini(reelsReq, d.reels_queue_count);
     document.getElementById('tokenBox').style.display = d.has_token ? 'none' : 'block';
@@ -2805,9 +3089,13 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:
-        authed, set_cookie, locked, retry = self._is_authed()
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/blog_rank":
+            # v40: 공개 읽기 전용 — 숫자·시각·키워드만 (관리자 페이지가 PIN 없이 읽는다. 개인정보 없음)
+            self._send_json(blog_rank_public())
+            return
+        authed, set_cookie, locked, retry = self._is_authed()
         if locked:
             self._send_locked(retry, path in ("/status", "/inquiries", "/inquiry_photo", "/backtest"))
             return
@@ -2839,6 +3127,7 @@ class Handler(BaseHTTPRequestHandler):
                 "cf_running": cf_running,
                 "blog_on": blog_is_on(),
                 "blog_watch_seconds": BLOG_WATCH_SECONDS,
+                "blog_rank": blog_rank_status(),
                 "blog_webhook_saved": has_blog_webhook(),
                 "reels_request": reels_request_state(),
                 "has_token": has_token,
@@ -3038,6 +3327,17 @@ class Handler(BaseHTTPRequestHandler):
             on = toggle_blog()
             self._send_json({"ok": True, "on": on,
                              "message": "블로그 감시 켜짐" if on else "블로그 감시 꺼짐"})
+            return
+        if path == "/blog_rank/check":
+            # v40: 상위노출 즉시 재확인 (PIN 필요) — 결과는 비공개 error 포함으로 돌려준다
+            rec = blog_rank_check_once()
+            self._send_json({
+                "ok": bool(rec.get("ok")),
+                "count": rec.get("count"),
+                "checked_at": rec.get("checked_at") or "",
+                "keyword": rec.get("keyword") or BLOG_RANK_KEYWORD,
+                "error": rec.get("error") or "",
+            })
             return
         if path == "/trigger_reels":
             req = trigger_reels_request()
@@ -3369,5 +3669,6 @@ if __name__ == "__main__":
     print(f"[리모컨] http://localhost:{PORT} 에서 실행 중! (와이파이: http://{get_lan_ip()}:{PORT})")
     start_update_watcher()
     start_blog_watcher()
+    start_blog_rank_watcher()
     start_watchdog()
     PanelServer(("0.0.0.0", PORT), Handler).serve_forever()
