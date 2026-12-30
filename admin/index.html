@@ -597,7 +597,8 @@
   }
   .lock-key:active{background:#dce7f5}
   .lock-key.sub{font-size:13px;font-weight:800;color:#5c7592;background:#f8fafd}
-  .lock-err{min-height:18px;margin-top:10px;font-size:11.5px;font-weight:700;color:#d6394c}
+  .lock-pad.is-locked{opacity:.45;pointer-events:none}
+  .lock-err{min-height:18px;margin-top:10px;font-size:11.5px;font-weight:700;color:#d6394c;line-height:1.5;padding:0 10px}
 
 /* ===== VAT CALC STYLE START ===== */
 :root{
@@ -1108,93 +1109,103 @@
   .rv-copy.done{background:var(--green);color:#fff;border-color:var(--green)}
   .rv-close2{display:block;width:100%;margin-top:6px;border:0;background:none;color:#7a8da5;font-size:12.5px;font-weight:700;padding:8px;cursor:pointer;font-family:inherit}
 
-  /* ===== 📞 문의 메모 · 사진 (inq-) ===== */
+  /* ===== 📞 문의 메모 · 사진 (inq-) — #cs-modal 과 같은 풀스크린 다크 스타일 ===== */
   .top-qacts{display:flex;align-items:center;gap:4px}
   @media (max-width:350px){
     .top-head-row{gap:6px}
     .top-qacts{gap:3px}
     .top-qacts .rv-open-btn{font-size:10px;padding:6px 7px;gap:3px}
   }
-  .inq-modal{position:fixed;inset:0;z-index:960;background:rgba(10,22,40,.62);display:flex;align-items:flex-start;justify-content:center;padding:calc(14px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch}
-  .inq-modal[hidden]{display:none}
-  .inq-box{position:relative;width:100%;max-width:420px;margin:auto 0;background:#fff;border-radius:22px;padding:16px 14px 14px;box-shadow:0 18px 44px rgba(8,20,38,.38);animation:rvUp .2s ease both;color:var(--text)}
-  .inq-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:0 2px}
-  .inq-ttl{font-size:16.5px;font-weight:900;color:var(--navy);letter-spacing:-.02em;margin:0;line-height:1.25}
-  .inq-x{flex:0 0 auto;width:30px;height:30px;border:0;border-radius:50%;background:#f2f6fb;color:#5c7592;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-  .inq-x svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-  .inq-form{background:#f6f9fd;border:1px solid #e3ebf5;border-radius:16px;padding:11px;display:flex;flex-direction:column;gap:8px}
-  .inq-frow{display:flex;align-items:center;gap:8px}
-  .inq-lbl{flex:0 0 auto;font-size:11.5px;font-weight:800;color:#5c7592;white-space:nowrap;letter-spacing:-.01em}
-  .inq-inp{width:100%;box-sizing:border-box;border:1.5px solid #d5e1ef;border-radius:12px;background:#fff;color:#12233c;font-family:inherit;font-size:16px;font-weight:700;padding:10px 12px;outline:none;letter-spacing:-.01em;line-height:1.25;-webkit-appearance:none;appearance:none}
-  .inq-inp:focus{border-color:#2c6fb8;box-shadow:0 0 0 3px rgba(44,111,184,.13)}
-  .inq-inp-back{flex:1 1 auto;min-width:0;text-align:center;font-size:18px;font-weight:900;letter-spacing:.22em;padding-left:18px}
-  .inq-inp-back::placeholder{font-size:13px;font-weight:600;color:#8da0b8;letter-spacing:-.01em}
-  .inq-memo{width:100%;box-sizing:border-box;min-height:70px;resize:vertical;border:1.5px solid #d5e1ef;border-radius:12px;background:#fff;color:#12233c;font-family:inherit;font-size:16px;font-weight:600;line-height:1.5;padding:10px 12px;outline:none;letter-spacing:-.01em;-webkit-appearance:none;appearance:none}
-  .inq-memo:focus{border-color:#2c6fb8;box-shadow:0 0 0 3px rgba(44,111,184,.13)}
-  .inq-memo::placeholder{color:#8da0b8;font-weight:600;font-size:13px}
-  .inq-fbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .inq-addbtn{display:inline-flex;align-items:center;gap:5px;border:1.5px dashed #b8c9de;background:#fff;color:#2c4a6e;border-radius:11px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;letter-spacing:-.01em;white-space:nowrap;-webkit-tap-highlight-color:transparent}
-  .inq-addbtn:active{background:#eef4fb}
-  .inq-addbtn input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);pointer-events:none}
-  .inq-fcnt{font-size:11px;font-weight:700;color:#7b8ea6;font-variant-numeric:tabular-nums}
-  .inq-thumbs{display:flex;gap:6px;flex-wrap:wrap}
-  .inq-thumbs:empty{display:none}
-  .inq-th{position:relative;flex:0 0 auto;width:58px;height:58px;border-radius:10px;overflow:hidden;background:#e8eef6}
-  .inq-th img{width:100%;height:100%;object-fit:cover;display:block}
-  .inq-th.is-load{background:linear-gradient(90deg,#eef3f9,#dfe9f4,#eef3f9);background-size:200% 100%;animation:inqSh 1.2s linear infinite}
-  @keyframes inqSh{to{background-position:-200% 0}}
-  .inq-th-x{position:absolute;top:2px;right:2px;width:19px;height:19px;border:0;border-radius:50%;background:rgba(12,22,38,.78);color:#fff;font-size:10px;line-height:1;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-  .inq-fmsg{font-size:11.5px;font-weight:800;color:#c2410c;line-height:1.4}
-  .inq-fmsg:empty{display:none}
-  .inq-fbtns{display:flex;align-items:center;gap:7px}
-  .inq-save{flex:1 1 auto;border:0;border-radius:12px;background:var(--navy);color:#fff;font-family:inherit;font-size:14px;font-weight:900;padding:12px 10px;cursor:pointer;letter-spacing:-.01em}
-  .inq-save:active{transform:scale(.98);opacity:.92}
-  .inq-save[disabled]{opacity:.55;cursor:default}
-  .inq-cancel{flex:0 0 auto;border:1.5px solid #d5e1ef;background:#fff;color:#48607d;border-radius:12px;padding:11px 14px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
-  .inq-cancel[hidden]{display:none}
-  .inq-hint{font-size:10.5px;font-weight:600;color:#8da0b8;line-height:1.45}
-  .inq-searchwrap{margin-top:13px}
-  .inq-search{display:flex;align-items:center;gap:6px;background:#f3f7fc;border:1.5px solid #cfdcea;border-radius:12px;padding:3px 5px 3px 10px}
-  .inq-search:focus-within{border-color:#2c6fb8;background:#fff;box-shadow:0 0 0 3px rgba(44,111,184,.13)}
-  .inq-sicon{flex:0 0 auto;font-size:12.5px;line-height:1}
-  .inq-sinp{flex:1 1 auto;min-width:0;border:0;outline:none;background:transparent;font-family:inherit;font-size:16px;font-weight:700;color:#12233c;padding:8px 0;letter-spacing:-.01em;-webkit-appearance:none;appearance:none}
-  .inq-sinp::placeholder{font-size:12.5px;font-weight:600;color:#8ba0b8;letter-spacing:-.02em}
-  .inq-sinp::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
-  .inq-sclr{flex:0 0 auto;width:28px;height:28px;border:0;border-radius:50%;background:#dbe6f2;color:#41597a;font-size:12px;font-weight:800;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .inq-head-btns{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .inq-add-top{flex:0 0 auto;border:0;background:linear-gradient(180deg,#fde047,#facc15);color:#1b2a44;border-radius:10px;padding:7px 13px;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;letter-spacing:-.01em;white-space:nowrap;box-shadow:0 2px 8px rgba(250,204,21,.25)}
+  .inq-add-top:active{transform:scale(.96);background:#e8bf00}
+  .inq-sclr{flex:0 0 auto;width:28px;height:28px;border:0;border-radius:50%;background:#2a3a55;color:#dbe6f5;font-size:12px;font-weight:800;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
   .inq-sclr[hidden]{display:none}
-  .inq-sclr:active{background:#c9d9ea}
-  .inq-sbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:7px 2px 0;flex-wrap:wrap}
-  .inq-count{display:inline-flex;align-items:center;font-size:11.5px;font-weight:800;color:#31527a;background:#e8f1fb;border:1px solid #cfe0f2;border-radius:9px;padding:3px 8px;line-height:1.3;letter-spacing:-.01em}
-  .inq-count.is-hit{background:#fff6d6;color:#7a5a00;border-color:#f0d98a}
-  .inq-count.is-empty{background:#fdeaea;color:#b42318;border-color:#f5c2c0}
-  .inq-sync{font-size:10.5px;font-weight:700;color:#8ba0b8;white-space:nowrap}
-  .inq-sync.is-off{color:#c0392b}
-  .inq-sync.is-pend{color:#b45309}
-  .inq-list{display:flex;flex-direction:column;gap:9px;margin-top:9px}
-  .inq-card{background:#fff;border:1px solid #dfe8f2;border-radius:15px;padding:11px 12px;box-shadow:0 2px 6px rgba(20,44,74,.05)}
-  .inq-card-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .inq-badge{display:inline-flex;align-items:center;justify-content:center;background:var(--yellow);color:#14294a;font-size:13px;font-weight:900;letter-spacing:.04em;border-radius:8px;padding:4px 8px;line-height:1;font-variant-numeric:tabular-nums}
-  .inq-badge.is-none{background:#e8eef6;color:#6b7f9b;letter-spacing:-.01em;font-size:11.5px}
-  .inq-when{font-size:11px;font-weight:700;color:#7b8ea6;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-  .inq-pend{font-size:10px;font-weight:800;color:#b45309;background:#fff4dd;border:1px solid #f3d59b;border-radius:7px;padding:2px 6px;line-height:1.2}
-  .inq-act{margin-left:auto;display:flex;gap:5px}
-  .inq-btn{border:1px solid #d5e1ef;background:#f5f9fd;color:#31527a;border-radius:8px;padding:5px 9px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;line-height:1.2;-webkit-tap-highlight-color:transparent}
-  .inq-btn.del{background:#fff1f1;border-color:#f5c9c9;color:#c0392b}
-  .inq-btn:active{transform:scale(.96)}
-  .inq-body-txt{margin-top:7px;font-size:13.5px;font-weight:600;line-height:1.5;color:#1d314c;white-space:pre-wrap;overflow-wrap:anywhere}
-  .inq-photos{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:1px;-webkit-overflow-scrolling:touch}
-  .inq-photos:empty{display:none}
-  .inq-pimg{position:relative;flex:0 0 auto;width:60px;height:60px;border-radius:10px;overflow:hidden;background:#e8eef6;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .inq-pimg img{width:100%;height:100%;object-fit:cover;display:block}
-  .inq-pimg.is-load{background:linear-gradient(90deg,#eef3f9,#dfe9f4,#eef3f9);background-size:200% 100%;animation:inqSh 1.2s linear infinite}
-  .inq-pimg:active{opacity:.85}
-  .inq-empty{padding:24px 10px 18px;text-align:center;color:#7b8ea6;font-size:12.5px;font-weight:700;line-height:1.65}
-  .inq-empty b{color:#23395a}
+  .inq-sclr:active{background:#3a4e6e}
+  .inq-sync{font-size:11px;font-weight:700;color:#8fa3be;white-space:nowrap;letter-spacing:-.01em}
+  .inq-sync.is-off{color:#fda4af}
+  .inq-sync.is-pend{color:#fcd34d}
+  .inq-list{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:11px}
+  .inq-card{display:flex;gap:11px;width:100%;box-sizing:border-box;background:#162033;border:1px solid #27354d;border-radius:14px;padding:11px;color:#e6edf7;cursor:pointer}
+  .inq-card:active{background:#1a2740}
+  .inq-thumb{position:relative;flex:0 0 86px;width:86px;height:86px;border-radius:10px;overflow:hidden;background:#1f3b78;align-self:flex-start}
+  .inq-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .inq-thumb.is-load{background:linear-gradient(90deg,#1c2a44,#243757,#1c2a44);background-size:200% 100%;animation:inqSh 1.2s linear infinite}
+  @keyframes inqSh{to{background-position:-200% 0}}
+  .inq-thumb.is-none{background:linear-gradient(135deg,#1e2b42,#162033);display:flex;align-items:center;justify-content:center;color:#5f7696;font-size:10.5px;font-weight:700;border:1px dashed #33465f}
+  .inq-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+  .inq-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .inq-date{font-size:11px;color:#8fa3be;font-weight:700;letter-spacing:-.1px;font-variant-numeric:tabular-nums}
+  .inq-badge{display:inline-flex;align-items:center;justify-content:center;background:#ffd200;color:#14294a;font-size:13px;font-weight:900;letter-spacing:.04em;border-radius:8px;padding:4px 8px;line-height:1;font-variant-numeric:tabular-nums}
+  .inq-badge.is-none{background:#24344d;color:#8fa3be;letter-spacing:-.01em;font-size:11px;font-weight:800}
+  .inq-pend{font-size:10px;font-weight:800;color:#fcd34d;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.32);border-radius:7px;padding:2px 6px;line-height:1.2}
+  .inq-memo-txt{font-size:13.5px;font-weight:600;color:#d7e2f0;line-height:1.48;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;letter-spacing:-.01em}
+  .inq-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:3px}
+  .inq-view-txt{font-size:11px;font-weight:800;color:#7dd3fc;white-space:nowrap}
+  .inq-view-txt.is-none{color:#5f7696}
+  .inq-acts{display:flex;gap:5px}
+  .inq-btn{border:1px solid #34465f;background:#1f2d44;color:#dbe6f5;border-radius:9px;padding:5px 10px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;line-height:1.2;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
+  .inq-btn:active{transform:scale(.96);background:#27385a}
+  .inq-btn.del{background:rgba(244,63,94,.14);border-color:rgba(244,63,94,.38);color:#fda4af}
+  .inq-empty{max-width:480px;margin:26px auto;text-align:center;color:#8fa3be;font-size:13px;line-height:1.65}
+  .inq-empty b{color:#dbe6f5}
   @media (max-width:350px){
-    .inq-box{padding:14px 11px 12px}
-    .inq-th{width:52px;height:52px}
-    .inq-pimg{width:54px;height:54px}
+    .inq-thumb{flex-basis:76px;width:76px;height:76px}
+    .inq-card{gap:9px;padding:9px}
+    .inq-add-top{padding:7px 10px;font-size:12px}
+    .inq-btn{padding:5px 8px}
   }
+
+  /* ----- 문의 작성·수정 서브 모달 (아래에서 올라오는 시트, qs-) ----- */
+  .inq-sheet{position:fixed;inset:0;z-index:970;background:rgba(5,10,20,.72);display:flex;align-items:flex-end;justify-content:center}
+  .inq-sheet[hidden]{display:none}
+  .qs-box{width:100%;max-width:480px;max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#111c30;color:#e6edf7;border:1px solid #2a3d5a;border-bottom:0;border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(3,8,18,.5);animation:qsUp .22s ease both}
+  @keyframes qsUp{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+  .qs-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .qs-ttl{font-size:16.5px;font-weight:900;color:#fff;letter-spacing:-.02em;margin:0}
+  .qs-form{display:flex;flex-direction:column;gap:9px}
+  .qs-row{display:flex;align-items:center;gap:8px}
+  .qs-lbl{flex:0 0 auto;font-size:12px;font-weight:800;color:#9fb4cf;white-space:nowrap}
+  .qs-inp{width:100%;box-sizing:border-box;border:1.5px solid #2c3f5c;border-radius:12px;background:#0c1628;color:#fff;font-family:inherit;font-size:16px;font-weight:700;padding:11px 12px;outline:none;letter-spacing:-.01em;line-height:1.25;-webkit-appearance:none;appearance:none}
+  .qs-inp:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.16)}
+  .qs-inp-back{flex:1 1 auto;min-width:0;font-size:19px;font-weight:900;letter-spacing:.16em;padding:10px 14px}
+  .qs-inp-back::placeholder{font-size:13px;font-weight:600;color:#68809f;letter-spacing:-.01em}
+  .qs-memo{width:100%;box-sizing:border-box;min-height:86px;resize:vertical;border:1.5px solid #2c3f5c;border-radius:12px;background:#0c1628;color:#fff;font-family:inherit;font-size:16px;font-weight:600;line-height:1.5;padding:11px 12px;outline:none;letter-spacing:-.01em;-webkit-appearance:none;appearance:none}
+  .qs-memo:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.16)}
+  .qs-memo::placeholder{color:#68809f;font-weight:600;font-size:13.5px}
+  .qs-fbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .qs-addbtn{display:inline-flex;align-items:center;gap:5px;border:1.5px dashed #3a5478;background:#152640;color:#bfe3fb;border-radius:11px;padding:9px 13px;font-size:13px;font-weight:800;cursor:pointer;letter-spacing:-.01em;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+  .qs-addbtn:active{background:#1c3150}
+  .qs-addbtn input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);pointer-events:none}
+  .qs-fcnt{font-size:11.5px;font-weight:700;color:#8fa3be;font-variant-numeric:tabular-nums}
+  .qs-thumbs{display:flex;gap:7px;flex-wrap:wrap}
+  .qs-thumbs:empty{display:none}
+  .qs-th{position:relative;flex:0 0 auto;width:62px;height:62px;border-radius:11px;overflow:hidden;background:#1c2c46}
+  .qs-th img{width:100%;height:100%;object-fit:cover;display:block}
+  .qs-th.is-load{background:linear-gradient(90deg,#1c2a44,#243757,#1c2a44);background-size:200% 100%;animation:inqSh 1.2s linear infinite}
+  .qs-th-x{position:absolute;top:3px;right:3px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(6,12,24,.82);color:#fff;font-size:10px;line-height:1;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .qs-fmsg{font-size:12px;font-weight:800;color:#fda4af;line-height:1.4}
+  .qs-fmsg:empty{display:none}
+  .qs-btns{display:flex;align-items:center;gap:8px;margin-top:2px}
+  .qs-save{flex:1 1 auto;border:0;border-radius:12px;background:linear-gradient(180deg,#fde047,#facc15);color:#17263f;font-family:inherit;font-size:15px;font-weight:900;padding:13px 10px;cursor:pointer;letter-spacing:-.01em}
+  .qs-save:active{transform:scale(.985);background:#e8bf00}
+  .qs-save[disabled]{opacity:.55}
+  .qs-cancel{flex:0 0 auto;border:1.5px solid #2c3f5c;background:transparent;color:#b8c8dc;border-radius:12px;padding:12px 16px;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
+  .qs-cancel[hidden]{display:none}
+  .qs-hint{font-size:11px;font-weight:600;color:#6f86a4;line-height:1.5}
+
+  /* ===== 플레이스 타일 선택 팝업 (pl-) ===== */
+  button.sc{font-family:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;color:inherit}
+  .pl-modal{position:fixed;inset:0;z-index:965;background:rgba(10,22,40,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+  .pl-modal[hidden]{display:none}
+  .pl-box{position:relative;width:100%;max-width:300px;background:#fff;border-radius:22px;padding:20px 16px 16px;text-align:center;box-shadow:0 18px 44px rgba(8,20,38,.38);animation:rvUp .2s ease both}
+  .pl-ttl{font-size:16px;font-weight:900;color:var(--navy);letter-spacing:-.02em;margin:0 0 12px}
+  .pl-btns{display:flex;gap:8px}
+  .pl-btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;border-radius:13px;padding:13px 8px;font-family:inherit;font-size:14.5px;font-weight:900;cursor:pointer;border:0;letter-spacing:-.01em;line-height:1.15;text-decoration:none}
+  .pl-go{background:var(--navy);color:#fff}
+  .pl-go:active{background:var(--navy-3)}
+  .pl-photo{background:rgba(255,210,0,.22);color:#14335a;border:1px solid rgba(232,191,0,.6)}
+  .pl-photo:active{background:rgba(255,210,0,.38)}
 </style>
 </head>
 <body>
@@ -1273,9 +1284,6 @@
       <div class="top-row">
         <button type="button" class="stamp" id="cal-open" aria-label="달력 열기"><i></i>12-30(수) 09:37</button>
         <div class="top-btns">
-          <button type="button" class="lg-open-btn ins-open-btn" id="ph-open" aria-label="플레이스용 사진 보관함 열기">
-            <span>📷 사진</span><b class="ins-badge" id="ph-badge" hidden>0</b>
-          </button>
           <button type="button" class="lg-open-btn" id="lg-open" aria-label="매출 가계부 열기">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/><path d="M8 7h8M8 10.5h6"/></svg>
             <span>가계부</span>
@@ -1321,11 +1329,11 @@
     <section>
       <div class="shortcuts">
         <div class="sc-row r4">
-          <a class="sc" href="https://naver.me/5Ol2CpOj" target="_blank" rel="noopener">
+          <button type="button" class="sc" id="place-open" aria-label="플레이스 메뉴 열기 (플레이스·사진)">
             <span class="ic ic-place"><svg class="i"><use href="#i-pin"/></svg></span>
-            <span class="nm">플레이스</span>
+            <span class="nm">플레이스 <b class="sc-num" id="place-photo-num">0</b></span>
             <span class="sub">네이버 지도</span>
-          </a>
+          </button>
           <a class="sc" href="https://www.instagram.com/pocheon_car/" target="_blank" rel="noopener">
             <span class="ic ic-insta"><svg class="i"><use href="#i-camera"/></svg></span>
             <span class="nm">인스타</span>
@@ -1835,44 +1843,58 @@
   </div>
 </div>
 
-<!-- ===== 📞 문의 메모 · 사진 모달 (inq-) ===== -->
-<div class="inq-modal" id="inq-modal" hidden role="dialog" aria-modal="true" aria-label="문의 메모·사진">
-  <div class="inq-box" id="inq-box">
-    <div class="inq-hd">
-      <h2 class="inq-ttl">📞 문의 메모 · 사진</h2>
-      <button type="button" class="inq-x" id="inq-close" aria-label="문의 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
-    </div>
-    <form class="inq-form" id="inq-form" autocomplete="off">
-      <div class="inq-frow">
-        <span class="inq-lbl">뒷번호 4자리</span>
-        <input class="inq-inp inq-inp-back" id="inq-back" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="예: 4821" autocomplete="off" aria-label="뒷번호 4자리">
+<!-- ===== 📞 문의 메모 · 사진 (풀스크린 다크, #cs-modal 스타일) ===== -->
+<div class="cs-modal" id="inq-modal" hidden role="dialog" aria-modal="true" aria-label="문의 메모·사진">
+  <div class="cs-head">
+    <div class="cs-head-in">
+      <div class="cs-head-top">
+        <h2 class="cs-title">📞 문의 메모 · 사진</h2>
+        <div class="inq-head-btns">
+          <button type="button" class="inq-add-top" id="inq-add" aria-label="새 문의 추가">+ 추가</button>
+          <button type="button" class="cs-x" id="inq-close" aria-label="문의 닫기">닫기</button>
+        </div>
       </div>
-      <textarea class="inq-memo" id="inq-memo" rows="3" maxlength="2000" placeholder="메모 내용 · 문의·옵션·예약일 등" aria-label="메모 내용"></textarea>
-      <div class="inq-fbar">
-        <label class="inq-addbtn" for="inq-file">📷 사진 추가<input type="file" id="inq-file" accept="image/*" multiple></label>
-        <span class="inq-fcnt" id="inq-fcnt">0 / 8장</span>
-      </div>
-      <div class="inq-thumbs" id="inq-thumbs"></div>
-      <div class="inq-fmsg" id="inq-fmsg" role="alert"></div>
-      <div class="inq-fbtns">
-        <button type="submit" class="inq-save" id="inq-save">저장</button>
-        <button type="button" class="inq-cancel" id="inq-cancel" hidden>취소</button>
-      </div>
-      <div class="inq-hint">사진은 최대 8장 · 고르면 자동으로 줄여 저장 · 공기계 서버에만 비공개 보관</div>
-    </form>
-
-    <div class="inq-searchwrap">
-      <div class="inq-search">
-        <span class="inq-sicon" aria-hidden="true">🔍</span>
-        <input class="inq-sinp" id="inq-q" type="search" placeholder="뒷번호 4자리 또는 메모 내용 검색..." autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="문의 검색">
+      <form class="cs-form" id="inq-search-form" role="search" autocomplete="off">
+        <input class="cs-inp" id="inq-q" type="search" placeholder="뒷번호 4자리 또는 메모 내용 검색..." enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="뒷번호 또는 메모 내용 검색">
         <button type="button" class="inq-sclr" id="inq-sclr" hidden aria-label="검색어 지우기">✕</button>
-      </div>
-      <div class="inq-sbar">
-        <span class="inq-count" id="inq-count">저장된 문의 0건</span>
+        <button type="submit" class="cs-go" id="inq-go">검색</button>
+      </form>
+      <div class="cs-bar">
+        <div class="cs-chip is-plain" id="inq-count">저장된 문의 0건</div>
         <span class="inq-sync" id="inq-sync"></span>
       </div>
     </div>
+  </div>
+  <div class="cs-body" id="inq-body">
     <div class="inq-list" id="inq-list"></div>
+  </div>
+</div>
+
+<!-- ===== 📞 문의 작성·수정 서브 모달 (아래에서 올라오는 시트) ===== -->
+<div class="inq-sheet" id="inq-sheet" hidden role="dialog" aria-modal="true" aria-label="문의 작성">
+  <div class="qs-box">
+    <div class="qs-hd">
+      <h3 class="qs-ttl" id="inq-sheet-ttl">📞 새 문의 추가</h3>
+      <button type="button" class="cs-x" id="inq-sheet-x">닫기</button>
+    </div>
+    <form class="qs-form" id="inq-form" autocomplete="off">
+      <div class="qs-row">
+        <span class="qs-lbl">뒷번호 4자리</span>
+        <input class="qs-inp qs-inp-back" id="inq-back" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="예: 4821" autocomplete="off" aria-label="뒷번호 4자리">
+      </div>
+      <textarea class="qs-memo" id="inq-memo" rows="4" maxlength="2000" placeholder="메모 내용 · 문의·옵션·예약일 등" aria-label="메모 내용"></textarea>
+      <div class="qs-fbar">
+        <label class="qs-addbtn" for="inq-file">📷 사진 추가<input type="file" id="inq-file" accept="image/*" multiple></label>
+        <span class="qs-fcnt" id="inq-fcnt">0 / 8장</span>
+      </div>
+      <div class="qs-thumbs" id="inq-thumbs"></div>
+      <div class="qs-fmsg" id="inq-fmsg" role="alert"></div>
+      <div class="qs-btns">
+        <button type="submit" class="qs-save" id="inq-save">저장</button>
+        <button type="button" class="qs-cancel" id="inq-cancel" hidden>취소</button>
+      </div>
+      <div class="qs-hint">사진은 최대 8장 · 고르면 자동으로 줄여 저장 · 공기계 서버에만 비공개 보관</div>
+    </form>
   </div>
 </div>
 
@@ -1914,6 +1936,64 @@
     }
     return (a >>> 0);
   }
+  /* ---- PIN 오입력 경고·잠금 (v34) ----
+     · 3회·6회·9회… 틀릴 때마다 공기계 서버 POST /pin_alert → 공기계가 #에이전트 웹훅으로 경고 발송
+       (웹훅 주소는 공개 저장소인 이 페이지에 절대 넣지 않는다)
+     · 10회 이상 틀리면 이 화면에서도 10분 입력 잠금 + 카운트다운, 성공하면 카운트 초기화 */
+  var PIN_FAIL_KEY = 'pocheonAdminPinFails_v1';
+  var PIN_LOCK_UNTIL_KEY = 'pocheonAdminPinLockUntil_v1';
+  var PIN_ALERT_EVERY = 3;
+  var PIN_LOCK_AT = 10;
+  var PIN_LOCK_MS = 10 * 60 * 1000;
+  function pinServerBase(){
+    try{
+      var links = document.querySelectorAll('.shortcuts a.sc');
+      for(var i = 0; i < links.length; i++){
+        var t = links[i].textContent || '';
+        if(t.indexOf('공기계') >= 0 || t.indexOf('서버') >= 0){
+          var u = new URL(links[i].getAttribute('href'), location.href);
+          if(u && u.origin && u.origin !== 'null') return u.origin;
+        }
+      }
+    }catch(e){}
+    return 'https://ray-enrolled-rely-knitting.trycloudflare.com';
+  }
+  function sendPinAlertToServer(){
+    try{
+      fetch(pinServerBase() + '/pin_alert', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}).catch(function(){});
+    }catch(e){}
+  }
+  var pinFails = 0, pinLockUntil = 0, pinLockTimer = null;
+  try{ pinFails = parseInt(window.localStorage.getItem(PIN_FAIL_KEY) || '0', 10) || 0; }catch(e){}
+  try{ pinLockUntil = parseInt(window.localStorage.getItem(PIN_LOCK_UNTIL_KEY) || '0', 10) || 0; }catch(e){}
+  function savePinGuard(){
+    try{
+      window.localStorage.setItem(PIN_FAIL_KEY, String(pinFails));
+      if(pinLockUntil) window.localStorage.setItem(PIN_LOCK_UNTIL_KEY, String(pinLockUntil));
+      else window.localStorage.removeItem(PIN_LOCK_UNTIL_KEY);
+    }catch(e){}
+  }
+  function pinLockLeft(){ return Math.max(0, pinLockUntil - Date.now()); }
+  function fmtPinLeft(ms){
+    var s = Math.ceil(ms / 1000), m = Math.floor(s / 60); s = s % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function renderPinLock(){
+    var left = pinLockLeft();
+    if(left <= 0){
+      if(pinLockUntil){
+        pinLockUntil = 0; pinFails = 0; savePinGuard();
+        if(lockErr) lockErr.textContent = '';
+        if(lockPad) lockPad.classList.remove('is-locked');
+      }
+      if(pinLockTimer){ clearInterval(pinLockTimer); pinLockTimer = null; }
+      return false;
+    }
+    if(lockErr) lockErr.textContent = '🔒 ' + PIN_LOCK_AT + '회 오입력으로 잠겼어요 · ' + fmtPinLeft(left) + ' 후 다시 시도';
+    if(lockPad) lockPad.classList.add('is-locked');
+    if(!pinLockTimer) pinLockTimer = setInterval(renderPinLock, 1000);
+    return true;
+  }
   var unlocked = false;
   try{ unlocked = window.localStorage.getItem(LOCK_KEY) === '1'; }catch(e){}
   if(!unlocked && lockEl){
@@ -1931,6 +2011,7 @@
       lockPad.addEventListener('click', function(ev){
         var btn = ev.target.closest ? ev.target.closest('.lock-key') : null;
         if(!btn) return;
+        if(renderPinLock()) return;   // 잠긴 동안은 입력 무시
         var k = btn.getAttribute('data-k');
         if(lockErr) lockErr.textContent = '';
         if(k === 'clear'){ pin = ''; renderDots(); return; }
@@ -1940,16 +2021,28 @@
           renderDots();
           if(pin.length === 4){
             if(hashPin(pin) === 1479370463){
+              pinFails = 0; pinLockUntil = 0; savePinGuard();
+              if(pinLockTimer){ clearInterval(pinLockTimer); pinLockTimer = null; }
               try{ window.localStorage.setItem(LOCK_KEY, '1'); }catch(e){}
               lockEl.hidden = true;
             } else {
-              if(lockErr) lockErr.textContent = '비밀번호가 맞지 않습니다';
+              pinFails += 1;
+              if(pinFails % PIN_ALERT_EVERY === 0) sendPinAlertToServer();
+              if(pinFails >= PIN_LOCK_AT){
+                pinLockUntil = Date.now() + PIN_LOCK_MS;
+                savePinGuard();
+                renderPinLock();
+              } else {
+                savePinGuard();
+                if(lockErr) lockErr.textContent = '비밀번호가 맞지 않습니다' + (pinFails >= 2 ? ' (' + pinFails + '회 오입력)' : '');
+              }
               window.setTimeout(function(){ pin = ''; renderDots(); }, 250);
             }
           }
         }
       });
     }
+    renderPinLock();   // 새로고침해도 잠금 중이면 카운트다운 유지
   }
 
   var toast = document.getElementById('toast');
@@ -4211,6 +4304,37 @@
 </script>
 <!-- ===== MEMO PAD SCRIPT END ===== -->
 
+<!-- ===== 플레이스 타일 선택 팝업 (플레이스 / 사진) ===== -->
+<div class="pl-modal" id="pl-modal" hidden role="dialog" aria-modal="true" aria-label="플레이스 메뉴">
+  <div class="pl-box">
+    <button type="button" class="rv-x" id="pl-close" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <div class="pl-ttl">플레이스</div>
+    <div class="pl-btns">
+      <a class="pl-btn pl-go" id="pl-go" href="https://naver.me/5Ol2CpOj" target="_blank" rel="noopener">플레이스</a>
+      <button type="button" class="pl-btn pl-photo" id="pl-photo">사진</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var tile = document.getElementById('place-open');
+  var modal = document.getElementById('pl-modal');
+  if(!tile || !modal) return;
+  var closeBtn = document.getElementById('pl-close');
+  var goBtn = document.getElementById('pl-go');
+  var photoBtn = document.getElementById('pl-photo');
+  function openPl(){ modal.hidden = false; }
+  function closePl(){ modal.hidden = true; }
+  tile.addEventListener('click', openPl);
+  if(closeBtn) closeBtn.addEventListener('click', closePl);
+  if(photoBtn) photoBtn.addEventListener('click', closePl);
+  if(goBtn) goBtn.addEventListener('click', function(){ setTimeout(closePl, 60); });
+  modal.addEventListener('click', function(ev){ if(ev.target === modal) closePl(); });
+  document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && !modal.hidden){ closePl(); ev.preventDefault(); } });
+  window.__placeMenu = { open: openPl, close: closePl };
+})();
+</script>
+
 <!-- ===== 플레이스용 사진 보관함 모달 ===== -->
 <div class="ins-modal" id="ph-modal" hidden role="dialog" aria-modal="true" aria-label="플레이스용 사진 보관함">
   <div class="ins-m-head">
@@ -4236,12 +4360,14 @@
   var K_DEL = 'pocheon_admin_photo_del_v1';
 
   var openBtn = document.getElementById('ph-open');
+  var plPhotoBtn = document.getElementById('pl-photo');
   var badgeEl = document.getElementById('ph-badge');
+  var tileNumEl = document.getElementById('place-photo-num');
   var modal = document.getElementById('ph-modal');
   var closeBtn = document.getElementById('ph-close');
   var cntEl = document.getElementById('ph-cnt');
   var listEl = document.getElementById('ph-list');
-  if(!openBtn || !modal || !listEl) return;
+  if(!modal || !listEl) return;
 
   var serverPhotos = [];
   var serverDeleted = {};
@@ -4283,6 +4409,7 @@
       badgeEl.textContent = String(items.length);
       badgeEl.hidden = items.length === 0;
     }
+    if(tileNumEl) tileNumEl.textContent = String(items.length);
     listEl.innerHTML = '';
     if(!items.length){
       var emp = document.createElement('div');
@@ -4387,10 +4514,13 @@
       .catch(function(){});
   }
 
-  openBtn.addEventListener('click', function(){
+  function openPh(){
     modal.hidden = false;
     loadPhotos();
-  });
+  }
+  if(openBtn) openBtn.addEventListener('click', openPh);
+  if(plPhotoBtn) plPhotoBtn.addEventListener('click', openPh);
+  window.openPhModal = openPh;
   if(closeBtn){
     closeBtn.addEventListener('click', function(){ modal.hidden = true; });
   }
@@ -6511,17 +6641,28 @@
 })();
 </script>
 <script>
-/* ===== 📞 문의 메모 · 사진 관리 모달 (inq-) ===== */
+/* ===== 📞 문의 메모 · 사진 (inq-) — 풀스크린 다크 검색·목록 + 작성/수정 서브 모달 ===== */
 (function(){
   var modal = document.getElementById('inq-modal');
+  var sheet = document.getElementById('inq-sheet');
   var viewer = document.getElementById('inq-viewer');
   var openBtn = document.getElementById('inq-open');
-  if(!modal || !viewer || !openBtn) return;
+  if(!modal || !sheet || !viewer || !openBtn) return;
 
   var PIN = '0925';
   var MAX_PHOTOS = 8;
   var LS_KEY = 'pocheon_inq_cache_v1';
 
+  var addBtn = document.getElementById('inq-add');
+  var closeBtn = document.getElementById('inq-close');
+  var searchForm = document.getElementById('inq-search-form');
+  var qEl = document.getElementById('inq-q');
+  var clrBtn = document.getElementById('inq-sclr');
+  var cntEl = document.getElementById('inq-count');
+  var syncEl = document.getElementById('inq-sync');
+  var listEl = document.getElementById('inq-list');
+  var sheetTtl = document.getElementById('inq-sheet-ttl');
+  var sheetX = document.getElementById('inq-sheet-x');
   var form = document.getElementById('inq-form');
   var backEl = document.getElementById('inq-back');
   var memoEl = document.getElementById('inq-memo');
@@ -6531,12 +6672,6 @@
   var fmsgEl = document.getElementById('inq-fmsg');
   var saveBtn = document.getElementById('inq-save');
   var cancelBtn = document.getElementById('inq-cancel');
-  var closeBtn = document.getElementById('inq-close');
-  var qEl = document.getElementById('inq-q');
-  var clrBtn = document.getElementById('inq-sclr');
-  var cntEl = document.getElementById('inq-count');
-  var syncEl = document.getElementById('inq-sync');
-  var listEl = document.getElementById('inq-list');
   var vTitle = document.getElementById('inq-v-title');
   var vCount = document.getElementById('inq-v-count');
   var vStage = document.getElementById('inq-v-stage');
@@ -6899,7 +7034,7 @@
     for(var i = 0; i < imgs.length; i++){
       (function(img){
         var pid = img.getAttribute('data-pid');
-        if(photoCache[pid]){ img.src = photoCache[pid]; return; }
+        if(photoCache[pid]){ img.src = photoCache[pid]; var w0 = img.parentNode; if(w0) w0.classList.remove('is-load'); return; }
         var p = findPhotoAnywhere(pid);
         if(!p || p.local) return;
         loadPhoto(p).then(function(u){
@@ -6910,33 +7045,45 @@
   }
   function cardHtml(it){
     var edited = !!(it.updated_at && it.created_at && it.updated_at !== it.created_at);
+    var ph = it.photos || [];
+    var thumb;
+    if(ph.length){
+      var p0 = ph[0];
+      thumb = '<div class="inq-thumb' + (photoCache[p0.id] ? '' : ' is-load') + '">'
+        + '<img data-pid="' + esc(p0.id) + '" alt="대표 사진">'
+        + '<span class="cs-pcnt">사진 ' + ph.length + '장</span></div>';
+    } else {
+      thumb = '<div class="inq-thumb is-none"><span>사진 없음</span></div>';
+    }
     var back = it.back4
       ? '<span class="inq-badge">' + esc(it.back4) + '</span>'
       : '<span class="inq-badge is-none">번호 없음</span>';
-    var ph = (it.photos || []).map(function(p, i){
-      return '<button type="button" class="inq-pimg' + (photoCache[p.id] ? '' : ' is-load') + '" data-act="view" data-iid="' + esc(it.id) + '" data-pi="' + i + '" aria-label="사진 ' + (i + 1) + ' 크게 보기"><img data-pid="' + esc(p.id) + '" alt=""></button>';
-    }).join('');
     return '<div class="inq-card" data-iid="' + esc(it.id) + '">'
-      + '<div class="inq-card-top">' + back
-      + '<span class="inq-when">' + esc(fmtWhen(it.updated_at || it.created_at, edited)) + '</span>'
-      + (it._pending ? '<span class="inq-pend">전송 대기</span>' : '')
-      + '<span class="inq-act">'
-      +   '<button type="button" class="inq-btn" data-act="edit" data-iid="' + esc(it.id) + '">수정</button>'
-      +   '<button type="button" class="inq-btn del" data-act="del" data-iid="' + esc(it.id) + '">삭제</button>'
-      + '</span></div>'
-      + (it.memo ? '<div class="inq-body-txt">' + esc(it.memo) + '</div>' : '')
-      + (ph ? '<div class="inq-photos">' + ph + '</div>' : '')
-      + '</div>';
+      + thumb
+      + '<div class="inq-info">'
+      +   '<div class="inq-meta">' + back
+      +     '<span class="inq-date">' + esc(fmtWhen(it.updated_at || it.created_at, edited)) + '</span>'
+      +     (it._pending ? '<span class="inq-pend">전송 대기</span>' : '')
+      +   '</div>'
+      +   (it.memo ? '<div class="inq-memo-txt">' + esc(it.memo) + '</div>' : '')
+      +   '<div class="inq-foot">'
+      +     (ph.length ? '<span class="inq-view-txt">사진 보기 &gt;</span>' : '<span class="inq-view-txt is-none">사진 없음</span>')
+      +     '<span class="inq-acts">'
+      +       '<button type="button" class="inq-btn" data-act="edit" data-iid="' + esc(it.id) + '">수정</button>'
+      +       '<button type="button" class="inq-btn del" data-act="del" data-iid="' + esc(it.id) + '">삭제</button>'
+      +     '</span>'
+      +   '</div>'
+      + '</div></div>';
   }
   function render(){
     if(!listEl) return;
     var list = filterItems();
     var q = (query || '').trim();
     if(q){
-      if(list.length){ cntEl.className = 'inq-count is-hit'; cntEl.textContent = '검색 결과 ' + list.length + '건'; }
-      else { cntEl.className = 'inq-count is-empty'; cntEl.textContent = '검색 결과 없음'; }
+      if(list.length){ cntEl.className = 'cs-chip'; cntEl.textContent = '검색 결과 ' + list.length + '건'; }
+      else { cntEl.className = 'cs-chip is-empty'; cntEl.textContent = '검색 결과 없음'; }
     } else {
-      cntEl.className = 'inq-count';
+      cntEl.className = 'cs-chip is-plain';
       cntEl.textContent = '저장된 문의 ' + items.length + '건';
     }
     if(clrBtn) clrBtn.hidden = !q;
@@ -6948,7 +7095,7 @@
     if(!list.length){
       listEl.innerHTML = q
         ? '<div class="inq-empty"><b>\'' + esc(q) + '\'</b>와 일치하는 문의가 없어요.<br>뒷번호 4자리나 메모의 다른 단어로 검색해 보세요.</div>'
-        : '<div class="inq-empty">아직 저장된 문의가 없어요.<br>위에서 뒷번호·메모·사진을 적고 <b>저장</b>해 보세요.</div>';
+        : '<div class="inq-empty">아직 저장된 문의가 없어요.<br>오른쪽 위 <b>+ 추가</b>로 첫 문의를 적어 보세요.</div>';
       return;
     }
     listEl.innerHTML = list.map(cardHtml).join('');
@@ -6993,7 +7140,7 @@
     thumbsEl.innerHTML = draftPhotos.map(function(p, i){
       var src = p.data || photoCache[p.id] || '';
       var inner = src ? '<img src="' + esc(src) + '" alt="첨부 사진 ' + (i + 1) + '">' : '';
-      return '<span class="inq-th' + (src ? '' : ' is-load') + '">' + inner + '<button type="button" class="inq-th-x" data-rm="' + i + '" aria-label="사진 빼기">✕</button></span>';
+      return '<span class="qs-th' + (src ? '' : ' is-load') + '">' + inner + '<button type="button" class="qs-th-x" data-rm="' + i + '" aria-label="사진 빼기">✕</button></span>';
     }).join('');
     draftPhotos.forEach(function(p){
       if(p.data || photoCache[p.id]) return;
@@ -7002,7 +7149,7 @@
     });
   }
 
-  /* ---------- 입력 폼 ---------- */
+  /* ---------- 작성·수정 시트 ---------- */
   function resetForm(){
     editingId = null;
     if(backEl) backEl.value = '';
@@ -7010,9 +7157,27 @@
     if(fileEl) fileEl.value = '';
     draftPhotos = [];
     renderDraft();
-    if(saveBtn) saveBtn.textContent = '저장';
-    if(cancelBtn) cancelBtn.hidden = true;
     setMsg('');
+  }
+  function openSheet(mode){
+    if(mode === 'edit'){
+      if(sheetTtl) sheetTtl.textContent = '✏️ 문의 수정';
+      if(saveBtn) saveBtn.textContent = '수정 완료';
+      if(cancelBtn) cancelBtn.hidden = false;
+    } else {
+      if(sheetTtl) sheetTtl.textContent = '📞 새 문의 추가';
+      if(saveBtn) saveBtn.textContent = '저장';
+      if(cancelBtn) cancelBtn.hidden = true;
+    }
+    sheet.hidden = false;
+    try{ sheet.scrollTop = 0; }catch(e){}
+    setTimeout(function(){
+      try{ (mode === 'edit' ? memoEl : backEl).focus({preventScroll: true}); }catch(e){}
+    }, 60);
+  }
+  function closeSheet(){
+    sheet.hidden = true;
+    resetForm();
   }
   function startEdit(id){
     var it = findItem(id);
@@ -7022,12 +7187,8 @@
     memoEl.value = it.memo || '';
     draftPhotos = (it.photos || []).map(function(p){ return {id: p.id, url: p.url || ''}; });
     renderDraft();
-    saveBtn.textContent = '수정 완료';
-    cancelBtn.hidden = false;
     setMsg('');
-    try{ modal.scrollTop = 0; }catch(e){}
-    render();
-    try{ memoEl.focus({preventScroll: true}); }catch(e){ try{ memoEl.focus(); }catch(e2){} }
+    openSheet('edit');
   }
   function saveForm(){
     var back4 = (backEl.value || '').replace(/\D/g, '').slice(0, 4);
@@ -7065,9 +7226,9 @@
     upsertItem(optimistic);
     pending.push({op: 'save', id: id, payload: {id: id, back4: back4, memo: memo, photos: payloadPhotos}});
     persistLocal();
-    resetForm();
+    closeSheet();
     render();
-    toast('문의를 저장했어요');
+    toast(online ? (editing ? '문의를 수정했어요' : '문의를 저장했어요') : '오프라인 저장 · 연결되면 자동 전송');
     flushPending();
   }
 
@@ -7083,7 +7244,7 @@
     pending = pending.filter(function(op){ return !(op.op === 'save' && op.id === id); });
     items = items.filter(function(x){ return x.id !== id; });
     pending.push({op: 'delete', id: id});
-    if(editingId === id) resetForm();
+    if(editingId === id) closeSheet();
     persistLocal();
     render();
     toast('문의를 삭제했어요');
@@ -7134,21 +7295,27 @@
   /* ---------- 열기 / 닫기 ---------- */
   function openModal(){
     modal.hidden = false;
+    sheet.hidden = true;
     loadLocal().then(loadPhotoCache).then(function(){
       render();
+      setTimeout(function(){ try{ qEl.focus({preventScroll: true}); }catch(e){} }, 60);
     }).then(function(){
       return syncFromServer();
     });
   }
   function closeModal(){
     if(!viewer.hidden) closeViewer();
+    if(!sheet.hidden) closeSheet();
     modal.hidden = true;
   }
 
   /* ---------- 이벤트 ---------- */
   openBtn.addEventListener('click', openModal);
   closeBtn.addEventListener('click', closeModal);
-  modal.addEventListener('click', function(ev){ if(ev.target === modal) closeModal(); });
+  if(addBtn) addBtn.addEventListener('click', function(){ resetForm(); openSheet('add'); });
+  if(sheetX) sheetX.addEventListener('click', closeSheet);
+  if(cancelBtn) cancelBtn.addEventListener('click', closeSheet);
+  sheet.addEventListener('click', function(ev){ if(ev.target === sheet) closeSheet(); });
 
   if(backEl) backEl.addEventListener('input', function(){
     var v = backEl.value.replace(/\D/g, '').slice(0, 4);
@@ -7174,18 +7341,23 @@
   });
 
   if(thumbsEl) thumbsEl.addEventListener('click', function(ev){
-    var b = ev.target && ev.target.closest ? ev.target.closest('.inq-th-x') : null;
+    var b = ev.target && ev.target.closest ? ev.target.closest('.qs-th-x') : null;
     if(!b) return;
     var i = Number(b.getAttribute('data-rm'));
     if(!isNaN(i) && draftPhotos[i]){ draftPhotos.splice(i, 1); renderDraft(); }
   });
 
   if(form) form.addEventListener('submit', function(ev){ ev.preventDefault(); saveForm(); });
-  if(cancelBtn) cancelBtn.addEventListener('click', function(){ resetForm(); render(); });
 
   if(qEl) qEl.addEventListener('input', function(){
     query = qEl.value || '';
     render();
+  });
+  if(searchForm) searchForm.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    query = qEl ? (qEl.value || '') : '';
+    render();
+    if(qEl) try{ qEl.blur(); }catch(e){}
   });
   if(clrBtn) clrBtn.addEventListener('click', function(){
     qEl.value = ''; query = ''; render();
@@ -7193,13 +7365,19 @@
   });
 
   if(listEl) listEl.addEventListener('click', function(ev){
-    var b = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
-    if(!b) return;
-    var act = b.getAttribute('data-act');
-    var iid = b.getAttribute('data-iid');
-    if(act === 'edit') startEdit(iid);
-    else if(act === 'del') requestDelete(iid);
-    else if(act === 'view') openViewer(iid, Number(b.getAttribute('data-pi')) || 0);
+    var t = ev.target;
+    var b = t && t.closest ? t.closest('[data-act]') : null;
+    if(b){
+      var act = b.getAttribute('data-act');
+      var iid = b.getAttribute('data-iid');
+      if(act === 'edit'){ startEdit(iid); return; }
+      if(act === 'del'){ requestDelete(iid); return; }
+    }
+    var card = t && t.closest ? t.closest('.inq-card') : null;
+    if(!card) return;
+    var id2 = card.getAttribute('data-iid');
+    var it = findItem(id2);
+    if(it && it.photos && it.photos.length) openViewer(id2, 0);
   });
 
   var vClose = document.getElementById('inq-v-close');
@@ -7231,7 +7409,11 @@
       else if(ev.key === 'ArrowRight'){ stepViewer(1); ev.preventDefault(); }
       return;
     }
-    if(!modal.hidden && ev.key === 'Escape'){ closeModal(); ev.preventDefault(); }
+    if(!modal.hidden && ev.key === 'Escape'){
+      if(!sheet.hidden) closeSheet();
+      else closeModal();
+      ev.preventDefault();
+    }
   });
 
   // 테스트/디버그용 훅
@@ -7239,7 +7421,8 @@
     open: openModal, close: closeModal, server: SERVER,
     state: function(){
       return {count: items.length, visible: filterItems().length, query: query, pending: pending.length,
-        online: online, editing: editingId, modalOpen: !modal.hidden, viewerOpen: !viewer.hidden, items: items};
+        online: online, editing: editingId, modalOpen: !modal.hidden, sheetOpen: !sheet.hidden,
+        viewerOpen: !viewer.hidden, items: items};
     },
     setQuery: function(v){ qEl.value = v; query = v; render(); }
   };
