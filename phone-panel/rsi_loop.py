@@ -293,6 +293,7 @@ def update_rsi_high_hits(high_state: dict, by_sym: dict,
 
 def run_once() -> None:
     """매 주기: rsi_config.json(기준선·종목·고점대비)을 읽어 계산하고 알림을 보낸다."""
+    t_run0 = time.monotonic()
     now_kst = datetime.now(check.KST)
     cfg = check.load_config()
     threshold = float(cfg["threshold"])
@@ -302,6 +303,7 @@ def run_once() -> None:
     names = cfg.get("names") if isinstance(cfg.get("names"), dict) else {}
 
     snaps = check.collect_snapshot(symbols)
+    t_collect = time.monotonic() - t_run0
 
     by_sym: dict[str, dict] = {}
     for s in snaps:
@@ -379,13 +381,32 @@ def run_once() -> None:
         "dd_start": dd_start,
         "dd_step": dd_step,
         "names": names,
-        # v29: 이번 사이클 차트 조회 집계 ({"full": n, "delta": n, "errors": n})
+        # v29: 이번 사이클 차트 조회 집계 — v30: full/delta/errors + seconds·http_requests·connects
         "fetch_stats": dict(getattr(check, "LAST_FETCH_STATS", {}) or {}),
+        # v31: 타이밍 진단 (조회·기록 전 소요, 직전 대기 실제/목표 초, run_once 전체 소요)
+        "timing": {
+            "collect_sec": round(t_collect, 1),
+            "pre_write_sec": round(time.monotonic() - t_run0, 1),
+            "wait_prev_sec": _LOOP_TIMING.get("last_wait_sec"),
+            "wait_prev_target": _LOOP_TIMING.get("last_wait_target"),
+            "wait_prev_woke": _LOOP_TIMING.get("last_wait_woke"),
+        },
         "stale_symbols": [sym for sym, row in by_sym.items() if row.get("stale")],
         "rows": list(by_sym.values()),
     }
     _write_latest(payload)
+    try:
+        _run_once_after_write(payload, now_kst, symbols, threshold, dd_start, dd_step, fresh)
+    finally:
+        try:
+            payload["timing"]["run_sec"] = round(time.monotonic() - t_run0, 1)
+            _write_latest(payload)
+        except OSError:
+            pass
 
+
+def _run_once_after_write(payload, now_kst, symbols, threshold, dd_start, dd_step, fresh) -> None:
+    """run_once 의 나머지(알림 계산·전송·상태 저장). v31에서 타이밍 기록을 위해 분리."""
     webhook_url = ""
     if WEBHOOK_FILE.exists():
         webhook_url = WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
@@ -564,6 +585,8 @@ def _config_stamp():
 
 
 _UNSET = object()
+# v31: 직전 대기/사이클 소요 시간 진단용 — rsi_latest.timing 으로 노출
+_LOOP_TIMING = {"last_wait_sec": None, "last_wait_target": None, "last_wait_woke": None}
 
 
 def _wait_next_cycle(max_seconds: float | None = None, config_stamp=_UNSET,
@@ -614,7 +637,12 @@ def main() -> None:
         except Exception as exc:
             print(f"[RSI 간격 계산 오류] {exc}")
             wait_sec = float(CYCLE_SECONDS)
-        if _wait_next_cycle(wait_sec, config_stamp=cfg_stamp):
+        t_wait0 = time.monotonic()
+        woke = _wait_next_cycle(wait_sec, config_stamp=cfg_stamp)
+        _LOOP_TIMING["last_wait_sec"] = round(time.monotonic() - t_wait0, 1)
+        _LOOP_TIMING["last_wait_target"] = round(float(wait_sec), 1)
+        _LOOP_TIMING["last_wait_woke"] = bool(woke)
+        if woke:
             if is_weekend_stop():
                 # 주말 대기 중 설정 변경 → 딱 1회만 갱신하고 다시 월 08:00까지 대기
                 cfg_stamp = _config_stamp()
