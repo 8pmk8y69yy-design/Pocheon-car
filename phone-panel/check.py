@@ -49,9 +49,11 @@ SYMBOLS = [(sym, LABELS[sym]) for sym in DEFAULT_SYMBOLS]
 # (key, 라벨, Yahoo interval, Yahoo range, 60분봉에서 n개씩 묶어 만들지)
 # v16: 60분봉·120분봉 제거 → 240분·일·주·월 4개 봉만 계산한다.
 # v25: MA60/120/200 지지선까지 계산하도록 조회 범위를 넓혔다.
-#      240m = 60m 봉 2y(약 8000개 → 240분봉 약 2000개) · 1d = 2y · 1wk = 5y · 1mo = max
+# v26: 240m용 60m 봉을 2y → 1y 로 조정(공기계 회선 실측 주기 개선). 1y 로도 미국 종목 ~1,030개·
+#      한국 종목 ~360개의 240분봉이 모여 MA200 까지 넉넉히 계산된다.
+#      240m = 60m 1y · 1d = 2y · 1wk = 5y · 1mo = max
 TFS = [
-    ("240m", "240분봉", "60m", "2y", 4),
+    ("240m", "240분봉", "60m", "1y", 4),
     ("1d", "일봉", "1d", "2y", 0),
     ("1wk", "주봉", "1wk", "5y", 0),
     ("1mo", "월봉", "1mo", "max", 0),
@@ -836,8 +838,8 @@ def collect_snapshot(symbols=None):
     for sym in symbols:
         label = name_map.get(sym) or LABELS.get(sym, sym)
         try:
-            # v25: 240분봉 지지선(MA200)까지 계산하도록 60m 2y · 1d 2y 를 받는다
-            chart60 = fetch_chart(sym, "60m", "2y")
+            # v25: 240분봉 지지선(MA200)까지 계산하도록 60m 범위를 넓혔다 (v26: 60m 1y · 1d 2y)
+            chart60 = fetch_chart(sym, "60m", "1y")
             daily = fetch_chart(sym, "1d", "2y")
             bars_60m = chart60["bars"]
             daily_closes = daily["bars"]
