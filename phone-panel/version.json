@@ -1,5 +1,5 @@
 {
- "version": 28,
- "notes": "차트 캐시 + 델타 조회(평소 60m 5d·1d 1mo·1wk 3mo·1mo 6mo 델타 병합, 하루 1회 KST 날짜 변경 시 Full) + 종목×봉 차트 병렬 조회(4 workers) + 리모컨 릴스 버튼 옆 인스타 릴스 대기열 개수 표기(IG_QUEUE)",
+ "version": 29,
+ "notes": "v27 차트 캐시+델타 조회(평소 60m 5d·1d 1mo·1wk 3mo·1mo 6mo 델타 병합, KST 날짜 변경 시 하루 1회 Full) + v28 종목×봉 차트 병렬 조회(4 workers) + v29 차트 HTTPS keep-alive 연결 재사용 + 시스템 알림(업데이트·Watchdog·새 주소)을 #에이전트 웹훅(agent_webhook.txt)으로 분리(#rsi 는 주식 알림 전용) + 리모컨 릴스 버튼 옆 대기열 개수(IG_QUEUE)",
  "files": ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 }

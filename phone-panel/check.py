@@ -25,10 +25,12 @@
 """
 
 import argparse
+import http.client
 import json
 import math
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -75,6 +77,8 @@ FULL_REFRESH_MAX_AGE_SEC = 24 * 3600
 # v28: 종목×봉 차트 요청을 병렬로 받는 일꾼 수 — 느린 회선에서도 요청 지연(연결·TLS)을 겹치게 해
 #      한 바퀴 갱신 주기를 줄인다. (32요청을 4개씩 나누어 동시에 받음)
 FETCH_WORKERS = 4
+# v29: 직전 collect_snapshot 의 차트 조회 집계 ({"full": n, "delta": n, "errors": n}) — rsi_latest 로 노출
+LAST_FETCH_STATS = {}
 # 봉 캐시 스펙: tf_code → {api_iv: 야후 interval, full_range: 하루 1회 전체 범위, delta_range: 평소 짧은 범위}
 TF_CACHE_SPECS = {
     tf_code: {"api_iv": api_iv, "full_range": rng, "delta_range": DELTA_RANGES.get(tf_code)}
@@ -521,28 +525,70 @@ def update_ma_support_alerts(ma_state, by_sym, recover_ratio=MA_SUPPORT_RECOVER_
 
 # ---------------------------------------------------------------- Yahoo Finance
 
+# v29: 차트 요청 HTTPS 연결 재사용(keep-alive) — 느린 회선에서 요청마다 연결·TLS 를 새로 맺느라
+#      생기는 지연을 줄인다. 연결은 스레드마다 하나를 두고, 오류·종료 응답이면 버리고 다시 맺는다.
+_YAHOO_HOST = "query1.finance.yahoo.com"
+_yahoo_local = threading.local()
+
+
+def _reset_yahoo_conn():
+    """지금 스레드의 야후 HTTPS 연결을 닫고 버린다 (다음 요청은 새로 연결)."""
+    conn = getattr(_yahoo_local, "conn", None)
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+    _yahoo_local.conn = None
+
+
+def _yahoo_chart_get(path, timeout=15):
+    """query1.finance.yahoo.com 차트 API GET — 스레드별 HTTPS 연결을 재사용한다 (v29 keep-alive).
+
+    반환: (raw_bytes, Content-Encoding 헤더)
+    """
+    conn = getattr(_yahoo_local, "conn", None)
+    if conn is None:
+        conn = http.client.HTTPSConnection(_YAHOO_HOST, timeout=timeout)
+        _yahoo_local.conn = conn
+    try:
+        conn.request("GET", path, headers={
+            "User-Agent": UA,
+            "Accept": "application/json",
+            "Accept-Encoding": "identity",
+            "Connection": "keep-alive",
+        })
+        resp = conn.getresponse()
+        enc = resp.getheader("Content-Encoding", "identity") or "identity"
+        status = resp.status
+        will_close = bool(getattr(resp, "will_close", False))
+        raw = resp.read(2_097_153)
+        if will_close:
+            _reset_yahoo_conn()
+        if status != 200:
+            raise ValueError(f"HTTP {status}")
+        return raw, enc
+    except Exception:
+        _reset_yahoo_conn()
+        raise
+
+
 def fetch_chart(symbol, interval, rng, retries=2):
     """Yahoo Finance 차트 API에서 봉 데이터와 meta 를 가져온다.
 
-    반환: {"bars": [(timestamp, close), ...], "highs": [high, ...], "meta": {...}}
+    반환: {"bars": [(timestamp, close), ...], "highs": [high, ...], "high_bars": [(ts, high), ...], "meta": {...}}
     includePrePost=true 를 붙여 60분봉에 프리·애프터마켓 봉까지 받는다
     (240분봉은 이 60분봉을 4개씩 묶어 계산하므로 함께 반영된다. 일·주·월봉은 영향 없음).
     """
     qsym = urllib.parse.quote(symbol, safe="")
-    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{qsym}"
-           f"?interval={interval}&range={rng}&includePrePost=true")
+    path = (f"/v8/finance/chart/{qsym}"
+            f"?interval={interval}&range={rng}&includePrePost=true")
     last_err = None
     for attempt in range(retries + 1):
         try:
-            req = urllib.request.Request(url, headers={
-                "User-Agent": UA,
-                "Accept": "application/json",
-                "Accept-Encoding": "identity",
-            })
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                if resp.headers.get("Content-Encoding", "identity") != "identity":
-                    raise ValueError("compressed response")
-                raw = resp.read(2_097_153)
+            raw, enc = _yahoo_chart_get(path)
+            if enc != "identity":
+                raise ValueError("compressed response")
             if len(raw) > 2_097_152:
                 raise ValueError("response too large")
             data = json.loads(raw)
@@ -571,7 +617,9 @@ def fetch_chart(symbol, interval, rng, retries=2):
             if not bars:
                 raise ValueError(f"no closes for {symbol} {interval}")
             return {"bars": bars, "highs": highs, "high_bars": high_bars, "meta": meta}
-        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError) as err:
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError,
+                json.JSONDecodeError, OSError, http.client.HTTPException) as err:
+            _reset_yahoo_conn()
             last_err = err
             if attempt < retries:
                 time.sleep(1.5 * (attempt + 1))
@@ -1115,10 +1163,12 @@ def _fetch_charts_parallel(symbols, now_kst, workers=None):
 
     느린 회선에서 요청 지연(연결·TLS)이 겹치도록 ThreadPoolExecutor 로 동시에 받는다.
     실패는 예외 객체로 담아 두어 collect_snapshot 이 종목·봉 단위로 기존과 똑같이 격리한다.
+    집계(full/delta/errors)는 LAST_FETCH_STATS 에 남긴다.
     """
     jobs = [(sym, tf_code) for sym in symbols for tf_code, _l, _i, _r, _g in TFS]
     results = {}
     if not jobs:
+        LAST_FETCH_STATS.clear()
         return results
     n = FETCH_WORKERS if workers is None else int(workers)
     n = max(1, min(n, len(jobs)))
@@ -1128,16 +1178,26 @@ def _fetch_charts_parallel(symbols, now_kst, workers=None):
                 results[(sym, tf_code)] = fetch_chart_cached(sym, tf_code, now_kst=now_kst)
             except Exception as err:  # noqa: BLE001 - 종목/봉 단위 격리는 collect_snapshot 이 한다
                 results[(sym, tf_code)] = err
-        return results
-    with ThreadPoolExecutor(max_workers=n) as pool:
-        futs = {pool.submit(fetch_chart_cached, sym, tf_code, now_kst=now_kst): (sym, tf_code)
-                for sym, tf_code in jobs}
-        for fut in as_completed(futs):
-            key = futs[fut]
-            try:
-                results[key] = fut.result()
-            except Exception as err:  # noqa: BLE001
-                results[key] = err
+    else:
+        with ThreadPoolExecutor(max_workers=n) as pool:
+            futs = {pool.submit(fetch_chart_cached, sym, tf_code, now_kst=now_kst): (sym, tf_code)
+                    for sym, tf_code in jobs}
+            for fut in as_completed(futs):
+                key = futs[fut]
+                try:
+                    results[key] = fut.result()
+                except Exception as err:  # noqa: BLE001
+                    results[key] = err
+    stats = {"full": 0, "delta": 0, "errors": 0}
+    for res in results.values():
+        if isinstance(res, Exception):
+            stats["errors"] += 1
+        elif isinstance(res, dict) and res.get("source") == "full":
+            stats["full"] += 1
+        elif isinstance(res, dict) and res.get("source") == "delta":
+            stats["delta"] += 1
+    LAST_FETCH_STATS.clear()
+    LAST_FETCH_STATS.update(stats)
     return results
 
 

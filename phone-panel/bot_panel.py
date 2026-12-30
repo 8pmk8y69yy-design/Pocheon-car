@@ -28,6 +28,7 @@ RSI_SCRIPT = BASE_DIR / "rsi_loop.py"
 TOKEN_FILE = BASE_DIR / "token.txt"
 WEBHOOK_FILE = BASE_DIR / "rsi_webhook.txt"
 BLOG_WEBHOOK_FILE = BASE_DIR / "blog_webhook.txt"
+AGENT_WEBHOOK_FILE = BASE_DIR / "agent_webhook.txt"  # v29: 시스템 알림 전용 #에이전트 방 웹훅
 PIN_FILE = BASE_DIR / "pin.txt"
 LOG_FILE = BASE_DIR / "bot.log"
 RSI_LOG_FILE = BASE_DIR / "rsi.log"
@@ -55,7 +56,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 28
+DEFAULT_LOCAL_VERSION = 29
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -197,13 +198,11 @@ def _bot_token_ready() -> bool:
 
 
 def _watchdog_webhook() -> str:
-    """끊김/자동 재시작 알림을 보낼 디스코드 웹훅 (저장된 rsi_webhook.txt)."""
-    try:
-        if WEBHOOK_FILE.exists():
-            return WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
-    except OSError:
-        pass
-    return ""
+    """끊김/자동 재시작 알림을 보낼 디스코드 웹훅 (v29: #에이전트 방 agent_webhook.txt).
+
+    #rsi 웹훅(rsi_webhook.txt)은 check.py 의 주식 RSI·고점대비·급락·지지선 이탈 알림 전용이다.
+    """
+    return get_agent_webhook()
 
 
 def _watchdog_notify(key: str, text: str, now_mono: float) -> bool:
@@ -538,15 +537,10 @@ def touch_reload() -> None:
 
 
 def notify_new_tunnel_url(url: str) -> None:
-    """새 trycloudflare 주소가 잡히면 저장된 디스코드 웹훅으로 접속 링크를 보낸다."""
+    """새 trycloudflare 주소가 잡히면 #에이전트 웹훅(v29)으로 접속 링크를 보낸다."""
     pin = get_pin()
     link = url + (f"/?pin={pin}" if pin else "")
-    webhook = ""
-    try:
-        if WEBHOOK_FILE.exists():
-            webhook = WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
-    except OSError:
-        webhook = ""
+    webhook = get_agent_webhook()
     last = read_cf_last_url()
     if last == _normalize_cf_url(url):
         return  # 같은 주소를 이미 알렸다 (자동 업데이트 뒤 주소가 그대로일 때 중복 알림 방지)
@@ -708,18 +702,14 @@ def _download_and_verify(files: list[str], base_url: str | None = None) -> tuple
 
 
 def notify_update(applied: list[str], remote_version: int) -> bool:
-    """업데이트 적용을 디스코드 웹훅(rsi_webhook.txt)으로 알린다."""
-    webhook = ""
-    try:
-        if WEBHOOK_FILE.exists():
-            webhook = WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
-    except OSError:
-        webhook = ""
+    """업데이트 적용을 #에이전트 웹훅(v29)으로 알린다 (#rsi 웹훅 사용 안 함)."""
+    webhook = get_agent_webhook()
     if not webhook:
+        print("[업데이트] #에이전트 웹훅 미설정 — 업데이트 알림 건너뜀")
         return False
     payload = {
         "allowed_mentions": {"parse": []},
-        "content": f"🔄 공기계 리모컨 v{remote_version} 자동 업데이트 적용 중... ({', '.join(applied)})",
+        "content": f"🔄 공기계 리모컨 v{remote_version} 업데이트 완료 ({', '.join(applied)})",
     }
     try:
         check.post_discord(webhook, payload)
@@ -857,6 +847,29 @@ def is_valid_webhook_url(url: str) -> bool:
     if host not in ("discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"):
         return False
     return _DISCORD_WEBHOOK_PATH_RE.fullmatch(p.path or "") is not None
+
+
+def get_agent_webhook() -> str:
+    """v29: 시스템 알림(버전 업데이트·Watchdog 재시작/끊김·새 리모컨 주소) 전용 #에이전트 웹훅.
+
+    공개 저장소에 웹훅 주소를 올리지 않도록 기기 파일 agent_webhook.txt 에만 저장한다
+    (POST /agent_webhook 으로 원격 설정, 환경변수 SEONSIM_AGENT_WEBHOOK 우선).
+    """
+    env = os.environ.get("SEONSIM_AGENT_WEBHOOK", "").strip()
+    if env:
+        return env
+    try:
+        if AGENT_WEBHOOK_FILE.exists():
+            val = AGENT_WEBHOOK_FILE.read_text(encoding="utf-8", errors="replace").strip()
+            if val and is_valid_webhook_url(val):
+                return val
+    except OSError:
+        pass
+    return ""
+
+
+def has_agent_webhook() -> bool:
+    return bool(get_agent_webhook())
 
 
 def get_blog_webhook() -> str:
@@ -2221,6 +2234,7 @@ class Handler(BaseHTTPRequestHandler):
                 "reels_request": reels_request_state(),
                 "has_token": has_token,
                 "has_webhook": has_wh,
+                "has_agent_webhook": has_agent_webhook(),
                 "has_cf_token": bool(cf_token),
                 "has_nexon_key": has_nexon_key(),
                 "nexon_key_count": nexon_key_count(),
@@ -2392,6 +2406,32 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "message": f"저장 오류: {exc}"}, 500)
                 return
             self._send_json({"ok": True, "blog_webhook_saved": True, "message": "블로그 전용 웹훅 저장됨!"})
+            return
+
+        # ---------------------------------------------------------- #에이전트 시스템 알림 웹훅 (v29)
+        if path == "/agent_webhook":
+            parsed = parse_qs(body)
+            val = (parsed.get("val") or [""])[0].strip()
+            if not val:
+                try:
+                    AGENT_WEBHOOK_FILE.unlink(missing_ok=True)
+                except OSError as exc:
+                    self._send_json({"ok": False, "message": f"삭제 오류: {exc}"}, 500)
+                    return
+                self._send_json({"ok": True, "agent_webhook_saved": False,
+                                 "message": "#에이전트 웹훅 해제됨 · 시스템 알림은 보내지 않아요"})
+                return
+            if not is_valid_webhook_url(val):
+                self._send_json({"ok": False,
+                                 "message": "디스코드 웹훅 주소 형식이 아니에요. (https://discord.com/api/webhooks/...)"}, 400)
+                return
+            try:
+                AGENT_WEBHOOK_FILE.write_text(val + "\n", encoding="utf-8")
+            except OSError as exc:
+                self._send_json({"ok": False, "message": f"저장 오류: {exc}"}, 500)
+                return
+            self._send_json({"ok": True, "agent_webhook_saved": True,
+                             "message": "#에이전트 웹훅 저장됨! 업데이트·Watchdog 알림이 여기로 가요"})
             return
 
         # ---------------------------------------------------------- RSI 기준선

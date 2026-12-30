@@ -379,6 +379,8 @@ def run_once() -> None:
         "dd_start": dd_start,
         "dd_step": dd_step,
         "names": names,
+        # v29: 이번 사이클 차트 조회 집계 ({"full": n, "delta": n, "errors": n})
+        "fetch_stats": dict(getattr(check, "LAST_FETCH_STATS", {}) or {}),
         "stale_symbols": [sym for sym, row in by_sym.items() if row.get("stale")],
         "rows": list(by_sym.values()),
     }
