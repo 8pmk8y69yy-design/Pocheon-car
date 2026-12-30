@@ -56,7 +56,7 @@ except ValueError:
 UPDATE_ALLOWED_FILES = ("check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py")
 UPDATE_DEFAULT_FILES = ["check.py", "rsi_loop.py", "bot_panel.py", "music_bot.py"]
 LOCAL_VERSION_FILE = BASE_DIR / "local_version.txt"
-DEFAULT_LOCAL_VERSION = 32
+DEFAULT_LOCAL_VERSION = 33
 _update_lock = threading.Lock()
 
 _procs: dict[str, subprocess.Popen | None] = {"bot": None, "rsi": None, "cf": None}
@@ -2235,6 +2235,7 @@ class Handler(BaseHTTPRequestHandler):
                 "has_token": has_token,
                 "has_webhook": has_wh,
                 "has_agent_webhook": has_agent_webhook(),
+                "wakelock": dict(_wakelock_state),
                 "has_cf_token": bool(cf_token),
                 "has_nexon_key": has_nexon_key(),
                 "nexon_key_count": nexon_key_count(),
@@ -2634,9 +2635,50 @@ class PanelServer(ThreadingHTTPServer):
     daemon_threads = True
 
 
+# ---------------------------------------------------------------- Termux wake lock (v33)
+# 화면 꺼짐·Doze 로 공기계가 깊이 잠들면 1분 RSI 의 네트워크 대기와 60초 대기가 벽시계로
+# 몇 배까지 늘어난다(v31~v32 실측: 활성 11초인데 벽시계는 105초). Termux wake lock 을 한 번
+# 잡아 기기가 잠들지 않게 한다. termux-wake-lock 이 없으면 조용히 건너뛴다.
+_wakelock_state = {"attempted": False, "ok": False, "detail": ""}
+WAKELOCK_PATHS = ("/data/data/com.termux/files/usr/bin/termux-wake-lock",)
+
+
+def acquire_termux_wakelock() -> dict:
+    """v33: Termux wake lock 을 best-effort 로 한 번 잡는다. 결과는 /status.wakelock 으로 보인다."""
+    if _wakelock_state["attempted"]:
+        return dict(_wakelock_state)
+    _wakelock_state["attempted"] = True
+    cands: list[str] = []
+    w = shutil.which("termux-wake-lock")
+    if w:
+        cands.append(w)
+    for p in WAKELOCK_PATHS:
+        if os.path.exists(p) and p not in cands:
+            cands.append(p)
+    if not cands:
+        _wakelock_state["detail"] = "termux-wake-lock 없음"
+        return dict(_wakelock_state)
+    last = ""
+    for exe in cands:
+        try:
+            proc = subprocess.run([exe], capture_output=True, text=True, timeout=10)
+            if proc.returncode == 0:
+                _wakelock_state["ok"] = True
+                _wakelock_state["detail"] = f"ok: {exe}"
+                print(f"[wakelock] Termux wake lock 잡음 ({exe})")
+                return dict(_wakelock_state)
+            last = f"rc={proc.returncode} {(proc.stderr or proc.stdout or '').strip()[:100]}"
+        except Exception as exc:  # noqa: BLE001
+            last = str(exc)[:100]
+    _wakelock_state["detail"] = last or "실패"
+    print(f"[wakelock] 건너뜀: {_wakelock_state['detail']}")
+    return dict(_wakelock_state)
+
+
 if __name__ == "__main__":
     ensure_blog_default()
     ensure_reels_default()
+    acquire_termux_wakelock()
     _restore_state()
     print(f"[리모컨] http://localhost:{PORT} 에서 실행 중! (와이파이: http://{get_lan_ip()}:{PORT})")
     start_update_watcher()
