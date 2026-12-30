@@ -986,6 +986,110 @@
   .lg-sum-l{font-size:11px;color:#cbd8e8}
   .lg-sum-v{font-size:16px;font-weight:800;color:var(--yellow);margin-top:2px}
   .lg-sum-r{font-size:11px;color:#dce6f2;text-align:right;line-height:1.45}
+  /* ===== 가계부 타일: 이번달내역 오른쪽 검색 로고 ===== */
+  .lg-logo-pair{display:flex;align-items:stretch;gap:4px;min-width:0}
+  .lg-logo-pair .lg-logo-month{flex:1 1 auto;min-width:0}
+  .lg-logo-search{flex:0 0 auto;width:50px;box-sizing:border-box;border-left:1px solid #e4ecf5;border-radius:11px;padding-left:3px;padding-right:3px}
+  .lg-logo-search .lg-logo-ico{width:28px;height:28px}
+  .lg-logo-search .lg-logo-ico svg{width:15px;height:15px;stroke-width:2.3}
+  .lg-logo-search .lg-logo-lbl{font-size:9.5px}
+  .lg-logo-search:active{background:#eef6ff}
+  #lg-month-modal .ins-m-head{gap:8px}
+  #lg-month-modal .ins-m-head > div:first-child{min-width:0}
+  .lg-mhead-btns{display:flex;align-items:center;gap:6px;flex-shrink:0}
+  .lg-mhead-search{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .lg-mhead-search svg{width:13px;height:13px;stroke:#fff;fill:none;stroke-width:2.3;stroke-linecap:round}
+  .lg-mhead-search:active{transform:scale(.96)}
+  @media (max-width:340px){ .lg-mhead-search{font-size:11px;padding:6px 8px} }
+
+  /* ===== 시공 사진 · 금액 검색 모달 (cs-) ===== */
+  .cs-modal{position:fixed;inset:0;z-index:960;background:#0f172a;color:#e6edf7;display:flex;flex-direction:column}
+  .cs-modal[hidden]{display:none}
+  .cs-head{flex-shrink:0;padding:calc(14px + env(safe-area-inset-top)) 16px 10px;background:#0f172a;border-bottom:1px solid rgba(148,163,184,.14)}
+  .cs-head-in{max-width:480px;margin:0 auto}
+  .cs-head-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .cs-title{font-size:19px;font-weight:900;letter-spacing:-.4px;margin:0;color:#fff}
+  .cs-x{flex-shrink:0;border:1px solid rgba(148,163,184,.32);background:rgba(148,163,184,.12);color:#dbe6f5;border-radius:10px;padding:6px 11px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .cs-x:active{transform:scale(.96)}
+  .cs-form{display:flex;align-items:center;gap:8px;background:#151f33;border:1.5px solid #38bdf8;border-radius:14px;padding:5px 5px 5px 13px;box-shadow:0 0 0 3px rgba(56,189,248,.12)}
+  .cs-form:focus-within{border-color:#7dd3fc}
+  .cs-inp{flex:1 1 auto;min-width:0;border:0;outline:none;background:transparent;color:#fff;font-size:16px;font-weight:700;font-family:inherit;padding:8px 0;letter-spacing:-.2px;line-height:1.25}
+  .cs-inp::placeholder{color:#7386a1;font-weight:600;font-size:12px;letter-spacing:-.3px}
+  .cs-inp::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:16px;height:16px;background:transparent}
+  .cs-go{flex:0 0 auto;border:0;background:linear-gradient(180deg,#38bdf8,#0ea5e9);color:#fff;border-radius:10px;padding:10px 15px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .cs-go:active{transform:scale(.96)}
+  .cs-bar{display:flex;align-items:center;justify-content:space-between;gap:6px 8px;margin-top:9px;min-height:26px;flex-wrap:wrap}
+  .cs-chip{display:inline-flex;align-items:center;max-width:100%;background:#0e3b2e;color:#5eead4;border:1px solid rgba(45,212,191,.35);border-radius:9px;padding:4px 9px;font-size:11.5px;font-weight:800;line-height:1.3;letter-spacing:-.2px}
+  .cs-chip.is-plain{background:#1c2940;color:#b9c7db;border-color:rgba(148,163,184,.22)}
+  .cs-chip.is-empty{background:#3b1d24;color:#fda4af;border-color:rgba(244,63,94,.3)}
+  .cs-chip[hidden]{display:none}
+  .cs-hide-amts{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:#b9c7db;cursor:pointer;user-select:none;white-space:nowrap;flex-shrink:0;margin-left:auto}
+  .cs-hide-amts input{width:15px;height:15px;accent-color:#38bdf8;margin:0}
+  .cs-body{flex:1;overflow-y:auto;padding:12px 14px calc(28px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+  .cs-list{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:11px}
+  .cs-card{display:flex;gap:11px;width:100%;box-sizing:border-box;text-align:left;background:#162033;border:1px solid #27354d;border-radius:14px;padding:11px;color:#e6edf7;cursor:pointer;font-family:inherit}
+  .cs-card:active{transform:scale(.99);background:#1a2740}
+  .cs-thumb{position:relative;flex:0 0 82px;width:82px;height:82px;border-radius:10px;overflow:hidden;background:#1f3b78}
+  .cs-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .cs-thumb.is-none{background:linear-gradient(135deg,#1e2b42,#162033);display:flex;align-items:center;justify-content:center;color:#5f7696;font-size:10.5px;font-weight:700;border:1px dashed #33465f}
+  .cs-pcnt{position:absolute;left:4px;bottom:4px;background:rgba(8,20,36,.84);color:#7dd3fc;font-size:9.5px;font-weight:800;padding:2px 5px;border-radius:6px;line-height:1.25;white-space:nowrap}
+  .cs-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .cs-date{font-size:11px;color:#8fa3be;font-weight:700;letter-spacing:-.1px}
+  .cs-car{font-size:15px;font-weight:900;color:#fff;letter-spacing:-.3px;line-height:1.28;word-break:keep-all;overflow-wrap:anywhere}
+  .cs-partner{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;margin-top:2px;max-width:100%;font-size:10.5px;font-weight:800;color:#fcd34d;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.3);border-radius:7px;padding:2px 6px;line-height:1.3;letter-spacing:-.1px}
+  .cs-partner b{font-weight:800;overflow-wrap:anywhere}
+  .cs-work{font-size:11.5px;color:#b7c5d8;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cs-opts{font-size:10.5px;font-weight:800;color:#8b9cb5;letter-spacing:.2px;line-height:1.35;margin-top:1px;word-break:break-all}
+  .cs-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;flex-wrap:wrap}
+  .cs-amt{font-size:15px;font-weight:900;color:#38bdf8;letter-spacing:-.2px;white-space:nowrap}
+  .cs-amt.is-none{color:#7b8ea8;font-size:12px;font-weight:700}
+  .cs-view{flex:0 0 auto;border:1px solid #34465f;background:#1f2d44;color:#dbe6f5;border-radius:9px;padding:5px 9px;font-size:11px;font-weight:800;white-space:nowrap;letter-spacing:-.2px}
+  .cs-view.is-none{border-style:dashed;background:transparent;color:#6b7f9b}
+  .cs-modal.is-hide-amt .cs-amt{display:none}
+  .cs-empty{max-width:480px;margin:26px auto;text-align:center;color:#8fa3be;font-size:13px;line-height:1.65}
+  .cs-empty b{color:#dbe6f5}
+  @media (max-width:350px){
+    .cs-head{padding-left:12px;padding-right:12px}
+    .cs-body{padding-left:10px;padding-right:10px}
+    .cs-title{font-size:17px}
+    .cs-thumb{flex-basis:72px;width:72px;height:72px}
+    .cs-card{gap:9px;padding:9px}
+    .cs-car{font-size:14px}
+    .cs-amt{font-size:14px}
+    .cs-go{padding:9px 12px;font-size:12.5px}
+  }
+
+  /* ===== 시공 사진 크게 보기 (cs-viewer) ===== */
+  .cs-viewer{position:fixed;inset:0;z-index:980;background:#0b1220;color:#e6edf7;display:flex;flex-direction:column}
+  .cs-viewer[hidden]{display:none}
+  .cs-v-head{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;background:#0b1220;border-bottom:1px solid rgba(148,163,184,.14)}
+  .cs-v-title{font-size:14px;font-weight:900;color:#fff;letter-spacing:-.3px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cs-v-head-r{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .cs-v-count{font-size:12px;font-weight:800;color:#7dd3fc;white-space:nowrap}
+  .cs-v-stage{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:#050a14;overflow:hidden;touch-action:pan-y}
+  .cs-v-img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block}
+  .cs-v-img[hidden]{display:none}
+  .cs-v-none{color:#7b8ea8;font-size:13px;font-weight:700;text-align:center;padding:20px}
+  .cs-v-none[hidden]{display:none}
+  .cs-v-nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;border:0;border-radius:12px;background:rgba(15,23,42,.62);color:#fff;font-size:30px;line-height:1;font-weight:400;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 4px}
+  .cs-v-nav[hidden]{display:none}
+  .cs-v-prev{left:6px}
+  .cs-v-next{right:6px}
+  .cs-v-nav:active{background:rgba(56,189,248,.45)}
+  .cs-v-body{flex-shrink:0;max-height:36vh;overflow-y:auto;padding:9px 16px calc(14px + env(safe-area-inset-bottom));background:#0b1220;border-top:1px solid rgba(148,163,184,.14);display:flex;flex-direction:column;gap:3px}
+  .cs-v-dots{display:flex;align-items:center;justify-content:center;gap:5px;min-height:8px;margin-bottom:4px;flex-wrap:wrap}
+  .cs-v-dot{width:7px;height:7px;border-radius:50%;background:#33465f;border:0;padding:0;cursor:pointer}
+  .cs-v-dot.is-on{background:#38bdf8;transform:scale(1.15)}
+  .cs-v-date{font-size:11px;color:#8fa3be;font-weight:700}
+  .cs-v-car{font-size:16px;font-weight:900;color:#fff;letter-spacing:-.3px;line-height:1.3}
+  .cs-v-partner{align-self:flex-start;font-size:11px;font-weight:800;color:#fcd34d;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.3);border-radius:7px;padding:2px 7px;margin-top:2px}
+  .cs-v-partner[hidden]{display:none}
+  .cs-v-work{font-size:13px;color:#c4d1e2;line-height:1.45;margin-top:2px;overflow-wrap:anywhere}
+  .cs-v-opts{font-size:11.5px;font-weight:800;color:#8b9cb5;letter-spacing:.2px;line-height:1.4}
+  .cs-v-opts:empty{display:none}
+  .cs-v-amt{font-size:19px;font-weight:900;color:#38bdf8;letter-spacing:-.2px;margin-top:3px}
+  .cs-v-amt.is-none{color:#7b8ea8;font-size:12.5px;font-weight:700}
+  .cs-viewer.is-hide-amt .cs-v-amt{display:none}
 </style>
 </head>
 <body>
@@ -1259,10 +1363,16 @@
           <span class="lg-logo-ico c-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span>
           <span class="lg-logo-lbl">입금확인</span>
         </button>
-        <button type="button" class="lg-logo-btn" id="lg-open-month">
-          <span class="lg-logo-ico c-pur"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span>
-          <span class="lg-logo-lbl" id="lg-month-btn-lbl">이번달내역</span>
-        </button>
+        <div class="lg-logo-pair">
+          <button type="button" class="lg-logo-btn lg-logo-month" id="lg-open-month">
+            <span class="lg-logo-ico c-pur"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span>
+            <span class="lg-logo-lbl" id="lg-month-btn-lbl">이번달내역</span>
+          </button>
+          <button type="button" class="lg-logo-btn lg-logo-search" id="cs-open" aria-label="시공 사진·금액 검색 열기" title="시공 사진·금액 검색">
+            <span class="lg-logo-ico c-sky"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.2-4.2"/></svg></span>
+            <span class="lg-logo-lbl">검색</span>
+          </button>
+        </div>
       </div>
       <div class="lg-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
@@ -1544,7 +1654,10 @@
       <h2 id="lg-month-title">📊 이번 달 내역 (12월)</h2>
       <div class="ins-m-sub">이번 달 누적 합계와 전체 내역 (수정·삭제 가능)</div>
     </div>
-    <button type="button" class="ins-m-close" data-lg-subclose="lg-month-modal">닫기</button>
+    <div class="lg-mhead-btns">
+      <button type="button" class="lg-mhead-search" id="cs-open-month" aria-label="시공 사진·금액 검색 열기" title="시공 사진·금액 검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.2-4.2"/></svg>검색</button>
+      <button type="button" class="ins-m-close" data-lg-subclose="lg-month-modal">닫기</button>
+    </div>
   </div>
   <div class="ins-m-body">
     <div class="lg-mbar" id="lg-mo-mbar"></div>
@@ -1564,6 +1677,55 @@
   </div>
 </div>
 <!-- ===== SALES LEDGER MODAL END ===== -->
+
+<!-- ===== 시공 사진 · 금액 검색 모달 (car search) ===== -->
+<div class="cs-modal" id="cs-modal" hidden role="dialog" aria-modal="true" aria-label="시공 사진·금액 검색">
+  <div class="cs-head">
+    <div class="cs-head-in">
+      <div class="cs-head-top">
+        <h2 class="cs-title">시공 사진 · 금액 검색</h2>
+        <button type="button" class="cs-x" id="cs-close" aria-label="검색 닫기">닫기</button>
+      </div>
+      <form class="cs-form" id="cs-form" role="search" autocomplete="off">
+        <input class="cs-inp" id="cs-q" type="search" placeholder="차종 또는 거래처 검색 (예: 그랜저, 공업사)" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="차종 또는 거래처 검색">
+        <button type="submit" class="cs-go" id="cs-go">검색</button>
+      </form>
+      <div class="cs-bar">
+        <div class="cs-chip" id="cs-chip" hidden></div>
+        <label class="cs-hide-amts"><input type="checkbox" id="cs-hide-amt"><span>금액 숨기기</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="cs-body" id="cs-body">
+    <div class="cs-list" id="cs-list"></div>
+  </div>
+</div>
+
+<!-- ===== 시공 사진 크게 보기 ===== -->
+<div class="cs-viewer" id="cs-viewer" hidden role="dialog" aria-modal="true" aria-label="시공 사진 크게 보기">
+  <div class="cs-v-head">
+    <div class="cs-v-title" id="cs-v-title"></div>
+    <div class="cs-v-head-r">
+      <span class="cs-v-count" id="cs-v-count"></span>
+      <button type="button" class="cs-x" id="cs-v-close">닫기</button>
+    </div>
+  </div>
+  <div class="cs-v-stage" id="cs-v-stage">
+    <img class="cs-v-img" id="cs-v-img" alt="">
+    <div class="cs-v-none" id="cs-v-none" hidden>등록된 시공 사진이 없어요</div>
+    <button type="button" class="cs-v-nav cs-v-prev" id="cs-v-prev" aria-label="이전 사진">‹</button>
+    <button type="button" class="cs-v-nav cs-v-next" id="cs-v-next" aria-label="다음 사진">›</button>
+  </div>
+  <div class="cs-v-body">
+    <div class="cs-v-dots" id="cs-v-dots"></div>
+    <div class="cs-v-date" id="cs-v-date"></div>
+    <div class="cs-v-car" id="cs-v-car"></div>
+    <div class="cs-v-partner" id="cs-v-partner" hidden></div>
+    <div class="cs-v-work" id="cs-v-work"></div>
+    <div class="cs-v-opts" id="cs-v-opts"></div>
+    <div class="cs-v-amt" id="cs-v-amt"></div>
+  </div>
+</div>
 
 <div class="toast" id="toast"><svg class="i"><use href="#i-check"/></svg><span id="toast-txt">복사됨!</span></div>
 
@@ -5710,6 +5872,553 @@
     var initCjs = load().filter(isCjs)[0];
     if(initCjs) postLoanSync(initCjs, false);
   }
+})();
+</script>
+<script>
+/* ===== 시공 사진 · 금액 검색 모달 (차종 / 거래처 / 오타 자동 보정) ===== */
+(function(){
+  var modal = document.getElementById('cs-modal');
+  var viewer = document.getElementById('cs-viewer');
+  if(!modal || !viewer) return;
+  var listEl = document.getElementById('cs-list');
+  var qEl = document.getElementById('cs-q');
+  var formEl = document.getElementById('cs-form');
+  var chipEl = document.getElementById('cs-chip');
+  var hideChk = document.getElementById('cs-hide-amt');
+  var bodyEl = document.getElementById('cs-body');
+  var vStage = document.getElementById('cs-v-stage');
+  var vImg = document.getElementById('cs-v-img');
+  var vNone = document.getElementById('cs-v-none');
+  var vCount = document.getElementById('cs-v-count');
+  var vPrev = document.getElementById('cs-v-prev');
+  var vNext = document.getElementById('cs-v-next');
+  var vDots = document.getElementById('cs-v-dots');
+  var vTitle = document.getElementById('cs-v-title');
+
+  var idxCache = null, idxLoading = false, idxLoadFailed = false, pendingCbs = [];
+  var entries = [], byId = {}, vocab = [];
+  var results = [], lastQuery = '', lastCorrected = [];
+  var vEntry = null, vIdx = 0;
+  var hideAmt = false;
+
+  /* ---------- 공통 도우미 ---------- */
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function norm(s){ return String(s || '').toLowerCase().replace(/[^0-9a-z가-힣]/g, ''); }
+  function stripParen(s){ return String(s || '').replace(/\([^)]*\)/g, ' '); }
+  function tokenize(s){
+    return String(s || '').toLowerCase().split(/[^0-9a-z가-힣]+/).filter(function(t){ return t.length >= 2; });
+  }
+  function editDist(a, b){
+    if(a === b) return 0;
+    var la = a.length, lb = b.length;
+    if(Math.abs(la - lb) > 2) return 3;
+    var prev = [], cur = [], i, j;
+    for(j = 0; j <= lb; j++) prev[j] = j;
+    for(i = 1; i <= la; i++){
+      cur[0] = i;
+      for(j = 1; j <= lb; j++){
+        var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      }
+      prev = cur.slice();
+    }
+    return prev[lb];
+  }
+  function fmtWon(n){ return (Number(n) || 0).toLocaleString('ko-KR') + '원'; }
+  function fmtDate(d){
+    d = String(d || '');
+    if(d.length < 10) return d;
+    var y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)), dd = Number(d.slice(8, 10));
+    if(!y || !m || !dd) return d;
+    var dow = ['일','월','화','수','목','금','토'][new Date(Date.UTC(y, m - 1, dd)).getUTCDay()];
+    var curY = new Date().getFullYear();
+    return (y !== curY ? y + '.' : '') + m + '/' + dd + ' (' + dow + ')';
+  }
+
+  /* ---------- 유리 옵션 약어 (예: 쏠라·센서·차선·하이 → 쏠.센.차.하) ---------- */
+  var OPT_ABBR = {
+    '쏠라':'쏠', '솔라':'쏠', '쏠':'쏠', '센서':'센', '센':'센', '차선':'차', '차음':'차', '차':'차',
+    '습기':'습', '습':'습', '하이':'하', '하이패스':'하', '하':'하', 'hud':'H', '블박':'블', '블':'블',
+    '열선':'열', '열':'열', '시중품':'시', '시':'시'
+  };
+  function optTokenAbbr(tok){
+    var t = String(tok || '').trim();
+    if(!t) return '';
+    var low = t.toLowerCase();
+    if(OPT_ABBR[low]) return OPT_ABBR[low];
+    if(OPT_ABBR[t]) return OPT_ABBR[t];
+    return t.charAt(0);
+  }
+  function optAbbr(work){
+    var s = String(work || '');
+    var out = [];
+    function addGroup(inner){
+      String(inner || '').split(/[·•,、\/]+/).forEach(function(tok){
+        var a = optTokenAbbr(tok);
+        if(a) out.push(a);
+      });
+    }
+    var re1 = /(?:전면유리|후면유리|뒷유리)\s*\(([^)]*)\)/g, m;
+    while((m = re1.exec(s))) addGroup(m[1]);
+    var re2 = /\[\s*(?:전면|후면|뒷면)\s*:\s*([^\]]*)\]/g;
+    while((m = re2.exec(s))) addGroup(m[1]);
+    return out.join('.');
+  }
+  // 카드에 보여 줄 작업내용 — 거래처(XXX) 는 거래처 배지로 따로 보여 주므로 뺀다
+  function displayWork(work){
+    var s = String(work || '');
+    s = s.replace(/\s*[+·]?\s*(?:거래처|공업사)\s*\([^)]*\)/g, '');
+    s = s.replace(/^\s*[+·]\s*/, '').replace(/\s*[+·]\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+    return s;
+  }
+  function extractPartner(it){
+    if(!it) return '';
+    var ks = ['workshop', 'client', 'partner', 'vendor', 'company'];
+    for(var i = 0; i < ks.length; i++){
+      var v = it[ks[i]];
+      if(v && String(v).trim()) return String(v).trim();
+    }
+    var ws = ['work', 'memo', 'note'];
+    for(var j = 0; j < ws.length; j++){
+      var m = String(it[ws[j]] || '').match(/(?:거래처|공업사)\s*[\(：:]?\s*([^)|\/,+]+)/);
+      if(m && m[1] && String(m[1]).trim()) return String(m[1]).trim();
+    }
+    return '';
+  }
+
+  /* ---------- 차종 별칭 사전 (오타·유사 발음 → 정식 차종) ---------- */
+  var CAR_MODELS = [
+    { name: '그랜저', aliases: ['그랜저','그랜져','그렌저','그렌져','그랜저ig','그랜져ig','그렌저ig','그렌져ig','더뉴그랜저','더뉴그랜저ig'] },
+    { name: '쏘렌토', aliases: ['쏘렌토','소렌토','쏘랜토','소랜토'] },
+    { name: '아반떼', aliases: ['아반떼','아반테','아반데','아반떼cn7','아반테cn7'] },
+    { name: '싼타페', aliases: ['싼타페','산타페','싼타패','산타패'] },
+    { name: '카니발', aliases: ['카니발','카니벌','그랜드카니발','더뉴카니발','뉴카니발'] },
+    { name: '포터2', aliases: ['포터2','포터','포타','포타2','포터냉동탑차','포터2냉동탑차'] },
+    { name: '모하비', aliases: ['모하비','모하비'] },
+    { name: '코나', aliases: ['코나'] },
+    { name: '스파크', aliases: ['스파크'] },
+    { name: '투싼', aliases: ['투싼','투산','투썬','투싼ix','투산ix'] },
+    { name: '쏘나타', aliases: ['쏘나타','소나타','yf쏘나타','yf소나타','lf쏘나타','lf소나타'] },
+    { name: '스포티지', aliases: ['스포티지','스폿티지','스포티지r','스폿티지r'] },
+    { name: '캐스퍼', aliases: ['캐스퍼','캐스파','카스퍼','캐스퍼ax1'] },
+    { name: '마이티', aliases: ['마이티','마티','이마이티','e마이티'] },
+    { name: '제네시스', aliases: ['제네시스','제네시스g80'] },
+    { name: 'DX', aliases: ['dx','디엑스'] },
+    { name: 'HX', aliases: ['hx','에이치엑스'] },
+    { name: '두산', aliases: ['두산','두싼'] },
+    { name: '봉고3', aliases: ['봉고3','봉고','봉고삼'] },
+    { name: '지게차', aliases: ['지게차'] }
+  ];
+  var aliasCover = {};   // 정규화 별칭 → model
+  var modelTerms = {};   // model name → [정규화 별칭...]
+  CAR_MODELS.forEach(function(m){
+    var terms = [];
+    (m.aliases || []).concat([m.name]).forEach(function(a){
+      var na = norm(a);
+      if(!na) return;
+      if(terms.indexOf(na) < 0) terms.push(na);
+      if(!aliasCover[na]) aliasCover[na] = m;
+    });
+    m._norm = norm(m.name);
+    modelTerms[m.name] = terms;
+  });
+
+  /* ---------- 인덱스 불러오기 ---------- */
+  function ensureIndex(cb){
+    if(idxCache){ cb(); return; }
+    pendingCbs.push(cb);
+    if(idxLoading) return;
+    idxLoading = true;
+    if(listEl) listEl.innerHTML = '<div class="cs-empty">시공 사진 찾는 중…</div>';
+    fetch('./search_index.json?v=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(!d || !Array.isArray(d.entries)) throw new Error('bad index');
+        idxCache = d; idxLoadFailed = false;
+      })
+      .catch(function(){ idxLoadFailed = true; idxCache = { entries: [] }; })
+      .then(function(){
+        buildDataset();
+        idxLoading = false;
+        var cbs = pendingCbs.slice(); pendingCbs = [];
+        cbs.forEach(function(f){ try{ f(); }catch(e){} });
+      });
+  }
+
+  function prep(e){
+    var car = String(e.car || '');
+    var kw = String(e.kw || '');
+    var partner = String(e.partner || '');
+    var work = String(e.work || '');
+    var pay = String(e.pay || '');
+    var date = String(e.date || '');
+    var total = Number(e.total) || 0;
+    var hay = norm([car, kw, partner, work, pay, date, date.slice(5).replace('-', ''), String(total)].join(' '));
+    return {
+      id: String(e.id || ''), date: date, car: car, partner: partner, work: work, pay: pay,
+      total: total, photos: Array.isArray(e.photos) ? e.photos : [], hay: hay
+    };
+  }
+
+  function localDeletedSet(){
+    var set = {};
+    try{
+      var a = JSON.parse(localStorage.getItem('pocheon_ledger_deleted_v1') || '[]');
+      var b = JSON.parse(localStorage.getItem('pc_ledger_deleted_v1') || '[]');
+      (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function(id){ set[id] = true; });
+    }catch(ex){}
+    return set;
+  }
+
+  function mergeLocalPending(raw){
+    var exist = {};
+    raw.forEach(function(e){ if(e && e.id) exist[e.id] = true; });
+    try{
+      var pend = JSON.parse(localStorage.getItem('pocheon_ledger_pending_v1') || '[]');
+      var dels = [];
+      try{ dels = dels.concat(JSON.parse(localStorage.getItem('pocheon_ledger_deleted_v1') || '[]')); }catch(e1){}
+      try{ dels = dels.concat(JSON.parse(localStorage.getItem('pc_ledger_deleted_v1') || '[]')); }catch(e2){}
+      if(!Array.isArray(pend)) return;
+      var delSet = {};
+      (Array.isArray(dels) ? dels : []).forEach(function(id){ delSet[id] = true; });
+      pend.forEach(function(it){
+        if(!it || !it.id || exist[it.id] || delSet[it.id]) return;
+        var total = Number(it.total != null ? it.total : it.amount) || 0;
+        var photos = [];
+        var ncar = norm(stripParen(it.car || ''));
+        for(var k = 0; k < raw.length; k++){
+          var x = raw[k];
+          if(!x || x.date !== it.date || !x.photos || !x.photos.length) continue;
+          var xcar = norm(stripParen(x.car || ''));
+          if(xcar && ncar && (xcar === ncar || xcar.indexOf(ncar) >= 0 || ncar.indexOf(xcar) >= 0)){ photos = x.photos.slice(); break; }
+        }
+        raw.push({
+          id: it.id, date: it.date, car: it.car || '', partner: extractPartner(it),
+          work: it.work || '', total: total, pay: it.pay || '', photos: photos, _local: true
+        });
+        exist[it.id] = true;
+      });
+    }catch(ex){}
+  }
+
+  function buildDataset(){
+    var raw = (idxCache && Array.isArray(idxCache.entries)) ? idxCache.entries.slice() : [];
+    if(!idxLoadFailed) mergeLocalPending(raw);
+    var delSet = localDeletedSet();
+    entries = []; byId = {};
+    raw.forEach(function(e){
+      var s = prep(e);
+      if(!s.id) return;
+      if(byId[s.id]) return;
+      if(delSet[s.id]) return;
+      byId[s.id] = s;
+      entries.push(s);
+    });
+    entries.sort(function(a, b){ return (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''); });
+    buildVocab();
+  }
+
+  function buildVocab(){
+    var counts = {};
+    entries.forEach(function(e){
+      [stripParen(e.car), e.partner, e.work].forEach(function(part){
+        tokenize(part).forEach(function(t){
+          if(/[0-9]/.test(t)) return;
+          if(t.length < 2) return;
+          counts[t] = (counts[t] || 0) + 1;
+        });
+      });
+    });
+    vocab = Object.keys(counts).map(function(t){ return { t: t, n: counts[t] }; });
+    vocab.sort(function(a, b){ return b.n - a.n; });
+  }
+
+  /* ---------- 검색 로직 ---------- */
+  function maxDistFor(tok){
+    var L = tok.length;
+    if(L <= 1) return 0;
+    if(L === 2) return 1;
+    return 2;
+  }
+  function analyzeToken(qt){
+    var model = aliasCover[qt];
+    if(model){
+      var nName = model._norm;
+      var corrected = !(qt === nName || nName.indexOf(qt) === 0 || qt.indexOf(nName) >= 0);
+      return { type: 'model', model: model, terms: modelTerms[model.name], corrected: corrected, fuzzy: [] };
+    }
+    var fuzzy = [];
+    if(/[가-힣a-z]/.test(qt) && !/[0-9]/.test(qt)){
+      var md = maxDistFor(qt);
+      if(md > 0){
+        for(var i = 0; i < vocab.length; i++){
+          var v = vocab[i];
+          if(aliasCover[v.t]) continue;
+          if(v.t === qt) continue;
+          var dL = Math.abs(v.t.length - qt.length);
+          var sameLen = (dL === 0);
+          if(!sameLen){
+            // 철자 하나 더/덜 붙은 경우만 허용 (짧은 낱말은 오탐 방지 위해 길이 같은 것만)
+            if(!(dL === 1 && Math.min(v.t.length, qt.length) >= 4)) continue;
+          }
+          var lim = sameLen ? md : 1;
+          var d = editDist(qt, v.t);
+          if(d > 0 && d <= lim) fuzzy.push({ t: v.t, d: d, n: v.n });
+        }
+        fuzzy.sort(function(a, b){ return a.d - b.d || b.n - a.n; });
+        if(fuzzy.length){
+          var best = fuzzy[0].d;
+          fuzzy = fuzzy.filter(function(c){ return c.d === best; }).slice(0, 8);
+        }
+      }
+    }
+    return { type: 'plain', model: null, terms: [qt], corrected: false, fuzzy: fuzzy };
+  }
+  function entryMatchesToken(e, qt, info){
+    if(info.type === 'model'){
+      for(var i = 0; i < info.terms.length; i++){
+        if(e.hay.indexOf(info.terms[i]) >= 0) return true;
+      }
+      return false;
+    }
+    if(e.hay.indexOf(qt) >= 0) return true;
+    for(var j = 0; j < info.fuzzy.length; j++){
+      if(e.hay.indexOf(info.fuzzy[j].t) >= 0) return true;
+    }
+    return false;
+  }
+
+  function doSearch(raw){
+    var q = String(raw == null ? qEl.value : raw).trim();
+    if(qEl && qEl.value !== q) qEl.value = q;
+    lastQuery = q;
+    lastCorrected = [];
+    var qNorm = norm(q);
+    if(!qNorm){
+      results = entries.slice();
+      updateChip();
+      renderList();
+      return;
+    }
+    var qTokens = q.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
+    if(!qTokens.length) qTokens = [qNorm];
+    var infos = qTokens.map(analyzeToken);
+    results = entries.filter(function(e){
+      for(var i = 0; i < qTokens.length; i++){
+        if(!entryMatchesToken(e, qTokens[i], infos[i])) return false;
+      }
+      return true;
+    });
+    infos.forEach(function(inf, i){
+      if(inf.type === 'model' && inf.corrected){
+        if(lastCorrected.indexOf(inf.model.name) < 0) lastCorrected.push(inf.model.name);
+      } else if(inf.type === 'plain' && inf.fuzzy.length){
+        var directHit = false;
+        for(var k = 0; k < results.length; k++){ if(results[k].hay.indexOf(qTokens[i]) >= 0){ directHit = true; break; } }
+        if(!directHit){
+          var term = inf.fuzzy[0].t;
+          if(lastCorrected.indexOf(term) < 0) lastCorrected.push(term);
+        }
+      }
+    });
+    updateChip();
+    renderList();
+  }
+
+  function updateChip(){
+    if(!chipEl) return;
+    if(!lastQuery){
+      chipEl.hidden = true; chipEl.textContent = ''; chipEl.className = 'cs-chip';
+      return;
+    }
+    chipEl.hidden = false;
+    if(results.length === 0){
+      chipEl.className = 'cs-chip is-empty';
+      chipEl.textContent = lastCorrected.length ? ('자동 보정: ' + lastCorrected.join(' · ') + ' · 검색 결과 없음') : '검색 결과 없음';
+    } else if(lastCorrected.length){
+      chipEl.className = 'cs-chip';
+      chipEl.textContent = '자동 보정: ' + lastCorrected.join(' · ') + ' (총 ' + results.length + '건)';
+    } else {
+      chipEl.className = 'cs-chip is-plain';
+      chipEl.textContent = '검색 결과 총 ' + results.length + '건';
+    }
+  }
+
+  function cardHtml(e, i){
+    var ph = e.photos && e.photos.length;
+    var thumb = ph
+      ? '<div class="cs-thumb"><img src="' + esc(e.photos[0].t) + '" alt="' + esc(e.car) + ' 시공 사진" loading="lazy" decoding="async"><span class="cs-pcnt">사진 ' + ph + '장</span></div>'
+      : '<div class="cs-thumb is-none"><span>사진 없음</span></div>';
+    var dw = displayWork(e.work);
+    var workLine = esc(dw) + (e.pay ? (dw ? ' · ' : '') + esc(e.pay) : '');
+    var abbr = optAbbr(e.work);
+    var amt = e.total > 0 ? '<div class="cs-amt">' + fmtWon(e.total) + '</div>' : '<div class="cs-amt is-none">금액 미입력</div>';
+    return '<button type="button" class="cs-card" data-i="' + i + '">'
+      + thumb
+      + '<div class="cs-info">'
+      +   '<div class="cs-date">' + esc(fmtDate(e.date)) + '</div>'
+      +   '<div class="cs-car">' + esc(e.car || '-') + '</div>'
+      +   (e.partner ? '<div class="cs-partner"><span aria-hidden="true">🏭</span><b>' + esc(e.partner) + '</b></div>' : '')
+      +   (workLine ? '<div class="cs-work">' + workLine + '</div>' : '')
+      +   (abbr ? '<div class="cs-opts">' + esc(abbr) + '</div>' : '')
+      +   '<div class="cs-foot">' + amt + '<span class="cs-view' + (ph ? '' : ' is-none') + '">' + (ph ? '사진 보기 &gt;' : '사진 없음') + '</span></div>'
+      + '</div>'
+      + '</button>';
+  }
+
+  function renderList(){
+    if(!listEl) return;
+    if(idxLoadFailed && !entries.length){
+      listEl.innerHTML = '<div class="cs-empty">검색 자료를 불러오지 못했어요.<br>잠시 후 다시 열어 주세요.</div>';
+      return;
+    }
+    if(!results.length){
+      listEl.innerHTML = '<div class="cs-empty">' + (lastQuery
+        ? '<b>\'' + esc(lastQuery) + '\'</b> 검색 결과가 없어요.<br>차종이나 거래처 이름을 다시 확인해 보세요.'
+        : '검색할 시공 내역이 아직 없어요.') + '</div>';
+      return;
+    }
+    listEl.innerHTML = results.map(cardHtml).join('');
+  }
+
+  /* ---------- 사진 크게 보기 ---------- */
+  function openViewer(i){
+    var e = results[i];
+    if(!e) return;
+    vEntry = e; vIdx = 0;
+    viewer.classList.toggle('is-hide-amt', !!hideAmt);
+    viewer.hidden = false;
+    renderViewer();
+  }
+  function closeViewer(){ viewer.hidden = true; vEntry = null; }
+  function stepViewer(d){
+    if(!vEntry) return;
+    var ph = vEntry.photos || [];
+    if(ph.length < 2) return;
+    vIdx = (vIdx + d + ph.length) % ph.length;
+    renderViewer();
+  }
+  function renderViewer(){
+    var e = vEntry;
+    if(!e) return;
+    var ph = e.photos || [];
+    vTitle.textContent = e.car || '-';
+    if(ph.length){
+      var p = ph[vIdx];
+      vImg.src = p.f; vImg.alt = (e.car || '') + ' 시공 사진 ' + (vIdx + 1);
+      vImg.hidden = false; vNone.hidden = true;
+      vCount.textContent = (vIdx + 1) + ' / ' + ph.length;
+      vPrev.hidden = vNext.hidden = ph.length < 2;
+      vDots.innerHTML = ph.map(function(_, k){
+        return '<button type="button" class="cs-v-dot' + (k === vIdx ? ' is-on' : '') + '" data-k="' + k + '" aria-label="' + (k + 1) + '번째 사진"></button>';
+      }).join('');
+    } else {
+      vImg.hidden = true; vImg.removeAttribute('src');
+      vNone.hidden = false;
+      vCount.textContent = '사진 없음';
+      vPrev.hidden = vNext.hidden = true;
+      vDots.innerHTML = '';
+    }
+    document.getElementById('cs-v-date').textContent = fmtDate(e.date);
+    document.getElementById('cs-v-car').textContent = e.car || '-';
+    var vp = document.getElementById('cs-v-partner');
+    if(e.partner){ vp.hidden = false; vp.textContent = '🏭 ' + e.partner; } else { vp.hidden = true; vp.textContent = ''; }
+    var dw = displayWork(e.work);
+    document.getElementById('cs-v-work').textContent = dw + (e.pay ? (dw ? ' · ' : '') + e.pay : '');
+    document.getElementById('cs-v-opts').textContent = optAbbr(e.work);
+    var va = document.getElementById('cs-v-amt');
+    if(e.total > 0){ va.className = 'cs-v-amt'; va.textContent = fmtWon(e.total); }
+    else { va.className = 'cs-v-amt is-none'; va.textContent = '금액 미입력'; }
+  }
+
+  /* ---------- 열기 / 닫기 ---------- */
+  function openSearch(){
+    hideAmt = false;
+    if(hideChk) hideChk.checked = false;
+    modal.classList.remove('is-hide-amt');
+    viewer.classList.remove('is-hide-amt');
+    viewer.hidden = true;
+    modal.hidden = false;
+    ensureIndex(function(){
+      doSearch(qEl ? qEl.value : '');
+      if(qEl) setTimeout(function(){ try{ qEl.focus({ preventScroll: true }); }catch(e){ try{ qEl.focus(); }catch(e2){} } }, 50);
+    });
+  }
+  function closeSearch(){
+    viewer.hidden = true;
+    modal.hidden = true;
+  }
+
+  var openBtn1 = document.getElementById('cs-open');
+  var openBtn2 = document.getElementById('cs-open-month');
+  var closeBtn = document.getElementById('cs-close');
+  var vClose = document.getElementById('cs-v-close');
+  if(openBtn1) openBtn1.addEventListener('click', openSearch);
+  if(openBtn2) openBtn2.addEventListener('click', openSearch);
+  if(closeBtn) closeBtn.addEventListener('click', closeSearch);
+  if(vClose) vClose.addEventListener('click', closeViewer);
+  if(vPrev) vPrev.addEventListener('click', function(){ stepViewer(-1); });
+  if(vNext) vNext.addEventListener('click', function(){ stepViewer(1); });
+  if(vDots) vDots.addEventListener('click', function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest('.cs-v-dot') : null;
+    if(!b) return;
+    vIdx = Number(b.getAttribute('data-k')) || 0;
+    renderViewer();
+  });
+  if(formEl) formEl.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    doSearch(qEl ? qEl.value : '');
+    if(qEl) qEl.blur();
+  });
+  if(qEl){
+    var tmr = null;
+    qEl.addEventListener('input', function(){
+      clearTimeout(tmr);
+      tmr = setTimeout(function(){ doSearch(qEl.value); }, 120);
+    });
+  }
+  if(hideChk) hideChk.addEventListener('change', function(){
+    hideAmt = !!hideChk.checked;
+    modal.classList.toggle('is-hide-amt', hideAmt);
+    viewer.classList.toggle('is-hide-amt', hideAmt);
+  });
+  if(listEl) listEl.addEventListener('click', function(ev){
+    var card = ev.target && ev.target.closest ? ev.target.closest('.cs-card') : null;
+    if(!card) return;
+    openViewer(Number(card.getAttribute('data-i')));
+  });
+  document.addEventListener('keydown', function(ev){
+    if(!viewer.hidden){
+      if(ev.key === 'Escape'){ closeViewer(); ev.preventDefault(); }
+      else if(ev.key === 'ArrowLeft'){ stepViewer(-1); ev.preventDefault(); }
+      else if(ev.key === 'ArrowRight'){ stepViewer(1); ev.preventDefault(); }
+      return;
+    }
+    if(!modal.hidden && ev.key === 'Escape'){ closeSearch(); ev.preventDefault(); }
+  });
+  // 좌우 스와이프로 사진 넘기기
+  var sx = 0, sy = 0;
+  vStage.addEventListener('touchstart', function(ev){
+    if(ev.touches && ev.touches.length === 1){ sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; }
+  }, { passive: true });
+  vStage.addEventListener('touchend', function(ev){
+    if(!ev.changedTouches || ev.changedTouches.length !== 1) return;
+    var dx = ev.changedTouches[0].clientX - sx;
+    var dy = ev.changedTouches[0].clientY - sy;
+    if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) stepViewer(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  // 테스트/디버그용 훅
+  window.__carSearch = {
+    open: openSearch, close: closeSearch, search: doSearch, optAbbr: optAbbr,
+    displayWork: displayWork, analyzeToken: analyzeToken,
+    results: function(){ return results; }, entries: function(){ return entries; },
+    state: function(){ return { query: lastQuery, corrected: lastCorrected.slice(), count: results.length, hideAmt: hideAmt, viewerOpen: !viewer.hidden }; }
+  };
 })();
 </script>
 </body>
